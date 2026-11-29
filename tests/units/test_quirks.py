@@ -123,7 +123,11 @@ class TestProviderModalities:
 
         await _run(
             _prov("openai_compat", "some-model"), _body(),
-            [{"role": "user", "content": "hi"}], provider=RecordingProvider(),
+            [{"role": "user", "content": [
+                {"type": "text", "text": "hi"},
+                {"type": "image_url", "image_url": {"url": "data:,"}},
+            ]}],
+            provider=RecordingProvider(),
         )
         assert seen["model"] == "some-model"
 

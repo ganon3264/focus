@@ -133,6 +133,7 @@ class FakeProvider:
         self.calls = 0
         self.all_kwargs: list[dict] = []
         self.all_messages: list[list[dict]] = []
+        self.modalities_lookups = 0
 
     async def stream_complete(self, messages, **kwargs):
         self.calls += 1
@@ -148,6 +149,10 @@ class FakeProvider:
             yield e
 
     async def supported_modalities(self, model):
+        self.modalities_lookups += 1
+        return None
+
+    async def supported_parameters(self, model):
         return None
 
 
@@ -826,6 +831,40 @@ class TestItemize:
         parts = user["parts"]
         assert [p["type"] for p in parts] == ["text", "text", "image"]
         assert parts[-1]["tokens"] > 0
+
+
+class TestModelFactsAreNotReadPerRequest:
+    async def test_text_only_generation_never_asks_for_modalities(self, client, tmp_test_dir, patch_provider):
+        chat, prov_id = await _setup(client)
+        fake = FakeProvider([[{"type": "token", "text": "hi"}, {"type": "done"}]])
+        patch_provider(fake)
+
+        resp = await _stream(client, chat["id"], prov_id, user_message="just text")
+        assert resp.status_code == 200
+        await _consume_sse_events(resp)
+
+        assert fake.modalities_lookups == 0
+
+    async def test_generation_with_an_image_asks_for_modalities(self, client, tmp_test_dir, patch_provider):
+        chat, prov_id = await _setup(client)
+        buf = BytesIO()
+        Image.new("RGBA", (16, 16), (10, 20, 30, 255)).save(buf, format="PNG")
+        upload = await client.post(
+            f"/api/chats/{chat['id']}/attachments",
+            files=[("files", ("pixel.png", buf.getvalue(), "image/png"))],
+        )
+        attachment_id = upload.json()["attachments"][0]["id"]
+        fake = FakeProvider([[{"type": "token", "text": "hi"}, {"type": "done"}]])
+        patch_provider(fake)
+
+        resp = await _stream(
+            client, chat["id"], prov_id,
+            user_message="what is this", attachment_ids=[attachment_id],
+        )
+        assert resp.status_code == 200
+        await _consume_sse_events(resp)
+
+        assert fake.modalities_lookups == 1
 
 
 class RetryableError(Exception):

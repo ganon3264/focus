@@ -8,6 +8,7 @@ are tested in test_google_providers.py; ``fetch_models`` calls are tested
 with ``httpx.MockTransport``.
 """
 
+import asyncio
 import json
 
 import httpx
@@ -383,6 +384,7 @@ class TestNanoGPTProvider:
     def _fresh_catalogue(self, monkeypatch):
         from focus.core.utils import TTLCache
         monkeypatch.setattr("focus.providers.nanogpt._models_cache", TTLCache())
+        monkeypatch.setattr("focus.providers.nanogpt._model_entries", {})
 
     def _make(self, model="anthropic/claude-opus-4.6", config=None):
         provider = NanoGPTProvider(api_key="sk-nano", model=model, params={}, config=config)
@@ -562,6 +564,36 @@ class TestNanoGPTProvider:
         assert await provider.supported_service_tiers(provider.model) == ["flex"]
         assert await provider.supported_service_tiers("plain/model") == []
         assert len(calls) == 1, "the catalogue is cached, not refetched per lookup"
+
+    async def test_model_facts_survive_the_catalogue_ttl(self, monkeypatch):
+        """The TTL governs the catalogue, not a model's modalities: a chat
+        must not go back to the network every five minutes."""
+        calls = []
+
+        def handler(request):
+            calls.append(str(request.url))
+            return httpx.Response(200, json={
+                "data": [{"id": "m", "architecture": {"input_modalities": ["text"]}}],
+            })
+
+        _patch_httpx(monkeypatch, handler)
+        provider = NanoGPTProvider(api_key="k", model="m", params={})
+        assert await provider.supported_modalities("m") == ["text"]
+
+        import focus.providers.nanogpt as nanogpt
+        monkeypatch.setattr(nanogpt._models_cache, "_ttl", 0)
+        assert await provider.supported_modalities("m") == ["text"]
+        for _ in range(50):
+            await asyncio.sleep(0)
+        assert len(calls) == 1, "an expired catalogue must not be re-read for a model fact"
+
+    async def test_unreachable_catalogue_means_unknown_modalities(self, monkeypatch):
+        def handler(request):
+            return httpx.Response(500, json={"error": "boom"})
+
+        _patch_httpx(monkeypatch, handler)
+        provider = NanoGPTProvider(api_key="k", model="m", params={})
+        assert await provider.supported_modalities("m") is None
 
     async def test_unknown_model_reports_nothing(self, monkeypatch):
         _patch_httpx(monkeypatch, lambda r: httpx.Response(200, json={"data": [{"id": "other"}]}))

@@ -23,6 +23,7 @@ from ..core.request_transforms import (
     apply_ephemeral_caching,
     drop_foreign_reasoning_details,
     filter_unsupported_modalities,
+    has_media,
 )
 from ..core.tracked_fields import filter_reasoning_details, strip_thinking
 from .google_safety import PASSTHROUGH_HARM_CATEGORIES, safety_settings_json
@@ -191,7 +192,7 @@ def _context_kwargs(c: QuirkContext) -> None:
 
 QUIRKS: tuple[Quirk, ...] = (
     Quirk("filter_disabled_modalities", lambda c: True, _filter_disabled_modalities),
-    Quirk("filter_provider_modalities", lambda c: True, _filter_provider_modalities),
+    Quirk("filter_provider_modalities", lambda c: has_media(c.messages), _filter_provider_modalities),
     Quirk(
         "filter_unsupported_params",
         lambda c: callable(getattr(c.provider, "supported_parameters", None)),

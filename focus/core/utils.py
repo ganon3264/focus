@@ -140,12 +140,15 @@ class TTLCache:
             await self.set(key, new_value)
         return new_value
 
-    async def get_stale_while_refresh(self, key: str, factory):
+    async def get_stale_while_refresh(self, key: str, factory, *, swallow_errors: bool = False):
         """Fresh value, else the stale one with the fetch running behind it.
 
         For callers that cannot wait on network IO — a model catalogue lookup
         inside a generation, where an expired entry used to cost seconds. The
         only call that waits is one for a key that was never filled.
+
+        ``swallow_errors`` decides what a failed first fill means: raise (the
+        caller needs the data) or ``None`` (the data only refines a decision).
         """
         cached = await self.get(key)
         if cached is not None:
@@ -156,7 +159,7 @@ class TTLCache:
             if start:
                 self._refreshing.add(key)
         if stale is None:
-            return await self._fill(key, factory, swallow_errors=False)
+            return await self._fill(key, factory, swallow_errors=swallow_errors)
         if start:
             task = asyncio.create_task(self._fill(key, factory, swallow_errors=True))
             self._tasks.add(task)

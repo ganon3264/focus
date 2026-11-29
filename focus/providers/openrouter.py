@@ -13,6 +13,10 @@ OPENROUTER_BASE = "https://openrouter.ai/api/v1"
 
 # Shared across instances: the public model list is the same for every key.
 _models_cache = TTLCache()
+# Catalogue entries already looked up, kept for the life of the process. A model's
+# modalities and parameters are model facts, not per-request ones, so a generation
+# must not re-read them on the catalogue's TTL. Misses are never remembered.
+_model_entries: dict[str, dict] = {}
 
 
 class OpenRouterProvider(OpenAICompatProvider):
@@ -60,14 +64,18 @@ class OpenRouterProvider(OpenAICompatProvider):
         return []
 
     async def _model_entry(self, model: str) -> dict | None:
-        async def _fetch():
-            return await self.fetch_models()
-
-        models = await _models_cache.get_stale_while_refresh("models", _fetch)
+        """Catalogue entry for *model*, read once per process."""
+        entry = _model_entries.get(model)
+        if entry is not None:
+            return entry
+        models = await _models_cache.get_stale_while_refresh(
+            "models", self.fetch_models, swallow_errors=True,
+        )
         if not models:
             return None
         for m in models:
             if isinstance(m, dict) and m.get("id") == model:
+                _model_entries[model] = m
                 return m
         return None
 

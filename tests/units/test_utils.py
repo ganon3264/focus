@@ -172,6 +172,24 @@ class TestTTLCache:
         assert await cache.get_or_refresh("k", factory) is None
         assert await cache.get("k") is None
 
+    async def test_first_fill_failure_raises_by_default(self):
+        cache = TTLCache()
+
+        async def factory():
+            raise RuntimeError("upstream down")
+
+        with pytest.raises(RuntimeError):
+            await cache.get_stale_while_refresh("k", factory)
+
+    async def test_first_fill_failure_can_mean_no_value(self):
+        cache = TTLCache()
+
+        async def factory():
+            raise RuntimeError("upstream down")
+
+        assert await cache.get_stale_while_refresh("k", factory, swallow_errors=True) is None
+        assert await cache.get("k") is None
+
     async def test_stale_value_is_served_while_the_refresh_runs(self, monkeypatch):
         import time as time_mod
 

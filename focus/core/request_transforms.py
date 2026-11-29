@@ -8,6 +8,20 @@ them without a providers <-> routers cycle. They never touch network or DB.
 from __future__ import annotations
 
 
+_MEDIA_PART_TYPES = ("image_url", "input_audio", "file")
+
+
+def has_media(messages: list[dict]) -> bool:
+    """True when any message carries a part modality filtering could drop."""
+    for msg in messages:
+        content = msg.get("content")
+        if isinstance(content, list) and any(
+            part.get("type") in _MEDIA_PART_TYPES for part in content
+        ):
+            return True
+    return False
+
+
 def filter_unsupported_modalities(messages: list[dict], supported_modalities: list[str] | None) -> list[dict]:
     """Strip media blocks (image_url, input_audio) for models that don't support them.
 

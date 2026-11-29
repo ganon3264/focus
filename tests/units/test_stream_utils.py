@@ -4,6 +4,7 @@ from focus.core.request_transforms import (
     apply_ephemeral_caching,
     drop_foreign_reasoning_details,
     filter_unsupported_modalities,
+    has_media,
 )
 from focus.prompt_chain import _splice_sections, section_token
 from focus.routers.stream_utils import (
@@ -84,6 +85,24 @@ class TestSummaryTranscript:
         text = _transcript_text(window, media)
         assert text == "user: hello\nassistant: hi\nuser: bye"
         assert media == []
+
+
+class TestHasMedia:
+    def test_text_only(self):
+        assert has_media([{"role": "user", "content": "hi"}]) is False
+        assert has_media([{"role": "user", "content": [{"type": "text", "text": "hi"}]}]) is False
+
+    def test_any_media_part_counts(self):
+        for part_type in ("image_url", "input_audio", "file"):
+            parts = [{"type": "text", "text": "look"}, {"type": part_type}]
+            assert has_media([{"role": "user", "content": parts}]) is True
+
+    def test_media_in_any_message(self):
+        messages = [
+            {"role": "system", "content": "sys"},
+            {"role": "user", "content": [{"type": "image_url", "image_url": {"url": "data:,"}}]},
+        ]
+        assert has_media(messages) is True
 
 
 class TestFilterUnsupportedModalities:
