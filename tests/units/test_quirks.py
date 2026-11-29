@@ -1,15 +1,13 @@
 """Tests for the provider request-quirk pipeline itself.
 
-These exercise the pipeline mechanics (ordering, applicability, dependency
-injection, sampler stripping) directly. The end-to-end observable behavior is
-still pinned by ``test_prepare_messages.py``; here we assert the structure that
-makes adding a quirk a one-line change.
+These assert what a provider eventually sends: the request body and kwargs a
+quirk produces, given a provider's declared capabilities.
 """
 
 from focus.core.models import StreamRequest
 from focus.providers.google_safety import PASSTHROUGH_HARM_CATEGORIES
 from focus.providers.profile import Capabilities, ProviderProfile
-from focus.providers.quirks import QUIRKS, apply_request_quirks
+from focus.providers.quirks import apply_request_quirks
 
 
 class _Provider:
@@ -42,26 +40,6 @@ async def _run(prov, body, messages, provider=None):
     return await apply_request_quirks(
         prov, body, messages, provider or _Provider(), "chat-1",
     )
-
-
-class TestPipelineStructure:
-    def test_quirk_names_are_unique(self):
-        names = [q.name for q in QUIRKS]
-        assert len(names) == len(set(names))
-
-    def test_prefill_is_ordered_after_the_stripping_quirks(self):
-        names = [q.name for q in QUIRKS]
-        assert names.index("append_prefill") > names.index("preserve_thinking")
-        assert names.index("append_prefill") > names.index("strip_thought_signatures")
-        # The native-reasoning remap runs after the prefill append so the
-        # synthesized assistant turn is remapped too...
-        assert names.index("append_prefill") < names.index("remap_native_reasoning")
-        # ...but before context kwargs, which only touch gen_kwargs.
-        assert names.index("remap_native_reasoning") < names.index("context_kwargs")
-
-    def test_modality_filtering_precedes_caching(self):
-        names = [q.name for q in QUIRKS]
-        assert names.index("filter_provider_modalities") < names.index("ephemeral_cache")
 
 
 class TestSamplerHandling:
@@ -306,17 +284,42 @@ class TestCapabilityDrivenQuirks:
             monkeypatch,
             Capabilities(
                 supports_ephemeral_cache=True,
-                cache_breakpoint_models=("anthropic/claude", "google/gemini"),
+                cache_breakpoint_models=("family/listed",),
             ),
         )
         msgs = [{"role": "system", "content": "sys"}, {"role": "user", "content": "hi"}]
-        out, _ = await _run(
-            _prov("synthetic", model="anthropic/claude-x"),
-            _body(samplers={"cache_enabled": True}),
+        out, kw = await _run(
+            _prov("synthetic", model="family/listed-x"),
+            _body(samplers={"cache_enabled": True, "cache_ttl": "1h", "cache_depth": 1}),
             msgs,
         )
-        assert isinstance(out[0]["content"], list)
-        assert out[0]["content"][0]["cache_control"]["type"] == "ephemeral"
+        assert out[0]["content"][0]["cache_control"] == {"type": "ephemeral", "ttl": "1h"}
+        for key in ("cache_enabled", "cache_ttl", "cache_depth"):
+            assert key not in kw, "cache samplers are Focus-side, never forwarded"
+
+    async def test_cache_breakpoints_skip_unlisted_families(self, monkeypatch):
+        self._install(
+            monkeypatch,
+            Capabilities(supports_ephemeral_cache=True, cache_breakpoint_models=("family/listed",)),
+        )
+        out, _ = await _run(
+            _prov("synthetic", model="family/other"),
+            _body(samplers={"cache_enabled": True}),
+            [{"role": "system", "content": "sys"}],
+        )
+        assert isinstance(out[0]["content"], str)
+
+    async def test_cache_off_leaves_messages_alone(self, monkeypatch):
+        self._install(
+            monkeypatch,
+            Capabilities(supports_ephemeral_cache=True, cache_breakpoint_models=("family/listed",)),
+        )
+        out, _ = await _run(
+            _prov("synthetic", model="family/listed-x"),
+            _body(),
+            [{"role": "system", "content": "sys"}],
+        )
+        assert isinstance(out[0]["content"], str)
 
     async def test_cache_without_breakpoints_leaves_messages_alone(self, monkeypatch):
         self._install(monkeypatch, Capabilities(supports_ephemeral_cache=True))
@@ -327,42 +330,6 @@ class TestCapabilityDrivenQuirks:
             msgs,
         )
         assert isinstance(out[0]["content"], str)
-
-
-class TestEphemeralCaching:
-    async def test_claude_models_get_breakpoints(self):
-        msgs = [{"role": "system", "content": "sys"}, {"role": "user", "content": "hi"}]
-        out, kw = await _run(
-            _prov("nanogpt", model="anthropic/claude-opus-4.6"),
-            _body(samplers={"cache_enabled": True, "cache_ttl": "1h", "cache_depth": 1}),
-            msgs,
-        )
-        assert out[0]["content"][0]["cache_control"] == {"type": "ephemeral", "ttl": "1h"}
-        for key in ("cache_enabled", "cache_ttl", "cache_depth"):
-            assert key not in kw, "cache samplers are Focus-side, never forwarded"
-
-    async def test_gemini_models_get_breakpoints_but_keep_the_fixed_ttl(self):
-        msgs = [{"role": "system", "content": "sys"}, {"role": "user", "content": "hi"}]
-        for ptype in ("openrouter", "nanogpt"):
-            out, _ = await _run(
-                _prov(ptype, model="google/gemini-4-carbon"),
-                _body(samplers={"cache_enabled": True, "cache_ttl": "1h", "cache_depth": 1}),
-                msgs,
-            )
-            assert out[0]["content"][0]["cache_control"] == {"type": "ephemeral"}, ptype
-
-    async def test_off_or_uncached_models_get_none(self):
-        msgs = [{"role": "system", "content": "sys"}]
-        out, _ = await _run(_prov("nanogpt", model="anthropic/claude-opus-4.6"), _body(), msgs)
-        assert isinstance(out[0]["content"], str)
-
-        for model in ("openai/gpt-6", "deepseek/deepseek-v4"):
-            out, _ = await _run(
-                _prov("nanogpt", model=model),
-                _body(samplers={"cache_enabled": True}),
-                msgs,
-            )
-            assert isinstance(out[0]["content"], str), model
 
 
 class TestInternalMarkers:

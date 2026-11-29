@@ -112,7 +112,6 @@ eval(src + '\nwindow.hexToRgb=hexToRgb;window.lightenHex=lightenHex;window.compu
 // ── Module load applies dark slot (dark scheme → slate) ──
 (function () {
   assertEqual(styleSet['--bg'], SLATE['--bg'], 'module load: dark scheme → dark slot colors');
-  assertEqual(styleSet['--accent-hover'], lightenHex(SLATE['--accent'], 15), 'module load: accent-hover derived');
 })();
 
 // ── setSlot dark persists + applies ──
@@ -304,7 +303,6 @@ global.openConfirmModal = function (message, cb) {
   state.save();
   assertEqual(fetches.length, 0, 'modal save: no request without name');
   assertEqual(_toasts.length, 1, 'modal save: toast shown');
-  assertEqual(_toasts[0], 'Enter a theme name first', 'modal save: toast text');
 })();
 
 // ── themeModalState: save updates selected theme in place ──
@@ -425,11 +423,9 @@ async function asyncTests() {
   window.THEMES = BASE_THEMES;
   state = window.themeModalState();
   state.init();
-  var toastIndex = _toasts.length;
   state.duplicate('custom-1');
   await tick();
   assertDeepEqual(posted, { name: 'My Theme Copy', colors: SLATE }, 'duplicate: POST payload copies the palette');
-  assertEqual(_toasts[toastIndex], 'Theme "My Theme Copy" created', 'duplicate: toast names the copy');
   state.onThemeCreated('copy-1');
   assertEqual(state.selectedId, 'copy-1', 'duplicate: the copy opens in the editor');
 

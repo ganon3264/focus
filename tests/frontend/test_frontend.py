@@ -305,17 +305,19 @@ def test_edit_entity_greeting_section_char_only():
     assert not [el for el in persona_tree.walk() if (el.get("id") or "").endswith("-greeting-section")]
 
 
-EDITABLE_FIELD_NAMES = {
-    "name", "description", "group_name", "theme_id",
-    "personality", "scenario", "mes_example",
-}
-
-
 def _form_field_ids(tree, form) -> set[str]:
-    """Ids of the form's saved fields, read off the rendered inputs themselves."""
+    """Ids of the form's saved fields, read off the rendered inputs themselves.
+
+    The greeting controls sit in their own hx-post form and save separately, and
+    the record's primary key is not a user edit; everything else that posts
+    under a name is a saved field.
+    """
+    greeting = form.find(id="edit-char-greeting-section")
+    inside = {id(el) for el in greeting.walk()} if greeting else set()
     return {
         el.get("id") for el in form.walk()
-        if el.get("name") in EDITABLE_FIELD_NAMES and el.get("id")
+        if el.get("name") not in (None, "id") and el.get("id") and el.get("type") != "file"
+        and id(el) not in inside
     }
 
 

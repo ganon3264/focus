@@ -138,8 +138,6 @@ h.installRequestPrimitives(global);
 
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'messages', 'edit-message.js'), 'utf8'));
 
-assert(typeof window.editMessage === 'function', 'editMessage loaded');
-
 var fetchCalls = [];
 var messagePayload = {};
 global.fetch = function (url, opts) {

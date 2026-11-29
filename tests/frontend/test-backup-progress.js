@@ -40,7 +40,6 @@ global.streamProgress = function (url, opts, onEvent) {
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'features', 'backup-manager.js'), 'utf8'));
 
 var BM = window.BackupManager;
-assert(!!BM, 'BackupManager loaded');
 
 var btn = global.document.createElement('button');
 btn.id = 'btn-create-backup';

@@ -60,8 +60,6 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'core', 'h
 // Load module
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 'edit-entity.js'), 'utf8'));
 
-assert(typeof window.createEditModalHandlers === 'function', 'createEditModalHandlers loaded');
-
 // ── reloadPromptArranger reloads #arranger-content with query params ──
 (function () {
   var captured = null;

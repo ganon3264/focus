@@ -134,45 +134,6 @@ class TestModalityFiltering:
         assert out[0]["content"] == "hi"
 
 
-class TestEphemeralCaching:
-    async def test_cache_injected_for_anthropic_on_openrouter(self, monkeypatch):
-        _patch_modalities(monkeypatch, None)
-        msgs = [
-            {"role": "system", "content": "sys", "_greeting": True},
-            {"role": "user", "content": "hi"},
-        ]
-        out, kw = await prepare_generation_messages(
-            _prov("openrouter", "anthropic/claude-3.5-sonnet"),
-            _body(samplers={"cache_enabled": True, "cache_ttl": "1h", "cache_depth": 5}),
-            msgs, _Provider(), "chat-1",
-        )
-        assert "cache_control" in out[0]["content"][0]
-        assert out[0]["content"][0]["cache_control"] == {"type": "ephemeral", "ttl": "1h"}
-        assert "_greeting" not in out[0]
-        assert "cache_enabled" not in kw
-        assert "cache_ttl" not in kw
-        assert "cache_depth" not in kw
-
-    async def test_cache_skipped_for_uncached_model(self, monkeypatch):
-        _patch_modalities(monkeypatch, None)
-        msgs = [{"role": "system", "content": "sys"}, {"role": "user", "content": "hi"}]
-        out, _ = await prepare_generation_messages(
-            _prov("openrouter", "openai/gpt-4o"),
-            _body(samplers={"cache_enabled": True}),
-            msgs, _Provider(), "chat-1",
-        )
-        assert isinstance(out[0]["content"], str)
-
-    async def test_cache_skipped_for_non_openrouter(self):
-        msgs = [{"role": "system", "content": "sys"}, {"role": "user", "content": "hi"}]
-        out, _ = await prepare_generation_messages(
-            _prov("openai_compat", "anthropic/claude-3.5-sonnet"),
-            _body(samplers={"cache_enabled": True}),
-            msgs, _Provider(), "chat-1",
-        )
-        assert isinstance(out[0]["content"], str)
-
-
 class TestGreetingAndReasoning:
     async def test_greeting_tag_removed_for_every_type(self):
         for ptype in ("openai_compat", "openrouter", "google_aistudio", "deepseek", "moonshot", "xiaomi_mimo"):

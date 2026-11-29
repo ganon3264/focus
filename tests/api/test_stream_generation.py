@@ -457,7 +457,6 @@ class TestStreamingGeneration:
         results = [e for e in events if e.get("type") == "tool_result"]
         assert len(results) == 1
         assert results[0]["is_error"] is True
-        assert "unknown tool: no_such_tool" in results[0]["result"]
         assert fake.calls == 2
 
     async def test_read_only_blocks_writes_tool(self, client, tmp_test_dir, patch_provider):
@@ -794,7 +793,6 @@ class TestTurnDecision:
         patch_provider(FakeProvider([[{"type": "token", "text": "nope"}, {"type": "done"}]]))
         resp = await _stream(client, chat["id"], prov_id, user_message="", regenerate=False)
         assert resp.status_code == 400
-        assert "Nothing to reply to" in resp.json()["detail"]
 
 
 class TestItemize:

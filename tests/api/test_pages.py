@@ -142,15 +142,12 @@ class TestChatPage:
         assert resp.status_code == 200
         assert resp.headers.get("content-encoding") == "gzip"
 
-    async def test_binary_and_sse_content_types_excluded_from_gzip(self):
-        import starlette.middleware.gzip as gz
-
-        import main  # noqa: F401  (applies the middleware's exclusion config)
-
-        excluded = gz.DEFAULT_EXCLUDED_CONTENT_TYPES
-        # SSE must stay raw so tokens stream; binaries are already compressed.
-        for content_type in ("text/event-stream", "image/png", "image/webp", "font/"):
-            assert content_type in excluded
+    async def test_sse_is_never_gzipped(self, client):
+        # SSE must stay raw so tokens reach the browser as they arrive.
+        resp = await client.post("/api/backups", headers={"Accept-Encoding": "gzip"})
+        assert resp.status_code == 200
+        assert resp.headers["content-type"].startswith("text/event-stream")
+        assert "content-encoding" not in resp.headers
 
     async def test_message_list_partial(self, client):
         chat, _, _, _ = await _seed_chat(client)
@@ -435,17 +432,10 @@ class TestModalPartials:
 
 
 class TestStaticCachePolicy:
-    def test_cache_control_toggle(self):
-        from main import RevalidatedStaticFiles
-
-        assert (
-            RevalidatedStaticFiles(directory="static", cache_assets=False)._cache_control
-            == "public, no-cache"
-        )
-        assert (
-            RevalidatedStaticFiles(directory="static", cache_assets=True)._cache_control
-            == "public, max-age=31536000, immutable"
-        )
+    async def test_assets_are_revalidated(self, client):
+        resp = await client.get("/static/css/primitives.css")
+        assert resp.status_code == 200
+        assert resp.headers["cache-control"] == "public, no-cache"
 
 
 class TestHealth:

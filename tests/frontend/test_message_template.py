@@ -7,8 +7,10 @@ name (it must be hidden while a new stream is in progress and shown only
 once `details.reasoning` is in the content).
 """
 
+import os
 from pathlib import Path
 
+import pytest
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from tests.helpers import parse_html
@@ -91,12 +93,6 @@ def test_reasoning_button_absent_for_user_messages():
     """User messages never show the reasoning button."""
     html = _render_message({"role": "user", "reasoning": "hidden"})
     assert _reasoning_button(html) is None
-
-
-def test_reasoning_button_uses_the_link_primitive():
-    """The toggle's look comes from the primitive layer, not from utilities."""
-    btn = _reasoning_button(_render_message({"reasoning": "hidden", "segments": REASONING_SEGMENTS}))
-    assert "link" in btn.classes, btn
 
 
 def test_empty_segments_do_not_resurrect_raw_content():
@@ -189,12 +185,15 @@ MESSAGE_TEMPLATES_FIXTURE = Path("tests/frontend/fixtures/message-templates.html
 
 
 def test_message_templates_fixture_is_current():
-    """The JS tests clone these templates from a checked-in fixture. If a message
-    macro changes, the fixture must be regenerated, otherwise the frontend tests
-    keep validating the old markup."""
+    """The JS tests clone these templates from a checked-in fixture, so the
+    fixture is the generated side of this pair: regenerate it with
+    ``FOCUS_UPDATE_FIXTURES=1`` after changing a message macro."""
     rendered = env.get_template("chat/message-templates.html").render().strip()
+    if os.environ.get("FOCUS_UPDATE_FIXTURES"):
+        MESSAGE_TEMPLATES_FIXTURE.write_text(rendered + "\n")
+        pytest.skip("regenerated the message-templates fixture")
     assert MESSAGE_TEMPLATES_FIXTURE.exists(), "message templates fixture is missing"
     assert rendered == MESSAGE_TEMPLATES_FIXTURE.read_text().strip(), (
-        "fixtures/message-templates.html is stale — regenerate it from "
-        "partials/chat/message-templates.html"
+        "fixtures/message-templates.html is stale — regenerate it with "
+        "FOCUS_UPDATE_FIXTURES=1 pytest tests/frontend/test_message_template.py"
     )

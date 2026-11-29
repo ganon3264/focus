@@ -16,7 +16,6 @@ vm.runInContext(
   sandbox,
 );
 var id = sandbox.window.MessageIdentity;
-assert(id, 'MessageIdentity exported');
 
 // ── bare(): normalizes strings, DOM ids, and elements ──
 assertEqual(id.bare('message-123'), '123', 'strips the message- prefix from a string');

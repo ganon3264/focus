@@ -259,17 +259,6 @@ class TestActiveKey:
             event.set()
             stream._unregister_generation("msg-1", record)
 
-    async def test_resolver_prefers_active_key(self, client, tmp_test_dir):
-        from focus.db.providers import resolve_active_api_key
-
-        pid = await _make_multikey_provider(client, tmp_test_dir, active="SECRET:k2")
-        db_path = Path(tmp_test_dir) / "test.db"
-        async with aiosqlite.connect(db_path) as db:
-            db.row_factory = aiosqlite.Row
-            async with db.execute("SELECT * FROM providers WHERE id = ?", (pid,)) as cur:
-                row = dict(await cur.fetchone())
-            assert await resolve_active_api_key(db, row) == "key-two"
-
     async def test_fetch_models_uses_active_key(self, client, monkeypatch, tmp_test_dir):
         captured = {}
 

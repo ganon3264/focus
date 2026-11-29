@@ -119,8 +119,7 @@ class TestExport:
         )
         db = _extract_database_from_zip(resp.content)
         assert len(db["presets"]) == 1
-        # Preset comes with 5 default blocks + 2 added
-        assert len(db["preset_blocks"]) == 7
+        assert {"Block1", "Block2"} <= {b["name"] for b in db["preset_blocks"]}
 
     async def test_export_chats_cascade_includes_references(self, client):
         char = await create_character(client, "ChatChar")
@@ -870,25 +869,19 @@ class TestProvidersAndSecrets:
         assert any(r["api_key"] == "sk-test-123" for r in rows)
 
     async def test_secrets_roundtrip(self, client):
-        # Create a secret
         resp = await client.post(
             "/api/providers/secrets",
-            json={
-                "name": "my-secret",
-                "value": "super-secret-value",
-            },
+            json={"name": "my-secret", "value": "super-secret-value"},
         )
         assert resp.status_code in (200, 201)
 
-        # Export including secrets
         resp = await client.post("/api/export", json={"include_secrets": True})
-        zip_bytes = resp.content
-
-        # Import
-        files = {"file": ("secrets.focus", BytesIO(zip_bytes), "application/zip")}
+        files = {"file": ("secrets.focus", BytesIO(resp.content), "application/zip")}
         imp_resp = await client.post("/api/import", files=files)
         assert imp_resp.status_code == 201
-        assert imp_resp.json()["imported"]["secrets"] >= 0  # secrets use INSERT OR REPLACE
+
+        names = [s["name"] for s in (await client.get("/api/providers/secrets")).json()["data"]]
+        assert "my-secret" in names
 
 
 class TestSummaryLineageRoundtrip:

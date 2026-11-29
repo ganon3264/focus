@@ -78,7 +78,14 @@ async def test_proxy_scenario_no_redirect(client):
         assert resp.status_code == 201, (path, resp.status_code, resp.headers.get("location"))
 
 
-def test_relativize_location():
+async def test_redirect_location_is_relative():
+    """A same-host absolute redirect Location must be rewritten to a relative path.
+
+    Starlette builds redirect targets from the request scope, which behind a
+    reverse proxy names the backend's internal HTTP host — browsers block that
+    as mixed content. No route emits an absolute Location any more, so this is
+    the safety net exercised directly. Foreign hosts are left alone.
+    """
     from main import _relativize_location
 
     assert _relativize_location("http://test/api/x", "test") == "/api/x"
@@ -87,3 +94,4 @@ def test_relativize_location():
     assert _relativize_location("/chat", "test") == "/chat"
     assert _relativize_location("http://other.example/x", "test") == "http://other.example/x"
     assert _relativize_location("http://test/x", "test:8000") == "http://test/x"
+

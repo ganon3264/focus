@@ -192,19 +192,11 @@ class TestStreamAbortBehavior:
         assert await _count_variants(db_path, old_asst_id) == 2
 
         import focus.providers
-        from focus.routers import stream as stream_module
-
-        async def _no_rollback(asst_msg_id):
-            return None
 
         original_provider = focus.providers.create_provider
-        original_rollback = stream_module.rollback_assistant
         focus.providers.create_provider = lambda row: _FailingProvider()
+        stream_module = focus.routers.stream
         stream_module.create_provider = focus.providers.create_provider
-        # Replace rollback_assistant with a no-op for regenerate (which it
-        # shouldn't be called for anyway). The real rollback uses the
-        # production DB_PATH so it would touch the wrong database.
-        stream_module.rollback_assistant = _no_rollback
         try:
             resp = await client.post(
                 "/api/stream",
@@ -220,7 +212,6 @@ class TestStreamAbortBehavior:
         finally:
             focus.providers.create_provider = original_provider
             stream_module.create_provider = original_provider
-            stream_module.rollback_assistant = original_rollback
 
         events = await _consume_sse_events(resp)
         assert any(e.get("error") for e in events), (

@@ -21,10 +21,11 @@ INTERNAL_SAMPLER_KEYS: frozenset[str] = frozenset({
     "cache_depth",
 })
 
-# Model families that take Anthropic-style ``cache_control`` breakpoints. The
-# transports that forward breakpoints (OpenRouter, NanoGPT) all accept these
-# prefixes; whether a type forwards them at all is its profile's call.
-CACHE_BREAKPOINT_MODELS: tuple[str, ...] = ("anthropic/claude", "google/gemini")
+# Model families that take Anthropic-style ``cache_control`` breakpoints. A
+# transport relays them for the families its upstream honours, so the list is
+# per transport rather than one shared tuple.
+OPENROUTER_CACHE_BREAKPOINT_MODELS: tuple[str, ...] = ("anthropic/claude", "google/gemini")
+NANOGPT_CACHE_BREAKPOINT_MODELS: tuple[str, ...] = ("anthropic/claude",)
 
 # Gemini's ephemeral cache has a fixed 5-minute TTL, so the 1-hour sampler is
 # meaningless there and the request drops it.

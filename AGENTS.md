@@ -43,6 +43,10 @@ wording. A test-local copy of an upstream API payload pins what we do not contro
 and proves nothing; map the incoming shape and assert our output. The one allowed
 copy is a fixture-sync test where one side is generated.
 
+USER'S NOTE: If the test requires mirror of the code to be functional, then
+it's not a valid test, and will always break, therefore is useless.
+Worse than useless, it often asserts incorrect behavior and discourages refactors.
+
 ## Layout
 
     main.py             app entry; serves /assets (check_dir=False) and /static
@@ -359,11 +363,12 @@ transform) run by `apply_request_quirks()` before each call. Adding a quirk is o
 function plus one entry, never an `if type ==` ladder; pure transforms live in
 `focus/core/request_transforms.py`. `stream_utils.prepare_generation_messages` delegates.
 Caching: `supports_ephemeral_cache` says it exists, `cache_breakpoint_models` says how
-— the `ephemeral_cache` quirk injects `cache_control` breakpoints only for
-`anthropic/claude` and `google/gemini` prefixes, and a type whose caching is a
-request-body flag leaves the messages alone (`FIXED_CACHE_TTL_MODELS` drops `ttl` for
-Gemini, which honours only the last breakpoint and has a fixed 5-minute TTL). Native
-Google providers get Gemini's implicit caching and take no breakpoints.
+— the `ephemeral_cache` quirk injects `cache_control` breakpoints only for the model
+prefixes the transport's profile lists (OpenRouter relays both Anthropic's and
+Gemini's, NanoGPT only Anthropic's), and a type whose caching is a request-body flag
+leaves the messages alone (`FIXED_CACHE_TTL_MODELS` drops `ttl` for Gemini, which
+honours only the last breakpoint and has a fixed 5-minute TTL). Native Google
+providers get Gemini's implicit caching and take no breakpoints.
 
 Schema — `providers/schema.py::provider_schema()` (lru-cached, so a per-process
 snapshot) is embedded in `base.html` as `window.PROVIDER_SCHEMA` for

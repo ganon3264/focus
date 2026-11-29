@@ -20,16 +20,6 @@ global.htmx = { ajax: function () { return Promise.resolve(); } };
 global.openModal = function () {};
 global.closeModal = function () {};
 
-var RETRY_FIELDS = [
-  'enabled', 'max_retries', 'base_delay', 'max_delay',
-  'on_rate_limit', 'on_server_error', 'on_timeout', 'extra_statuses',
-];
-function assertRetryBlock(retry, label) {
-  RETRY_FIELDS.forEach(function (key) {
-    assert(key in retry, label + ': retry.' + key);
-  });
-}
-
 // Load module
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 'providers.js'), 'utf8'));
 
@@ -50,7 +40,6 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 
   assertEqual(data.api_key, 'sk-test-123', 'openai_compat: api_key preserved');
   assertEqual(data.model, 'gpt-4', 'openai_compat: model preserved');
   assertDeepEqual(data.params, { temperature: 0.7 }, 'openai_compat: params unchanged');
-  assertRetryBlock(data.config.retry, 'openai_compat');
   assert(!data.or_model, 'openai_compat: or_model absent');
   assert(!data.or_route, 'openai_compat: or_route deleted');
 })();
@@ -198,7 +187,6 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 
   assert(!data.base_url, 'aistudio: base_url omitted');
   assertEqual(data.api_key, 'sk-ai', 'aistudio: api_key preserved');
   assertDeepEqual(data.params, { foo: 'bar' }, 'aistudio: params unchanged');
-  assertRetryBlock(data.config.retry, 'aistudio');
 })();
 
 // ── retry config parsed from form ──

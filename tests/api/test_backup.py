@@ -134,7 +134,8 @@ class TestBackupAPI:
         assert resp.headers["content-type"].startswith("text/event-stream")
         events = _sse_events(resp.text)
         progress = [e for e in events if e["type"] == "progress"]
-        assert any(e["label"] == "Reading database" for e in progress)
+        assert progress, "a backup reports its progress"
+        assert all(e["label"] for e in progress)
         done = [e for e in events if e["type"] == "done"]
         assert len(done) == 1
         assert done[0]["result"]["size_bytes"] > 0

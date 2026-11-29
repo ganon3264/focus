@@ -7,7 +7,6 @@ them without a providers <-> routers cycle. They never touch network or DB.
 
 from __future__ import annotations
 
-
 _MEDIA_PART_TYPES = ("image_url", "input_audio", "file")
 
 

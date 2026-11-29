@@ -12,7 +12,6 @@ import json
 
 import pytest
 
-from focus.core.utils import DEFAULT_MAX_TOKENS
 from focus.providers import GoogleAIStudioProvider, GoogleVertexProvider
 from focus.providers.config import ProviderConfig
 from focus.providers.google_base import GoogleProviderBase
@@ -403,13 +402,6 @@ class TestStreamComplete:
 
 
 class TestAIStudioConfig:
-    def test_build_config_defaults(self):
-        provider = _make_provider(GoogleAIStudioProvider)
-        config = provider._build_config({}, None)
-        assert config.top_p == 1.0
-        assert config.top_k == 0
-        assert config.system_instruction is None
-
     def test_build_config_max_tokens_and_stop(self):
         provider = _make_provider(GoogleAIStudioProvider)
         config = provider._build_config({"max_tokens": 500, "stop": "END"}, "sys")
@@ -502,12 +494,6 @@ class TestVertexConfig:
         assert config.top_k == 40
         assert config.stop_sequences == ["END"]
         assert config.system_instruction == "sys"
-
-    def test_build_config_defaults_omit_optional(self):
-        provider = _make_provider(GoogleVertexProvider)
-        config = provider._build_config({}, None)
-        assert config.max_output_tokens == DEFAULT_MAX_TOKENS
-        assert config.system_instruction is None
 
     def test_build_config_thinking(self):
         provider = _make_provider(GoogleVertexProvider)

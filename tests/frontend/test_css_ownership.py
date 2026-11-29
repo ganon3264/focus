@@ -20,17 +20,6 @@ import pytest
 CSS_DIR = Path(__file__).resolve().parents[2] / "static" / "css"
 PRIMITIVES = CSS_DIR / "primitives.css"
 
-# Shapes from the primitives.css contract. Modifiers (.sm, .primary, .danger)
-# and states (.active, .hidden) are deliberately absent: a surface's own class
-# may carry an intent of its own without being a primitive.
-SHAPES = {
-    "btn", "key", "nav", "link", "chip", "tab", "pager",
-    "field", "check", "switch",
-    "rail", "row", "well", "frame", "panel", "card", "divider", "disclosure",
-    "grip", "caret-mark",
-    "toast", "tooltip", "spinner", "empty", "note", "tag", "avatar",
-}
-
 LOOK_PROPERTY = re.compile(r"^(background|color|box-shadow|border|font|text-transform|letter-spacing)")
 
 GROUP_AT_RULES = re.compile(r"^@(media|supports|layer|container)\b")
@@ -85,15 +74,35 @@ def _classes(compound):
     return set(re.findall(r"\.(-?[A-Za-z0-9_-]+)", compound))
 
 
+SINGLE_CLASS = re.compile(r"^\.-?[A-Za-z0-9_-]+$")
+
+
+def _shapes():
+    """Primitives, read off primitives.css: a class authored as a rule of its own.
+
+    Modifiers (.sm, .primary, .danger) and states (.active, .hidden) only ever
+    appear attached to a shape, so a surface carrying one keeps its own intent.
+    """
+    names = set()
+    for selector, _ in _rules(_strip_comments(PRIMITIVES.read_text())):
+        for part in selector.split(","):
+            part = part.strip()
+            if SINGLE_CLASS.match(part):
+                names.add(part[1:])
+    return names
+
+
 def _violations(css, name):
     found = []
+    shapes = _shapes()
+    assert shapes, "no primitives parsed out of primitives.css"
     text = _strip_comments(css)
     for selector, body in _rules(text):
         look = [p for p in re.findall(r"([-a-zA-Z]+)\s*:", body) if LOOK_PROPERTY.match(p)]
         if not look:
             continue
         for compound in _subject(selector):
-            hit = SHAPES & _classes(compound)
+            hit = shapes & _classes(compound)
             if hit:
                 found.append(f"{name}: `{selector.strip()}` sets {', '.join(look)} on .{hit.pop()}")
                 break

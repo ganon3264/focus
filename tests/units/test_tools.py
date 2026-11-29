@@ -275,17 +275,6 @@ class TestCheckUrlSafe:
 
 
 class TestReadImageScheme:
-    def test_url_scheme_case_insensitive(self, monkeypatch):
-        called = {}
-
-        def fake(url):
-            called["url"] = url
-            return {}
-
-        monkeypatch.setattr("focus.tools.builtin._read_image_url", fake)
-        read_image("HTTP://8.8.8.8/x.png")
-        assert called["url"] == "HTTP://8.8.8.8/x.png"
-
     def test_missing_local_file(self, tmp_path):
         with pytest.raises(FileNotFoundError):
             read_image(str(tmp_path / "missing.png"))

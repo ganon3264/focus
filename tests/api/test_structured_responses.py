@@ -20,7 +20,7 @@ from tests.api.test_stream_generation import (
     _now_iso,
     _stream,
 )
-from tests.helpers import create_character, create_chat, create_persona, create_preset
+from tests.helpers import create_character, create_chat, create_persona, create_preset, parse_html
 
 SCHEMA = (
     '{"type":"object","properties":{"text":{"type":"string"}},'
@@ -302,9 +302,10 @@ class TestStructuredThenBlockRegex:
         assert resp.status_code == 200
 
         html = (await client.get(f"/partials/message-list/{chat['id']}")).text
-        assert "<summary>" in html
-        assert "Think" in html
-        assert "secret" in html
+        block = parse_html(html).find("details")
+        assert block is not None, "a structured think block renders collapsed"
+        assert block.find("summary").content.strip() == "Think"
+        assert "secret" in block.content
         assert "reply" in html
 
 

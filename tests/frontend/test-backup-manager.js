@@ -119,7 +119,6 @@ h.installRequestPrimitives(global);
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'features', 'backup-manager.js'), 'utf8'));
 
 var BM = window.BackupManager;
-assert(!!BM, 'BackupManager loaded');
 
 function tick() {
   return new Promise(function (r) { setImmediate(r); });

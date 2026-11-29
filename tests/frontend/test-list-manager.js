@@ -25,8 +25,6 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'core', 'a
 h.installRequestPrimitives(global);
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'ui', 'list-manager.js'), 'utf8'));
 
-assert(!!window.ListManager, 'ListManager loaded');
-
 // Build a grid with cards
 var grid = makeElement('div');
 grid.style = {};

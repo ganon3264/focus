@@ -2,7 +2,6 @@ import logging
 
 from focus.core.macros import (
     MACRO_DEFINITIONS,
-    _strip_comment_macros,
     apply_macros,
     build_base_macros,
     extract_setvars,
@@ -418,10 +417,6 @@ class TestCommentMacro:
     def test_comment_removes_only_token(self):
         result = apply_macros("a\n{{//comment}}\nb", {})
         assert result == "a\n\nb"
-
-    def test_strip_comment_macros_direct(self):
-        result = _strip_comment_macros("x{{//y}}z")
-        assert result == "xz"
 
 
 class TestMacroDefinitions:

@@ -1,6 +1,6 @@
 import aiosqlite
 
-from tests.helpers import create_character, create_chat, create_persona, create_preset
+from tests.helpers import create_character, create_chat, create_persona, create_preset, parse_html
 
 
 class TestChats:
@@ -217,7 +217,9 @@ class TestChatSearch:
 
         resp = await client.get("/partials/chat-search?q=keeper")
 
-        assert 'class="search-hit-context">Alice · Kuon<' in resp.text
+        context = parse_html(resp.text).find("span", **{"class": "search-hit-context"})
+        assert context is not None
+        assert "Alice" in context.content and "Kuon" in context.content
 
     async def test_hit_names_a_persona_without_a_character(self, client, tmp_test_dir):
         from tests.api.test_message_ops import _db_path
@@ -228,7 +230,9 @@ class TestChatSearch:
 
         resp = await client.get("/partials/chat-search?q=keeper")
 
-        assert 'class="search-hit-context">Kuon<' in resp.text
+        context = parse_html(resp.text).find("span", **{"class": "search-hit-context"})
+        assert context is not None
+        assert context.content.strip() == "Kuon"
 
     async def test_operators_are_neutralised(self, client, tmp_test_dir):
         from tests.api.test_message_ops import _db_path

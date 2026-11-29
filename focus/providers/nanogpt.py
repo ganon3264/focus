@@ -22,7 +22,7 @@ from ..core.utils import MODEL_FETCH_HTTP_TIMEOUT, TTLCache
 from .base import shared_client
 from .config import ProviderConfig
 from .openai_compat import OpenAICompatProvider
-from .profile import CACHE_BREAKPOINT_MODELS, ProviderProfile
+from .profile import NANOGPT_CACHE_BREAKPOINT_MODELS, ProviderProfile
 
 logger = get_logger("providers.nanogpt")
 
@@ -46,7 +46,7 @@ class NanoGPTProvider(OpenAICompatProvider):
         caps=replace(
             OpenAICompatProvider.profile.caps,
             supports_ephemeral_cache=True,
-            cache_breakpoint_models=CACHE_BREAKPOINT_MODELS,
+            cache_breakpoint_models=NANOGPT_CACHE_BREAKPOINT_MODELS,
             normalizes_reasoning=True,
         ),
     )

@@ -25,15 +25,12 @@ async def db(tmp_path):
 
 async def test_seed_builtin_themes_idempotent(db):
     await db_themes.seed_builtin_themes(db)
+    once = {t["id"] for t in await db_themes.list_themes(db)}
+
     await db_themes.seed_builtin_themes(db)
+
     themes = await db_themes.list_themes(db)
-    assert len(themes) == len(db_themes.BUILTIN_THEMES)
-    ids = {t["id"] for t in themes}
-    assert ids == {
-        db_themes.BUILTIN_SLATE_ID,
-        db_themes.BUILTIN_MIDNIGHT_ID,
-        db_themes.BUILTIN_LIGHT_ID,
-    }
+    assert {t["id"] for t in themes} == once, "re-seeding must not duplicate or drop a theme"
     assert all(t["is_system"] for t in themes)
 
 
@@ -140,11 +137,12 @@ async def test_migration_repaints_only_pristine_builtins(db):
     await db_themes.migrate_builtin_themes(db)
     slate = await db_themes.get_theme(db, db_themes.BUILTIN_SLATE_ID)
     light = await db_themes.get_theme(db, db_themes.BUILTIN_LIGHT_ID)
-    assert slate["name"] == "Graphite"
-    assert slate["colors"]["--text-faint"]
+    canonical = next(t for t in db_themes.BUILTIN_THEMES if t["id"] == db_themes.BUILTIN_SLATE_ID)
+    assert slate["name"] == canonical["name"], "a pristine built-in is repainted from the seed"
+    assert slate["colors"]["--text-faint"], "the migration adds the new key"
     assert light["colors"] == {"--bg": "#ff0000"}, "edited built-ins keep their colours"
     await db_themes.migrate_builtin_themes(db)
-    assert (await db_themes.get_theme(db, db_themes.BUILTIN_SLATE_ID))["name"] == "Graphite"
+    assert (await db_themes.get_theme(db, db_themes.BUILTIN_SLATE_ID))["name"] == canonical["name"]
 
 
 async def test_migration_drops_retired_builtin_and_references(db):

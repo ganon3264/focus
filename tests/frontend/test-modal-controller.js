@@ -101,10 +101,6 @@ function saveOf(ov) { return ov.querySelector('[data-dirty-save]'); }
 var MODAL_JS = path.join(__dirname, '..', '..', 'static', 'js', 'ui', 'modal.js');
 eval(fs.readFileSync(MODAL_JS, 'utf8'));
 
-assert(typeof window.ModalController === 'object', 'ModalController loaded');
-assert(typeof window.openModal === 'function', 'openModal wrapper loaded');
-assert(typeof window.closeModal === 'function', 'closeModal wrapper loaded');
-
 // ── open captures a clean snapshot (no spurious dirty) ──
 (function () {
   var ov = makeModal('modal-clean', '.edit-field', 'this message');

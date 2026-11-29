@@ -94,8 +94,6 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'messages'
 // Load module (IIFE, exports window.pruneMessages, _isMessagePruned, _unpruneMessage)
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'messages', 'message-pruner.js'), 'utf8'));
 
-assert(typeof window.pruneMessages === 'function', 'pruneMessages loaded');
-
 // ── schedule prunes messages outside viewport ──
 (function () {
   // msg3 at top=900 is below the viewport (800 + 1*800 buffer = 1600)

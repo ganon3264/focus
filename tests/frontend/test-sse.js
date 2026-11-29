@@ -29,9 +29,6 @@ eval(
   fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'core', 'sse.js'), 'utf8'),
 );
 
-assert(typeof window.readEventStream === 'function', 'readEventStream loaded');
-assert(typeof window.streamProgress === 'function', 'streamProgress loaded');
-
 function run(url, opts, chunks) {
   global.fetch = function () {
     return Promise.resolve(sseResponse(chunks));

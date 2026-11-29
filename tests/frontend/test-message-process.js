@@ -33,7 +33,6 @@ vm.runInContext(
 );
 
 var process = sandbox.window.processMessageList;
-assert(typeof process === 'function', 'processMessageList exported');
 
 function makeContainer() {
   var container = h.makeElement('div');

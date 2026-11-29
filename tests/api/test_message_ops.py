@@ -711,7 +711,6 @@ class TestMessagePin:
 
         partial = await client.get(f"/partials/message/{chat['id']}/{user_id}")
         assert partial.status_code == 200
-        assert "favorite-active" in partial.text
         assert 'data-pinned="1"' in partial.text
 
         resp = await client.put(
@@ -719,7 +718,6 @@ class TestMessagePin:
         )
         assert resp.json() == {"pinned": False}
         partial = await client.get(f"/partials/message/{chat['id']}/{user_id}")
-        assert "favorite-active" not in partial.text
         assert 'data-pinned="0"' in partial.text
 
     async def test_pin_foreign_message_rejected(self, client, tmp_test_dir):
@@ -865,7 +863,6 @@ class TestUsageStats:
         assert "$0.01" in resp.text
         assert "a/one" in resp.text
         assert "2 calls" in resp.text
-        assert 'style="--share: 100.0%"' in resp.text
 
     async def test_no_usage_renders_empty_state(self, client):
         resp = await client.get("/partials/usage-stats")

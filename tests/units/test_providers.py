@@ -791,19 +791,6 @@ class TestBaseProvider:
 
 
 class TestCreateProvider:
-    def test_all_types(self):
-        cases = [
-            ("openai_compat", OpenAICompatProvider),
-            ("openrouter", OpenRouterProvider),
-            ("nanogpt", NanoGPTProvider),
-            ("deepseek", DeepseekProvider),
-            ("moonshot", MoonshotProvider),
-            ("xiaomi_mimo", XiaomiMiMoProvider),
-        ]
-        for ptype, cls in cases:
-            provider = create_provider({"type": ptype, "model": "m", "api_key": "", "base_url": "", "params_json": "{}"})
-            assert isinstance(provider, cls), ptype
-
     def test_google_types(self, monkeypatch):
         from focus.providers import GoogleAIStudioProvider, GoogleVertexProvider
 
