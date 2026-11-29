@@ -9,6 +9,7 @@ The DB assertions use the same raw aiosqlite helpers as test_stream_abort.py.
 """
 
 import asyncio
+import copy
 import json
 import os
 import time
@@ -131,10 +132,12 @@ class FakeProvider:
         self.supports_tools = supports_tools
         self.calls = 0
         self.all_kwargs: list[dict] = []
+        self.all_messages: list[list[dict]] = []
 
     async def stream_complete(self, messages, **kwargs):
         self.calls += 1
         self.all_kwargs.append(kwargs)
+        self.all_messages.append(copy.deepcopy(messages))
         if self.calls > len(self.rounds):
             yield {"type": "done"}
             return
@@ -396,6 +399,40 @@ class TestStreamingGeneration:
         assert history_resp.status_code == 200
         msgs = history_resp.json()["messages"]
         assert any(m["role"] == "assistant" for m in msgs)
+
+    async def test_next_turn_replays_the_prompt_the_provider_saw(self, client, tmp_test_dir, patch_provider):
+        chat, prov_id = await _setup(client)
+        target = os.path.join(tmp_test_dir, "notes.txt")
+        with open(target, "w") as f:
+            f.write("line1\n")
+        await client.put(f"/api/chats/{chat['id']}/tool-states", json={"read_file": True})
+
+        fake = FakeProvider([
+            [
+                {"type": "token", "text": "Checking "},
+                {"type": "tool_calls", "calls": [
+                    ToolCall(id="call_1", name="read_file", arguments={"path": target, "lines": 1}),
+                ]},
+            ],
+            [{"type": "token", "text": "done"}, {"type": "done"}],
+            [{"type": "token", "text": "second"}, {"type": "done"}],
+        ])
+        patch_provider(fake)
+
+        for message in ("read the file", "and again"):
+            resp = await _stream(
+                client, chat["id"], prov_id,
+                user_message=message, tools_enabled=True, tool_read_only=True,
+            )
+            assert resp.status_code == 200
+            await _consume_sse_events(resp)
+
+        live = fake.all_messages[1]
+        replayed = fake.all_messages[2]
+        assert replayed[:len(live)] == live, (
+            "a replayed history must reproduce the last live request verbatim, "
+            "or every prefix cache in front of it is thrown away"
+        )
 
     async def test_unknown_tool_returns_error_result(self, client, tmp_test_dir, patch_provider):
         chat, prov_id = await _setup(client)

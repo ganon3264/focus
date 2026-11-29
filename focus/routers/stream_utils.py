@@ -332,19 +332,19 @@ async def _append_history_with_tool_calls(
         entry["_pinned"] = True
 
     if tcs and row["role"] == "assistant":
-        entry["tool_calls"] = [_tool_calls_payload(tc) for tc in tcs]
+        entry["tool_calls"] = [_tool_calls_payload(tc, tc["id"]) for tc in tcs]
 
     history.append(entry)
 
     # Insert synthetic tool-role messages after the assistant message,
     # interleaved with any extra_message user messages (e.g. images)
     for tc in tcs:
-        await _append_tool_messages(history, tc)
+        await _append_tool_messages(history, tc, tc["id"])
 
 
-def _tool_calls_payload(tc: dict) -> dict:
+def _tool_calls_payload(tc: dict, call_id: str) -> dict:
     return {
-        "id": tc["id"],
+        "id": call_id,
         "type": "function",
         "function": {
             "name": tc["tool_name"],
@@ -353,12 +353,16 @@ def _tool_calls_payload(tc: dict) -> dict:
     }
 
 
-async def _append_tool_messages(history: list, tc: dict) -> None:
+async def _append_tool_messages(history: list, tc: dict, call_id: str) -> None:
     """Append a synthetic tool-role message for *tc*, followed by its
-    extra_message user message (e.g. a tool-returned image) if present."""
+    extra_message user message (e.g. a tool-returned image) if present.
+
+    *call_id* is the id the provider issued, which is the one both this
+    message and the assistant ``tool_calls`` entry must repeat.
+    """
     history.append({
         "role": "tool",
-        "tool_call_id": tc["id"],
+        "tool_call_id": call_id,
         "content": tc["result"] or "",
     })
     if tc.get("result_image_path"):
@@ -389,15 +393,17 @@ async def _append_segmented_tool_history(
     entry. Reasoning segments store escaped HTML — unescaped here, which is
     the exact inverse of ``_escape_html`` in message_render.py.
 
-    Segment calls carry the *provider* call id while ``tool_calls`` rows use
-    a local uuid as PK, so calls are matched to rows by consumption order
-    (boundaries are in generation order; rows are loaded ``ORDER BY
-    created_at``), validated by tool name.
+    Segment calls carry the *provider* call id, which is what the live tool
+    loop put on the wire; ``tool_calls`` rows only hold a local uuid. Rows are
+    matched to boundaries by consumption order (boundaries are in generation
+    order, rows are loaded ``ORDER BY created_at``), validated by tool name.
 
-    When *variant_meta* is provided, tracked fields are attached only to the
-    first assistant entry (the one carrying the initial tool calls) so each
-    turn retains its own unique reasoning signature and preserve_thinking
-    filtering doesn't strip it.
+    When *variant_meta* is provided, the fields that segments cannot carry
+    (reasoning signatures) are attached to the first assistant entry, the one
+    carrying the initial tool calls, so each turn keeps its own signature and
+    preserve_thinking filtering doesn't strip it. Reasoning text is not taken
+    from *variant_meta*: it is merged across iterations there, while each
+    chunk's own reasoning is in its segment.
     """
     ordered = list(tcs)  # already ORDER BY created_at from _get_history
     pos = 0
@@ -405,7 +411,7 @@ async def _append_segmented_tool_history(
     reasoning_parts: list[str] = []
     meta_attached = False
 
-    async def flush(group: list | None) -> None:
+    async def flush(group: list[tuple[dict, str]] | None) -> None:
         nonlocal meta_attached
         text = "".join(text_parts).strip()
         reasoning = "".join(reasoning_parts).strip()
@@ -417,14 +423,14 @@ async def _append_segmented_tool_history(
         if pinned:
             entry["_pinned"] = True
         if variant_meta and not meta_attached:
-            attach_to_message(entry, variant_meta)
+            attach_to_message(entry, {k: v for k, v in variant_meta.items() if k != "reasoning"})
             entry["_src_model"] = model_name
             meta_attached = True
         if group:
-            entry["tool_calls"] = [_tool_calls_payload(tc) for tc in group]
+            entry["tool_calls"] = [_tool_calls_payload(tc, call_id) for tc, call_id in group]
         history.append(entry)
-        for tc in group or []:
-            await _append_tool_messages(history, tc)
+        for tc, call_id in group or []:
+            await _append_tool_messages(history, tc, call_id)
         text_parts.clear()
         reasoning_parts.clear()
 
@@ -436,15 +442,17 @@ async def _append_segmented_tool_history(
             reasoning_parts.append(html.unescape(seg.get("html", "")))
         elif seg_type == "tool_boundary" and seg.get("tool_calls"):
             calls = seg["tool_calls"]
-            group = ordered[pos:pos + len(calls)]
-            pos += len(group)
-            for call, tc in zip(calls, group):
+            rows = ordered[pos:pos + len(calls)]
+            pos += len(rows)
+            group = []
+            for call, tc in zip(calls, rows):
                 seg_name = (call.get("function") or {}).get("name")
                 if seg_name and seg_name != tc["tool_name"]:
                     logger.warning(
                         "tool_calls/segment mismatch: segment %s vs row %s — order drift?",
                         seg_name, tc["tool_name"],
                     )
+                group.append((tc, call.get("id") or tc["id"]))
             await flush(group)
     await flush(None)
 

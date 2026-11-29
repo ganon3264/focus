@@ -287,7 +287,7 @@ class TestApplyEphemeralCaching:
 
 def _tc(tc_id, name="sd_image_gen", result="ok", extra=None):
     return {
-        "id": tc_id,  # local uuid PK (NOT the provider call id)
+        "id": tc_id,
         "tool_name": name,
         "arguments": "{}",
         "result": result,
@@ -296,7 +296,6 @@ def _tc(tc_id, name="sd_image_gen", result="ok", extra=None):
 
 
 def _seg_call(provider_id, name="sd_image_gen"):
-    # Segments store the *provider* call id, which never matches tool_calls.id
     return {"id": provider_id, "type": "function",
             "function": {"name": name, "arguments": "{}"}}
 
@@ -375,8 +374,8 @@ class TestAppendHistoryWithToolCalls:
         assert [m["role"] for m in history] == ["assistant", "tool", "user", "assistant"]
         assert history[0]["content"] == "pre-tool text"
         assert history[0]["reasoning"] == "thinking & stuff"
-        assert history[0]["tool_calls"][0]["id"] == "uuid-1"
-        assert history[1]["tool_call_id"] == "uuid-1"
+        assert history[0]["tool_calls"][0]["id"] == "call_abc"
+        assert history[1]["tool_call_id"] == "call_abc"
         assert history[1]["content"] == "SUCCESS: image"
         assert history[2] == extra
         assert history[3]["content"] == "post-tool reaction"
@@ -399,7 +398,10 @@ class TestAppendHistoryWithToolCalls:
         ]
         assert history[0]["content"] == "first"
         assert history[2]["content"] == "second"
-        assert history[2]["tool_calls"][0]["id"] == "uuid-2"
+        assert history[0]["tool_calls"][0]["id"] == "call_1"
+        assert history[2]["tool_calls"][0]["id"] == "call_2"
+        assert history[1]["tool_call_id"] == "call_1"
+        assert history[3]["tool_call_id"] == "call_2"
         assert history[4]["content"] == "third"
 
     async def test_empty_final_chunk_skipped(self):
