@@ -1,4 +1,5 @@
 import hashlib
+import mimetypes
 import stat
 import time
 from contextlib import asynccontextmanager
@@ -16,6 +17,7 @@ from focus.core.database import get_db, init_db, init_directories
 from focus.core.logger import get_logger
 from focus.core.paths import ASSETS_DIR, CACHE_STATIC
 from focus.core.progress_stream import progress_stream
+from focus.core.utils import SUFFIX_MIME_MAP
 from focus.db.cleanup import clean_database as db_cleanup
 from focus.providers.base import close_shared_client
 from focus.routers import (
@@ -121,6 +123,10 @@ gzip_middleware.DEFAULT_EXCLUDED_CONTENT_TYPES = (
     "application/pdf",
 )
 app.add_middleware(gzip_middleware.GZipMiddleware, minimum_size=1024, compresslevel=6)
+
+for _suffix, _type in SUFFIX_MIME_MAP.items():
+    mimetypes.add_type(_type, _suffix)
+mimetypes.add_type("font/woff2", ".woff2")
 
 
 @app.middleware("http")
