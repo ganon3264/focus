@@ -55,7 +55,7 @@
       ">
 
   <input type="hidden" name="{{ name }}" id="{{ id }}" :value="selectedValue"
-         @change.stop="{{ on_change }}">
+         @change="{{ on_change }}">
 
   <button type="button" x-ref="trigger" @click="toggle()" class="field select {{ extra_classes }}">
      <span x-text="selectedLabel"></span>

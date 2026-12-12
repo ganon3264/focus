@@ -111,7 +111,7 @@ dirty_label='summary settings') %}
     <div class="field-row flex-1">
       <span class="field-label inline-flex items-center gap-1">Provider
         {{ hint_tooltip('Model used to generate summaries. Leave as “Same as chat” to reuse the active provider (and its prompt cache).') }}</span>
-      {{ custom_select( name="summary-provider", id="summary-settings-provider", options=provider_options, selected=(summary_settings.provider_id or ""), on_change="window.ModalController && ModalController.refresh('modal-summary-settings')", extra_classes="arranger-select" ) }}
+      {{ custom_select( name="summary-provider", id="summary-settings-provider", options=provider_options, selected=(summary_settings.provider_id or ""), extra_classes="arranger-select" ) }}
     </div>
   </div>
 

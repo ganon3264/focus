@@ -4,10 +4,11 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+import focus.crud as crud
 import focus.db as db
 from focus.core.database import get_db
 from focus.core.logger import get_logger
-from focus.core.models import ProviderCreate
+from focus.core.models import ProviderCreate, ProviderType
 from focus.core.utils import TTLCache, resolve_secret_key, secret_preview
 from focus.providers import create_provider as provider_factory
 from focus.providers.base import shared_client
@@ -272,10 +273,19 @@ async def update_provider(
     body: dict,
     _db=Depends(get_db),
 ):
-    updates = {k: v for k, v in body.items() if k in {"name", "base_url", "api_key", "model"}}
+    updates = {k: v for k, v in body.items() if k in {"name", "type", "base_url", "api_key", "model"}}
 
     if "api_key" in updates and not updates["api_key"]:
         del updates["api_key"]
+
+    if "type" in updates:
+        raw_type = updates.pop("type")
+        if not raw_type:
+            raise HTTPException(422, "A provider needs a type")
+        try:
+            updates["type"] = ProviderType(raw_type).value
+        except ValueError:
+            raise HTTPException(422, f"Unknown provider type: {raw_type}") from None
 
     if "params" in body:
         updates["params_json"] = json.dumps(body["params"])
@@ -285,12 +295,20 @@ async def update_provider(
         return {"ok": True}
 
     await db.update_provider(_db, provider_id, updates)
+
+    # The active provider's type is mirrored into settings, which is what the
+    # page render and the sampler read before any provider row is loaded.
+    if "type" in updates:
+        active = await crud.get_active_provider(_db)
+        if active.get("provider_id") == provider_id:
+            await db.upsert_setting(_db, "active_provider_type", updates["type"])
+
     await _db.commit()
 
     # The active provider object is baked into any in-flight request; stop
     # generations still bound to it when the change affects the request so they
     # can't keep retrying with the old key/model/params.
-    if {"base_url", "api_key", "model", "params_json", "config_json"} & updates.keys():
+    if {"type", "base_url", "api_key", "model", "params_json", "config_json"} & updates.keys():
         from focus.routers.stream import stop_generations_for_provider
 
         stop_generations_for_provider(provider_id)

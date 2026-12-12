@@ -579,6 +579,12 @@ function submitProviderForm(el, e) {
       if (created && created.id && !StateManager.get('provider_id')) {
         window.applyProvider(created.id, data.type, data.name);
       }
+      // Retyping the provider in use changes what the sampler offers and which
+      // request path runs, so the selection cannot keep claiming the old type.
+      if (isEdit && data.type && StateManager.get('provider_id') === editId
+          && StateManager.get('provider_type') !== data.type) {
+        StateManager.setProvider(editId, data.type);
+      }
       // Refresh the store before the new card is clickable, so selecting it can
       // never read a stale/absent record.
       var storeReady = window.ProviderStore ? ProviderStore.refresh() : Promise.resolve();

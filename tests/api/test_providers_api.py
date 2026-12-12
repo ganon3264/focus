@@ -206,6 +206,40 @@ class TestProviderDetail:
 
         assert (await client.patch(f"/api/providers/{pid}", json={})).json() == {"ok": True}
 
+    async def test_type_change_reaches_the_row(self, client, tmp_test_dir):
+        pid = await _make_provider(client, ptype="openrouter", model="anthropic/claude")
+        resp = await client.patch(f"/api/providers/{pid}", json={"type": "nanogpt"})
+        assert resp.status_code == 200
+
+        data = (await client.get(f"/api/providers/{pid}")).json()
+        assert data["type"] == "nanogpt"
+
+    async def test_type_change_of_the_active_provider_updates_selection(self, client):
+        pid = await _make_provider(client, ptype="openrouter", model="anthropic/claude")
+        await client.put("/api/settings/active-provider", json={"provider_id": pid, "provider_type": "openrouter"})
+
+        await client.patch(f"/api/providers/{pid}", json={"type": "nanogpt"})
+
+        active = (await client.get("/api/settings/active-provider")).json()
+        assert active.get("provider_type") == "nanogpt"
+
+    async def test_type_change_of_an_inactive_provider_leaves_selection_alone(self, client):
+        active_pid = await _make_provider(client, ptype="openrouter", model="anthropic/claude")
+        other_pid = await _make_provider(client, ptype="openai_compat")
+        await client.put("/api/settings/active-provider", json={"provider_id": active_pid, "provider_type": "openrouter"})
+
+        await client.patch(f"/api/providers/{other_pid}", json={"type": "nanogpt"})
+
+        active = (await client.get("/api/settings/active-provider")).json()
+        assert active.get("provider_id") == active_pid
+        assert active.get("provider_type") == "openrouter"
+
+    async def test_unknown_type_is_rejected(self, client):
+        pid = await _make_provider(client)
+        resp = await client.patch(f"/api/providers/{pid}", json={"type": "not_a_type"})
+        assert resp.status_code == 422
+        assert (await client.get(f"/api/providers/{pid}")).json()["type"] == "openai_compat"
+
 
 async def _make_multikey_provider(client, tmp_test_dir, active=None):
     """Create a provider whose config holds two SECRET refs."""

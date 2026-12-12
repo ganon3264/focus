@@ -30,7 +30,7 @@ async def create_provider(
 
 
 async def update_provider(db: aiosqlite.Connection, provider_id: str, updates: dict) -> None:
-    allowed = {"name", "base_url", "api_key", "model", "params_json", "config_json"}
+    allowed = {"name", "type", "base_url", "api_key", "model", "params_json", "config_json"}
     updates = {k: v for k, v in updates.items() if k in allowed}
     if "api_key" in updates and not updates["api_key"]:
         del updates["api_key"]
