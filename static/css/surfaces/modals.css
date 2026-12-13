@@ -1281,8 +1281,9 @@
   );
 }
 
-.usage-seg:nth-child(2) { --seg: var(--series-2); }
-.usage-seg:nth-child(3) { --seg: var(--series-3); }
-.usage-seg:nth-child(4) { --seg: var(--series-4); }
-.usage-seg:nth-child(5) { --seg: var(--series-5); }
-.usage-seg:nth-child(6) { --seg: var(--series-6); }
+.usage-seg:nth-child(6n+1) { --seg: var(--series-1); }
+.usage-seg:nth-child(6n+2) { --seg: var(--series-2); }
+.usage-seg:nth-child(6n+3) { --seg: var(--series-3); }
+.usage-seg:nth-child(6n+4) { --seg: var(--series-4); }
+.usage-seg:nth-child(6n+5) { --seg: var(--series-5); }
+.usage-seg:nth-child(6n+6) { --seg: var(--series-6); }

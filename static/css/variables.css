@@ -161,16 +161,13 @@
   --role-user: #10b981;
   --role-assistant: #f59e0b;
 
-  /* Categorical series: the segments of one split bar (a model served by
-     several providers in the Usage tab), numbered from the widest. One hue — the
-     theme's own accent — in alternating lighter and darker shades, so a split
-     reads as one family rather than a rainbow. The segments take them by
-     position (.usage-seg:nth-child); the widest is the bare accent. */
-  --series-2: hsl(from var(--accent) h s calc(l + 18));
-  --series-3: hsl(from var(--accent) h s calc(l - 16));
-  --series-4: hsl(from var(--accent) h s calc(l + 30));
-  --series-5: hsl(from var(--accent) h s calc(l - 28));
-  --series-6: hsl(from var(--accent) h s calc(l + 42));
+  /* Split-bar series: the shifted variant of each hue mixes toward --text. */
+  --series-1: var(--accent);
+  --series-2: color-mix(in oklab, var(--accent), var(--text) 42%);
+  --series-3: var(--role-user);
+  --series-4: color-mix(in oklab, var(--role-user), var(--text) 42%);
+  --series-5: var(--role-assistant);
+  --series-6: color-mix(in oklab, var(--role-assistant), var(--text) 42%);
 }
 
 /* Message text size, chosen in the System modal's Preferences tab. One tier per
