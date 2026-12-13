@@ -92,29 +92,32 @@ def _chat_page_size(request: Request) -> int:
     return crud.CHAT_PAGE_SIZE
 
 
-# Every list modal's sort preference: settings key -> default mode. The dropdown
-# macro renders the mode the server resolved, so the order survives a reload
-# without a second copy in browser storage.
-LIST_SORTS = {
-    "characters_sort": ("focus_char_sort", "newest"),
-    "personas_sort": ("focus_persona_sort", "newest"),
-    "providers_sort": ("focus_providers_sort", "newest"),
-    "tools_sort": ("focus_tools_sort", "az"),
-}
+# Every list modal's sort preference: settings key -> default mode -> the modes it
+# accepts. The dropdown renders the mode the server resolved, so the order
+# survives a reload without a second copy in browser storage.
 SORT_MODES = ("newest", "oldest", "az", "za")
+USAGE_SORT_MODES = ("tokens", "cost")
+
+LIST_SORTS = {
+    "characters_sort": ("focus_char_sort", "newest", SORT_MODES),
+    "personas_sort": ("focus_persona_sort", "newest", SORT_MODES),
+    "providers_sort": ("focus_providers_sort", "newest", SORT_MODES),
+    "tools_sort": ("focus_tools_sort", "az", SORT_MODES),
+    "usage_sort": ("focus_usage_sort", "tokens", USAGE_SORT_MODES),
+}
 
 
 async def _sort_modes(db: aiosqlite.Connection) -> dict[str, str]:
-    """One query for every list's stored sort mode, clamped to the dropdown's modes."""
-    keys = {name: key for name, (key, _) in LIST_SORTS.items()}
+    """One query for every list's stored sort mode, each clamped to its own modes."""
+    keys = {name: key for name, (key, _, _) in LIST_SORTS.items()}
     placeholders = ",".join("?" * len(keys))
     async with db.execute(
         f"SELECT key, value FROM settings WHERE key IN ({placeholders})", tuple(keys.values())
     ) as cur:
         stored = {row["key"]: row["value"] for row in await cur.fetchall()}
     return {
-        name: stored[key] if stored.get(key) in SORT_MODES else default
-        for name, (key, default) in LIST_SORTS.items()
+        name: stored[key] if stored.get(key) in modes else default
+        for name, (key, default, modes) in LIST_SORTS.items()
     }
 
 
@@ -436,10 +439,11 @@ async def message_usage_partial(
 @router.get("/partials/usage-stats", response_class=HTMLResponse)
 async def usage_stats_partial(request: Request, db: aiosqlite.Connection = Depends(get_db)):
     rows = await get_usage_totals(db=db)
+    sort = (await _sort_modes(db))["usage_sort"]
     return templates.TemplateResponse(
         request,
         "modals/usage-stats.html",
-        {"stats": summarize_lifetime(rows)},
+        {"stats": summarize_lifetime(rows, sort=sort), "usage_sort": sort},
     )
 
 

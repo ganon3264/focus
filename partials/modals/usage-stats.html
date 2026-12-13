@@ -1,4 +1,4 @@
-{% from "macros.html" import empty_state, row_label %}
+{% from "macros.html" import empty_state, row_label, icon_chevron_down %}
 {% if not stats.models %}
 {{ empty_state('No usage recorded yet.') }}
 {% else %}
@@ -19,21 +19,71 @@
   <div>
     <div class="rail">
       <span>By model</span>
-      <span class="rail-actions flush row-meta">{{ stats.calls }} calls</span>
+      <span class="rail-actions flush">
+        <span class="row-meta">{{ stats.calls }} calls</span>
+        <div
+          class="usage-sort relative flex shrink-0"
+          x-data="{
+            open: false,
+            active: '{{ usage_sort }}',
+            get label() {
+              return { tokens: 'Tokens', cost: 'Cost' }[this.active] || 'Tokens';
+            },
+            select(val) {
+              this.active = val;
+              this.open = false;
+              saveListSort('focus_usage_sort', val);
+              Refresh.load('usageStats');
+            }
+          }"
+        >
+          <button type="button" @click="open = !open" class="btn sm flex items-center justify-between gap-1">
+            <span class="inline-grid">
+              <span class="col-start-1 row-start-1 invisible">Tokens</span>
+              <span class="col-start-1 row-start-1 invisible">Cost</span>
+              <span class="col-start-1 row-start-1" x-text="label"></span>
+            </span>
+            <span class="row-meta inline-flex transition-transform duration-200" :class="open ? 'rotate-180' : ''">{{ icon_chevron_down(12) }}</span>
+          </button>
+          <div x-show="open" @click.away="open = false" x-transition.opacity.duration.200ms
+               class="panel menu absolute top-full right-0 mt-1 z-50"
+               style="display: none; min-width: 120px;">
+            <div class="row" :class="{ 'active': active === 'tokens' }" @click="select('tokens')">Tokens</div>
+            <div class="row" :class="{ 'active': active === 'cost' }" @click="select('cost')">Cost</div>
+          </div>
+        </div>
+      </span>
     </div>
     <div class="usage-models">
       {% for model in stats.models %}
-      <div class="row readout usage-row" style="--share: {{ model.share }}%">
+      <div class="row readout usage-row" data-ui="usage-model">
         <span class="usage-line">
           <span class="row-title">{{ model.model or '—' }}</span>
           <span class="row-actions">
-            {% if model.provider %}<span class="row-meta">{{ model.provider }}</span>{% endif %}
+            {% if model.providers | length == 1 %}
+              {% if model.providers[0].provider %}<span class="row-meta">{{ model.providers[0].provider }}</span>{% endif %}
+            {% else %}
+              <span class="row-meta">{{ model.providers | length }} providers</span>
+            {% endif %}
             <span class="row-meta">{{ model.tokens_label }}</span>
             <span class="row-meta">{{ model.share_label }}</span>
             <span class="row-value">{{ model.cost }}</span>
           </span>
         </span>
-        <span class="usage-meter" aria-hidden="true"></span>
+        <span class="usage-meter" aria-hidden="true">
+          <span class="usage-fill" style="--share: {{ model.share }}%">
+            {% for part in model.providers %}
+            <span
+              class="usage-seg"
+              data-ui="usage-seg"
+              style="--seg-grow: {{ part.tokens }}"
+              data-hint="{{ part.provider or '—' }}<br>{{ part.tokens_label }} tokens · {{ part.share_label }}<br>{{ part.cost }}"
+              onmouseenter="showHint(this)"
+              onmouseleave="hideHint()"
+            ></span>
+            {% endfor %}
+          </span>
+        </span>
       </div>
       {% endfor %}
     </div>

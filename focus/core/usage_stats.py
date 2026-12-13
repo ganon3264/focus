@@ -88,7 +88,7 @@ def _stat_rows(totals: dict) -> list[dict]:
             continue
         value = f"{(total if key == 'total_tokens' else totals[key]):,}"
         if key == "cached_tokens" and prompt:
-            value += f" ({cached / prompt * 100:.0f}%)"
+            value = f"{cached / prompt * 100:.0f}% · {value}"
         rows.append({"label": label, "value": value})
     return rows
 
@@ -132,14 +132,31 @@ def summarize_usage(rows: list[dict]) -> dict:
     }
 
 
-def summarize_lifetime(rows: list[dict]) -> dict:
-    """All-time totals from one row per model (the SQL sums them per model).
+def _model_label(name: str) -> str:
+    """The model's own id: providers namespace one model differently.
 
-    Shares are of the token total across every model, and the bar behind a row
-    is that share. `cost` only ever covers providers that report it.
+    OpenRouter and the like store ``vendor/model`` while a native API stores
+    just ``model``, so the group key is the tail. That is also the label the row
+    shows, which keeps the grouping order from deciding the spelling.
+    """
+    return name.rsplit("/", 1)[-1]
+
+
+def summarize_lifetime(rows: list[dict], sort: str = "tokens") -> dict:
+    """All-time totals grouped per model, from one row per provider/model.
+
+    A model served by several providers is one row: the providers become the
+    shaded segments of its bar, in descending token order. The bar's overall
+    width is the model's share of the all-time token total and a segment's width
+    is its share of the model. The bar's shading is positional and lives in the
+    stylesheet, so the list is emitted widest first. `cost` only ever covers
+    providers that report it.
+
+    *sort* is ``tokens`` or ``cost``, which sinks a model that reports no cost
+    below the ones that do.
     """
     totals = {key: 0 for key, _ in _TOKEN_ROWS}
-    models: list[dict] = []
+    grouped: dict[str, dict] = {}
     calls = 0
     cost = None
 
@@ -149,22 +166,52 @@ def summarize_lifetime(rows: list[dict]) -> dict:
         tokens = int(row.get("total_tokens") or 0) or (
             int(row.get("prompt_tokens") or 0) + int(row.get("completion_tokens") or 0)
         )
-        calls += int(row.get("calls") or 0)
-        if row.get("cost") is not None:
-            cost = (cost or 0.0) + float(row["cost"])
-        models.append({
-            "model": row.get("model_name") or "",
-            "provider": row.get("provider_type") or "",
+        row_calls = int(row.get("calls") or 0)
+        row_cost = row.get("cost")
+        calls += row_calls
+        if row_cost is not None:
+            cost = (cost or 0.0) + float(row_cost)
+
+        provider = row.get("provider_type") or ""
+        label = _model_label(row.get("model_name") or "")
+        model = grouped.setdefault(label, {
+            "model": label,
+            "tokens": 0,
+            "calls": 0,
+            "cost": None,
+            "providers": [],
+        })
+        model["tokens"] += tokens
+        model["calls"] += row_calls
+        if row_cost is not None:
+            model["cost"] = (model["cost"] or 0.0) + float(row_cost)
+        model["providers"].append({
+            "provider": provider,
             "tokens": tokens,
             "tokens_label": f"{tokens:,}",
-            "cost": _money(row.get("cost")) or "—",
+            "calls": row_calls,
+            "cost": _money(row_cost) or "—",
         })
+
+    models = list(grouped.values())
+    if sort == "cost":
+        models.sort(
+            key=lambda model: (model["cost"] is None, -(model["cost"] or 0.0), model["model"])
+        )
+    else:
+        models.sort(key=lambda model: (-model["tokens"], model["model"]))
 
     grand = sum(model["tokens"] for model in models)
     for model in models:
+        model["tokens_label"] = f"{model['tokens']:,}"
         share = model["tokens"] / grand * 100 if grand else 0.0
         model["share"] = f"{share:.1f}"
         model["share_label"] = f"{share:.1f}%"
+        model["cost"] = _money(model["cost"]) or "—"
+        model["providers"].sort(key=lambda part: -part["tokens"])
+        for part in model["providers"]:
+            part_share = part["tokens"] / model["tokens"] * 100 if model["tokens"] else 0.0
+            part["share_label"] = f"{part_share:.1f}%"
 
     return {
         "models": models,

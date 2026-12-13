@@ -178,8 +178,7 @@
 
       /* ── Hint tooltip helpers ──────────────────────────────── */
       window.showHint = function (el) {
-        var icon = el.querySelector('[data-ui="hint-icon"]');
-        if (!icon) return;
+        var icon = el.querySelector('[data-ui="hint-icon"]') || el;
         var tip = document.getElementById('hint-tooltip');
         if (!tip) return;
         var r = icon.getBoundingClientRect();

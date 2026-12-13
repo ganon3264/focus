@@ -31,7 +31,7 @@ def test_one_bubble_sums_every_call():
     values = {row["label"]: row["value"] for row in stats["stat_rows"]}
     assert values == {
         "Prompt": "2,500",
-        "Cached": "1,500 (60%)",
+        "Cached": "60% · 1,500",
         "Completion": "150",
         "Reasoning": "20",
         "Total": "2,650",
@@ -111,11 +111,11 @@ def test_lifetime_totals_share_and_cost():
     assert stats["calls"] == 4
     values = {row["label"]: row["value"] for row in stats["stat_rows"]}
     assert values["Prompt"] == "4,000"
-    assert values["Cached"] == "1,000 (25%)"
+    assert values["Cached"] == "25% · 1,000"
     assert values["Total"] == "5,000"
     assert [(m["model"], m["share"], m["share_label"]) for m in stats["models"]] == [
-        ("a/one", "70.0", "70.0%"),
-        ("b/two", "30.0", "30.0%"),
+        ("one", "70.0", "70.0%"),
+        ("two", "30.0", "30.0%"),
     ]
 
 
@@ -135,3 +135,77 @@ def test_lifetime_without_usage():
     assert stats["models"] == []
     assert stats["calls"] == 0
     assert stats["cost"] == "—"
+
+
+def test_lifetime_merges_one_model_served_by_several_providers():
+    rows = [
+        {"provider_type": "openrouter", "model_name": "google/gemini", "calls": 2,
+         "prompt_tokens": 1000, "completion_tokens": 0, "total_tokens": 1000,
+         "cached_tokens": 0, "reasoning_tokens": 0, "cost": 0.5},
+        {"provider_type": "google_aistudio", "model_name": "gemini", "calls": 1,
+         "prompt_tokens": 500, "completion_tokens": 0, "total_tokens": 500,
+         "cached_tokens": 0, "reasoning_tokens": 0, "cost": None},
+        {"provider_type": "openrouter", "model_name": "xiaomi/mimo", "calls": 1,
+         "prompt_tokens": 400, "completion_tokens": 0, "total_tokens": 400,
+         "cached_tokens": 0, "reasoning_tokens": 0, "cost": 0.1},
+    ]
+
+    stats = summarize_lifetime(rows)
+
+    assert [model["model"] for model in stats["models"]] == ["gemini", "mimo"]
+    merged = stats["models"][0]
+    assert merged["tokens"] == 1500
+    assert merged["calls"] == 3
+    assert merged["cost"] == "$0.50"
+    assert merged["share_label"] == "78.9%"
+    assert [
+        (part["provider"], part["tokens_label"], part["share_label"], part["cost"])
+        for part in merged["providers"]
+    ] == [
+        ("openrouter", "1,000", "66.7%", "$0.50"),
+        ("google_aistudio", "500", "33.3%", "—"),
+    ]
+
+
+def test_lifetime_orders_models_by_merged_total():
+    rows = [
+        {"provider_type": "a", "model_name": "big", "calls": 1,
+         "prompt_tokens": 100, "completion_tokens": 0, "total_tokens": 100,
+         "cached_tokens": 0, "reasoning_tokens": 0, "cost": None},
+        {"provider_type": "b", "model_name": "small", "calls": 1,
+         "prompt_tokens": 90, "completion_tokens": 0, "total_tokens": 90,
+         "cached_tokens": 0, "reasoning_tokens": 0, "cost": None},
+        {"provider_type": "b", "model_name": "big", "calls": 1,
+         "prompt_tokens": 80, "completion_tokens": 0, "total_tokens": 80,
+         "cached_tokens": 0, "reasoning_tokens": 0, "cost": None},
+    ]
+
+    stats = summarize_lifetime(rows)
+
+    assert [model["model"] for model in stats["models"]] == ["big", "small"]
+    assert stats["models"][0]["tokens"] == 180
+    assert [part["provider"] for part in stats["models"][0]["providers"]] == ["a", "b"]
+
+
+def _sort_rows():
+    return [
+        {"provider_type": "a", "model_name": "vendor/cheap", "calls": 1,
+         "prompt_tokens": 100, "completion_tokens": 900, "total_tokens": 1000,
+         "cached_tokens": 0, "reasoning_tokens": 0, "cost": 0.01},
+        {"provider_type": "b", "model_name": "pricier", "calls": 1,
+         "prompt_tokens": 800, "completion_tokens": 0, "total_tokens": 800,
+         "cached_tokens": 0, "reasoning_tokens": 0, "cost": 5.0},
+        {"provider_type": "c", "model_name": "unreported", "calls": 1,
+         "prompt_tokens": 500, "completion_tokens": 0, "total_tokens": 500,
+         "cached_tokens": 0, "reasoning_tokens": 0, "cost": None},
+    ]
+
+
+def test_lifetime_sorts_by_tokens_by_default():
+    models = [m["model"] for m in summarize_lifetime(_sort_rows())["models"]]
+    assert models == ["cheap", "pricier", "unreported"]
+
+
+def test_lifetime_sorts_by_cost_without_reported_cost_last():
+    models = [m["model"] for m in summarize_lifetime(_sort_rows(), sort="cost")["models"]]
+    assert models == ["pricier", "cheap", "unreported"]

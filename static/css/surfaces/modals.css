@@ -1183,10 +1183,12 @@
    The totals sit in a sunk screen; the model breakdown is a channel rack. Each
    model is two lines: its name and readouts, then a recessed track carrying the
    model's share of the all-time token total as a pill. The pill is the arranger
-   grip's material — one solid accent fill, a lit hairline on the top edge and a
-   shade under the bottom, which is the app's whole idea of depth. It sits under
-   the text rather than behind it, so the label keeps the theme's own ink on
-   both palettes. */
+   grip's material — one solid fill, a lit hairline on the top edge and a shade
+   under the bottom, which is the app's whole idea of depth. It sits under the
+   text rather than behind it, so the label keeps the theme's own ink on both
+   palettes. A model served by several providers splits the pill into one
+   segment per provider, each `--seg` in its series colour; a single provider is
+   just the accent, unchanged. */
 .usage-screen {
   display: flex;
   flex-direction: column;
@@ -1196,6 +1198,14 @@
   box-shadow:
     var(--mat-inset),
     inset 0 0 0 var(--hair-w) var(--hair-dark);
+}
+
+/* The sort key rides the model rail, so it drops the rail's engraved caption
+   typography and reads as the same control as the list modals' sort dropdown. */
+.usage-sort {
+  text-transform: none;
+  letter-spacing: 0;
+  text-shadow: none;
 }
 
 .usage-models {
@@ -1237,20 +1247,42 @@
     inset 0 0 0 var(--hair-w) var(--hair-strong);
 }
 
-.usage-meter::after {
-  content: '';
+.usage-fill {
   position: absolute;
   inset: 0 auto 0 0;
+  display: flex;
   min-width: 3px;
   width: var(--share, 0%);
+  overflow: hidden;
   border-radius: var(--radius-control);
-  background-color: var(--accent);
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--accent), white 10%),
-    color-mix(in srgb, var(--accent), black 8%)
-  );
+}
+
+/* The lit hairline and the shade ride an overlay, not the fill's own box: an
+   inset shadow paints under children, and the segments are opaque. */
+.usage-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: var(--radius-control);
   box-shadow:
     inset 0 var(--hair-w) 0 color-mix(in srgb, white 18%, transparent),
     inset 0 calc(-1 * var(--hair-w)) 0 color-mix(in srgb, black 35%, transparent);
 }
+
+.usage-seg {
+  flex: var(--seg-grow, 1) 0 0;
+  min-width: 2px;
+  background-color: var(--seg, var(--accent));
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--seg, var(--accent)), white 10%),
+    color-mix(in srgb, var(--seg, var(--accent)), black 8%)
+  );
+}
+
+.usage-seg:nth-child(2) { --seg: var(--series-2); }
+.usage-seg:nth-child(3) { --seg: var(--series-3); }
+.usage-seg:nth-child(4) { --seg: var(--series-4); }
+.usage-seg:nth-child(5) { --seg: var(--series-5); }
+.usage-seg:nth-child(6) { --seg: var(--series-6); }

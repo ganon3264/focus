@@ -16,7 +16,7 @@ from pathlib import Path
 import aiosqlite
 from PIL import Image
 
-from tests.helpers import create_chat, create_persona, create_preset
+from tests.helpers import create_chat, create_persona, create_preset, parse_html
 
 
 def _now_iso() -> str:
@@ -762,7 +762,7 @@ class TestMessageUsage:
 
         assert resp.status_code == 200
         assert "2,500" in resp.text
-        assert "1,500 (60%)" in resp.text
+        assert "60% · 1,500" in resp.text
         assert "$0.003" in resp.text
         assert "$0.001" in resp.text and "$0.002" in resp.text
         assert "2 calls" in resp.text
@@ -859,10 +859,51 @@ class TestUsageStats:
 
         assert resp.status_code == 200
         assert "5,000" in resp.text
-        assert "1,000 (25%)" in resp.text
+        assert "25% · 1,000" in resp.text
         assert "$0.01" in resp.text
-        assert "a/one" in resp.text
         assert "2 calls" in resp.text
+        models = parse_html(resp.text).find_all(**{"data-ui": "usage-model"})
+        assert [model.find(**{"class": "row-title"}).content for model in models] == ["one"]
+
+    async def test_one_model_from_two_providers_is_one_row_with_two_segments(self, client, tmp_test_dir):
+        db_path = _db_path(tmp_test_dir)
+        chat = await create_chat(client)
+        await self._seed(db_path, chat["id"], [
+            {"provider": "openrouter", "model": "vendor/one", "prompt": 3000,
+             "completion": 0, "cached": 0, "cost": 0.02},
+            {"provider": "nanogpt", "model": "one", "prompt": 1000,
+             "completion": 0, "cached": 0, "cost": None},
+        ])
+
+        root = parse_html((await client.get("/partials/usage-stats")).text)
+
+        titles = [el.content for el in root.find_all(**{"class": "row-title"})]
+        assert titles.count("one") == 1
+        segments = root.find_all(**{"data-ui": "usage-seg"})
+        hints = [seg.get("data-hint").split("<br>") for seg in segments]
+        assert [lines[0] for lines in hints] == ["openrouter", "nanogpt"]
+        assert "1,000 tokens" in hints[1][1]
+        assert hints[0][2] == "$0.02"
+        assert hints[1][2] == "—"
+
+    async def test_sort_mode_comes_from_settings(self, client, tmp_test_dir):
+        db_path = _db_path(tmp_test_dir)
+        chat = await create_chat(client)
+        await self._seed(db_path, chat["id"], [
+            {"provider": "a", "model": "many/tokens", "prompt": 1000,
+             "completion": 5000, "cached": 0, "cost": 0.01},
+            {"provider": "b", "model": "much/cost", "prompt": 1000,
+             "completion": 0, "cached": 0, "cost": 4.0},
+        ])
+
+        await client.patch("/api/settings", json={"key": "focus_usage_sort", "value": "cost"})
+        resp = await client.get("/partials/usage-stats")
+
+        models = parse_html(resp.text).find_all(**{"data-ui": "usage-model"})
+        assert [model.find(**{"class": "row-title"}).content for model in models] == [
+            "cost",
+            "tokens",
+        ]
 
     async def test_no_usage_renders_empty_state(self, client):
         resp = await client.get("/partials/usage-stats")
