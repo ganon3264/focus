@@ -110,7 +110,14 @@
 /* The help mark: bare type that lights up under the pointer. It carries no
    plate of its own — a ring at rest is a second shape competing with the label
    it annotates, and a box the glyph then has to be centred in. The padding
-   grows the hit target without moving the mark off its optical spot. */
+   grows the hit target without moving the mark off its optical spot.
+
+   Both size and line height are inherited, so the mark is the caption's own
+   line box: its cap height lands on the label's, and a parent that centres its
+   flex items puts the two boxes on the same baseline. A fixed 11px glyph in a
+   13px caption was a size smaller than the word and hung a pixel off the rail's
+   caps. Letter spacing is reset because a rail tracks its caps and the lone
+   glyph would carry that trailing gap as width. */
 .hint-wrapper {
   display: inline-flex;
   align-items: center;
@@ -125,8 +132,9 @@
   padding: 2px;
   margin: -2px;
   font-family: var(--font-mono-ui);
-  font-size: 11px;
-  line-height: 1;
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: normal;
   color: var(--text-faint);
   cursor: help;
   transition: color var(--transition);

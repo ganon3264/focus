@@ -268,11 +268,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The selection ring is the state signal, so it paints over the plate's own
+   edge rather than under it: a bevel that covers half of it (dark) or all of it
+   (light) makes the same chip read differently in each tone. */
 .chip.active {
   background-image: linear-gradient(var(--tint-2), var(--tint-2)), var(--mat-raise-fill);
   box-shadow:
-    var(--mat-raise),
-    inset 0 0 0 var(--hair-w) var(--edge);
+    inset 0 0 0 var(--hair-w) var(--edge),
+    var(--mat-raise);
   color: var(--accent);
 }
 
@@ -292,8 +295,8 @@
   background-color: var(--surface);
   background-image: linear-gradient(var(--tint-2), var(--tint-2)), var(--mat-raise-fill);
   box-shadow:
-    var(--mat-raise),
-    inset 0 0 0 var(--hair-w) var(--edge);
+    inset 0 0 0 var(--hair-w) var(--edge),
+    var(--mat-raise);
   color: var(--accent);
 }
 
