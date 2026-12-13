@@ -386,22 +386,25 @@ async function measureBands(page) {
     const panel = ov.querySelector('.modal-panel');
     const head = panel.querySelector('.modal-head');
     const body = panel.querySelector('.modal-body');
-    const container = body.querySelector('.modal-bands');
-    const bands = container ? [...container.children] : [];
-    const rail = body.querySelector('.modal-band-head .rail');
-    const lane = body.querySelector('.modal-band-lane');
-    const foot = body.querySelector('.modal-band-foot');
-    const headBand = body.querySelector('.modal-band-head');
     // A hidden band is not a band: the tool tabs hide their search row while
     // tools are off, and a `display:none` sibling measures 0×0.
     const laidOut = (el) => el && el.getBoundingClientRect().height > 0;
+    // A tabbed chassis stacks one banded body per tab; only the visible one is
+    // the chassis to measure.
+    const scope = [...body.querySelectorAll('.modal-tabs > .modal-tab')].find(laidOut) || body;
+    const container = scope.querySelector('.modal-bands');
+    const bands = container ? [...container.children] : [];
+    const rail = scope.querySelector('.modal-band-head .rail');
+    const lane = scope.querySelector('.modal-band-lane');
+    const foot = scope.querySelector('.modal-band-foot');
+    const headBand = scope.querySelector('.modal-band-head');
     const nextOf = (el) => {
       let n = el ? el.nextElementSibling : null;
       while (n && !laidOut(n)) n = n.nextElementSibling;
       return n;
     };
     const next = nextOf(headBand);
-    const toolbar = [...body.querySelectorAll('.modal-band-toolbar')].find(laidOut);
+    const toolbar = [...scope.querySelectorAll('.modal-band-toolbar')].find(laidOut);
     // The band's box starts where the head band ends; the control inside it is
     // what the eye reads the gap from, so that is what gets measured.
     const toolbarCtrl = toolbar
@@ -1005,19 +1008,28 @@ async function measureOffbeat(page) {
       Math.abs(b.rail.x - p.x - modalPad) < 1 && Math.abs(p.right - b.rail.right - modalPad) < 1,
       `left=${(b.rail.x - p.x).toFixed(1)} right=${(p.right - b.rail.right).toFixed(1)}`,
     );
-    // One rhythm for the whole chassis: the rail has the modal inset above it
-    // (from the head groove or the tab strip) and the same below it.
-    const above = b.tabs || b.head;
+    // One rhythm for the whole chassis: the rail has one band pad above it
+    // (under the head groove) and the same below it.
     check(
       name + ': rail sits one band pad under the band above it',
-      Math.abs(b.rail.y - above.bottom - bandPad) < 1,
-      `gap=${(b.rail.y - above.bottom).toFixed(1)}`,
+      Math.abs(b.rail.y - b.head.bottom - bandPad) < 1,
+      `gap=${(b.rail.y - b.head.bottom).toFixed(1)}`,
     );
     check(
       name + ': rail has the same air below it as above',
       b.next && Math.abs(b.next.y - b.rail.bottom - bandPad) < 1,
       b.next ? `gap=${(b.next.y - b.rail.bottom).toFixed(1)}` : 'no band after the head',
     );
+    // A tab strip lives inside the head row, centred against the title.
+    if (b.tabs) {
+      check(
+        name + ': tab strip rides the head row',
+        b.tabs.y > b.head.y &&
+          b.tabs.bottom < b.head.bottom &&
+          Math.abs(b.tabs.y + b.tabs.height / 2 - (b.head.y + b.head.height / 2)) < 1,
+        `strip=${b.tabs.y.toFixed(1)}..${b.tabs.bottom.toFixed(1)} head=${b.head.y.toFixed(1)}..${b.head.bottom.toFixed(1)}`,
+      );
+    }
     // Two chrome bands share one pad, and the boundary between them is
     // invisible: how the toolbar's control sits between the rail and the lane is
     // the gap the eye actually reads. Measuring the band box would hide a

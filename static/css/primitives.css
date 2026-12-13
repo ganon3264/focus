@@ -277,16 +277,24 @@
 }
 
 /* ── .tab — tab header ───────────────────────────────────────────────────── */
+/* A tab is a label while it is somewhere else, and a plate once it is the one
+   you are on. That is the same selected idiom as .chip.active, so the strip
+   that holds them needs no field of its own and no rule under the label to say
+   where you are. */
 .tab {
   height: var(--control-h-lg);
   padding: 0 var(--inset);
-  border-radius: 0;
-  box-shadow: inset 0 calc(-1 * var(--hair-w) * 2) 0 transparent;
 }
 
+/* Later than the bare shapes' hover, so the plate keeps its accent ink under
+   the pointer. */
 .tab.active {
-  box-shadow: inset 0 calc(-1 * var(--hair-w) * 2) 0 var(--accent);
-  color: var(--text);
+  background-color: var(--surface);
+  background-image: linear-gradient(var(--tint-2), var(--tint-2)), var(--mat-raise-fill);
+  box-shadow:
+    var(--mat-raise),
+    inset 0 0 0 var(--hair-w) var(--edge);
+  color: var(--accent);
 }
 
 /* Pressed: every control takes the same recess — the plate inverts to a well,
@@ -295,6 +303,12 @@
   background-image: linear-gradient(var(--mat-shade), var(--mat-glow));
   box-shadow: var(--mat-inset);
   transform: translateY(var(--hair-w));
+}
+
+/* A tab is a label in a row, not a key on a plate: it has no slack to travel
+   into, so the recess alone is the press. */
+.tab:active {
+  transform: none;
 }
 
 /* ══ Intents ════════════════════════════════════════════════════════════════

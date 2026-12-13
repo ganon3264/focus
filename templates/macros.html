@@ -278,10 +278,10 @@
 </div>
 {% endmacro %}
 
-{% macro tab_bar(tabs, wrapper_classes='', button_attrs='') %}
-<div class="tab-bar{{ (' ' ~ wrapper_classes) if wrapper_classes else '' }}">
+{% macro tab_bar(tabs) %}
+<div class="tab-bar">
   {% for tab_id, tab_label in tabs %}
-  <button{% if button_attrs %} {{ button_attrs | safe }}{% endif %} class="tab" :class="{'active': tab === '{{ tab_id }}'}" @click="tab = '{{ tab_id }}'">{{ tab_label }}</button>
+  <button type="button" class="tab" :class="{'active': tab === '{{ tab_id }}'}" @click="tab = '{{ tab_id }}'">{{ tab_label }}</button>
   {% endfor %}
 </div>
 {% endmacro %}

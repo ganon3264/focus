@@ -1,7 +1,8 @@
 {% from "macros.html" import icon_close %} {% macro modal_shell(id, title, max_width='600px',
 width='95vw', content_style='', z_index='', role='dialog', foot=false,
 overlay_close=true, overlay_class='', dirty_fields='', dirty_label='',
-header_class='', title_class='', title_attrs='', close_aria='Close', overlay_attrs='') %}
+header_class='', title_attrs='', close_aria='Close', overlay_attrs='',
+head_extra='') %}
 <div
   id="{{ id }}"
   class="modal-overlay hidden {{ overlay_class }}"
@@ -43,8 +44,9 @@ header_class='', title_class='', title_attrs='', close_aria='Close', overlay_att
     class="panel modal-panel"
     style="max-width:{{ max_width }};width:{{ width }};{{ content_style }}"
   >
-    <div class="modal-head">
+    <div class="modal-head{{ (' ' ~ header_class) if header_class else '' }}">
       <span class="modal-title" data-ui="modal-title"{% if title_attrs %} {{ title_attrs | safe }}{% endif %}>{{ title }}</span>
+      {% if head_extra %}{{ head_extra | safe }}{% endif %}
       <button class="key sm" type="button" aria-label="{{ close_aria }}" data-action="actionCloseModal" data-modal-id="{{ id }}">
         {{ icon_close(14) }}
       </button>

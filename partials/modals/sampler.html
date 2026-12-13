@@ -1,13 +1,13 @@
-{% from "macros.html" import icon_plus, icon_close, icon_expand, hint_tooltip, row_label, slider_row, tab_bar, toggle, toggle_row %}
-{# Body of the Samplers modal: a readout rail naming the provider these samplers
-   are stored against, the tab strip in the chrome, one lane per tab. #}
+{% from "macros.html" import icon_plus, icon_close, icon_expand, hint_tooltip, row_label, slider_row, toggle, toggle_row %}
+{# Body of the Samplers modal: the tab strip rides in the modal head, so the body
+   is the readout rail naming the provider these samplers are stored against and
+   one lane per tab. The component root is the overlay, which is what lets the
+   head and the body share `tab`. #}
 <div
-  x-data="samplerModal()"
   @provider-changed.window="onProviderChanged($event.detail)"
   @preset-changed.window="onPresetChanged($event.detail)"
   class="modal-bands"
 >
-  {{ tab_bar([('standard', 'Standard'), ('advanced', 'Advanced'), ('custom', 'Custom Body')]) }}
 
   {# The readout names the provider the samplers are stored against: the tab
      contents change with it, so it is the modal's subject, not a caption. #}

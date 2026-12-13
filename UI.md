@@ -112,10 +112,19 @@ air above it as below it, whatever it is next to.
   inside that) otherwise inherit `padding-block: 0` and a doubled tint.
 - `.modal-head` is `padding: 24` (title inset equally above and below).
   `.modal-foot` (a *footed, unbanded* modal) is `padding: 16 24`.
-- A tab strip inside the chassis is chrome: `padding-block: 16 0`,
-  `margin-bottom: 0`, **no rule of its own** — the first groove is the one that
-  opens the lane. Per-tab banded bodies live in `.modal-tabs > .modal-tab >
-  .modal-bands`.
+- **Tabs live in the head, not in the chassis.** A tabbed modal
+  (`.modal-head-tabs`, `head_extra=<tab_bar(...)>`) names two things on one
+  faceplate row: the modal by its engraved title, the section by the strip
+  beside it — strip `flex: 1 1 auto`, close key `margin-left: auto`, and band
+  padding (`16`) instead of the head's `24` because the strip is the taller
+  line. The
+  selection state sits on the overlay (`overlay_attrs`), which is what lets the
+  head and the body share `tab`. The strip paints nothing: a tab is a bare
+  label and the selected one is the `.chip.active` plate recipe, so the modal
+  needs no well and no underline. Every tab body keeps its own head band — the
+  section rail names the tab you are on and carries its explainer, plus the
+  section's verbs when it has any. Per-tab banded bodies live in `.modal-tabs >
+  .modal-tab > .modal-bands`.
 - Never put `.rail` on `.modal-head` (its 24px height collapses the head).
 
 ### Rows and settings columns
@@ -228,8 +237,8 @@ group.
 | shape | modals |
 |---|---|
 | banded list | characters, personas, providers, presets, trash, char-blocks, itemizer, prompt arranger, saved keys |
-| tab container, one banded chassis per tab | System (Preferences · Tools · Extensions · Regex · Structured · Backups · Usage) |
-| tab container, shared bands + strip inside | Samplers |
+| head strip + one banded chassis per tab | System (Preferences · Tools · Extensions · Regex · Structured · Backups · Usage) |
+| head strip + shared bands | Samplers |
 | one column: the selected row opens into its palette board | Themes |
 | stacked form + foot | provider create/edit, auto-retry, new key, new theme, edit entity, edit message, summary, export, regex/structured items, the preset naming dialog, the text expander |
 

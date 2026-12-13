@@ -2,20 +2,20 @@
 
 <p align="center">A roleplaying thingy, kinda like SillyTavern, but opinionated and personal (and sloppy).</p>
 
-<p align="center"><img src="screenshots/screenshot.png" alt="Alt text"></p>
+<p align="center"><img src="screenshots/screenshot.png" alt="Focus chat view"></p>
 
 <details>
 <summary>More screenshots</summary>
 <br>
 
 <p align="center">
-  <img src="screenshots/prompt-arr.png" alt="Prompt arranger (light)" height="340">
-  <img src="screenshots/samplers.png" alt="Samplers (light)" height="340">
+  <img src="screenshots/prompt-arr.png" alt="Prompt arranger" height="340">
+  <img src="screenshots/samplers.png" alt="Samplers" height="340">
 </p>
 
 <p align="center">
-  <img src="screenshots/tools.png" alt="Tool calls" height="340">
-  <img src="screenshots/providers.png" alt="Providers (OLED)" height="340">
+  <img src="screenshots/tools.png" alt="System: Tools" height="340">
+  <img src="screenshots/providers.png" alt="Providers" height="340">
 </p>
 
 </details>

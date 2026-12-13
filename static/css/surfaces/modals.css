@@ -55,8 +55,10 @@
   color: var(--text);
 }
 
+/* The title holds the left end and the close key the right, whatever sits
+   between them. */
 .modal-head > .key {
-  margin: calc(-1 * var(--u)) calc(-1 * var(--u)) calc(-1 * var(--u)) 0;
+  margin: calc(-1 * var(--u)) calc(-1 * var(--u)) calc(-1 * var(--u)) auto;
 }
 
 /* Body: the one scroll lane. Its gutter is reserved on both edges so the
@@ -112,16 +114,38 @@
   color: var(--accent);
 }
 
-/* A tab strip under a modal head: it sits on the body's top margin and its own
-   rule closes it. */
+/* A tabbed modal names two things on one faceplate row: the modal by its
+   engraved title, the section by the strip beside it. The strip paints nothing:
+   the tabs are labels on the head chrome, and the selected one is a plate
+   (primitives own its look). */
+.modal-head-tabs {
+  padding-block: var(--band-pad);
+}
+
 .tab-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--u);
-  flex: none;
-  margin: 0 calc(-1 * var(--modal-pad)) var(--inset);
-  padding: 0 var(--modal-pad);
-  box-shadow: inset 0 calc(-1 * var(--hair-w)) 0 var(--hair);
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: var(--gutter);
+}
+
+/* Under a panel too narrow for the title and the labels on one line, the strip
+   takes a line of its own. */
+@media (max-width: 760px) {
+  .modal-head-tabs {
+    flex-wrap: wrap;
+    row-gap: var(--u);
+  }
+
+  .modal-head-tabs > .tab-bar {
+    order: 3;
+    flex-basis: 100%;
+    margin-left: 0;
+    margin-top: var(--u);
+  }
 }
 
 /* ── Banded modal body ────────────────────────────────────────────────────
@@ -191,7 +215,7 @@
   padding-block: 0 var(--band-pad);
 }
 
-/* A non-band child of the stack (the tab strip) carries the panel edge. */
+/* A non-band child of the stack carries the panel edge. */
 .modal-bands > :first-child {
   padding-top: var(--band-pad);
 }
@@ -204,17 +228,8 @@
   margin: 0;
 }
 
-/* A tab strip keeps the modal's inset above it and hands the rest to the rail
-   band under it; it paints no rule (chrome is one field). */
-.modal-bands > .tab-bar,
-.modal-tabs > .tab-bar {
-  margin-bottom: 0;
-  padding-block: var(--band-pad) 0;
-  box-shadow: none;
-}
-
-/* A tab strip above the stack (one banded chassis per tab) is a sibling, so the
-   gap comes from the wrapper: every tab stays a full-band away from it. */
+/* The stack under a tabbed head: one banded chassis per tab, only the visible
+   one in flow, each filling the body. */
 .modal-tabs {
   display: flex;
   flex-direction: column;
