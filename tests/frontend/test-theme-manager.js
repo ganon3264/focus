@@ -49,12 +49,16 @@ global.matchMedia = function () {
 var _toasts = [];
 global.showToast = function (m, opts) { _toasts.push(m); };
 
-// documentElement with style.setProperty capture
+// documentElement with style.setProperty capture and the tone attribute
 var styleSet = {};
 global.document.documentElement = {
+  dataset: {},
   style: {
     setProperty: function (k, v) { styleSet[k] = v; },
   },
+};
+global.getComputedStyle = function () {
+  return { getPropertyValue: function (name) { return styleSet[name] || ''; } };
 };
 
 global.document.getElementById = function () { return null; };
@@ -65,48 +69,37 @@ global.closeModal = function () {};
 
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'core', 'api-paths.js'), 'utf8'));
 h.installRequestPrimitives(global);
+eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'core', 'theme-palette.js'), 'utf8'));
 // Load module — exports bare functions
 var src = fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'ui', 'theme-manager.js'), 'utf8');
-eval(src + '\nwindow.hexToRgb=hexToRgb;window.lightenHex=lightenHex;window.computeAccentDerivatives=computeAccentDerivatives;window.resolvePalette=resolvePalette;');
+eval(src);
 
-// ── hexToRgb ──
+// ── A palette paints itself and declares its tone ──
 (function () {
-  var r = hexToRgb('#6366f1');
-  assertEqual(r.r, 99, 'hexToRgb: red');
-  assertEqual(r.g, 102, 'hexToRgb: green');
-  assertEqual(r.b, 241, 'hexToRgb: blue');
+  var palette = window.ThemePalette.apply(LIGHT);
+  assertEqual(styleSet['--bg'], LIGHT['--bg'], 'apply: --bg painted');
+  assertEqual(styleSet['--surface'], LIGHT['--surface'], 'apply: --surface painted');
+  assertEqual(document.documentElement.dataset.tone, 'light', 'apply: a light background is a light tone');
+  assertEqual(palette['--accent-hover'].length, 7, 'apply: accent-hover derived as hex');
+  window.ThemePalette.apply(SLATE);
+  assertEqual(document.documentElement.dataset.tone, 'dark', 'apply: a dark background is a dark tone');
 })();
 
-// ── hexToRgb without # ──
+// ── A bright accent carries a dark glyph, a deep one a light glyph ──
 (function () {
-  var r = hexToRgb('6366f1');
-  assertEqual(r.r, 99, 'hexToRgb without #: red');
+  var bright = window.ThemePalette.apply({ '--bg': '#000000', '--accent': '#a3e635' });
+  assertEqual(bright['--text-on-accent'], '#16181c', 'apply: lime accent gets a dark glyph');
+  var deep = window.ThemePalette.apply({ '--bg': '#ffffff', '--accent': '#1d4ed8' });
+  assertEqual(deep['--text-on-accent'], '#ffffff', 'apply: blue accent gets a white glyph');
 })();
 
-// ── hexToRgb invalid returns null ──
+// ── A live colour edit re-reads the tone from :root ──
 (function () {
-  assertEqual(hexToRgb('invalid'), null, 'hexToRgb invalid returns null');
-  assertEqual(hexToRgb('#xyz'), null, 'hexToRgb short invalid returns null');
-})();
-
-// ── lightenHex ──
-(function () {
-  var l = lightenHex('#6366f1', 15);
-  assert(l.length === 7 && l[0] === '#', 'lightenHex returns valid hex');
-  assert(l !== '#6366f1', 'lightenHex changes the color');
-})();
-
-// ── lightenHex with invalid returns original ──
-(function () {
-  assertEqual(lightenHex('invalid', 15), 'invalid', 'lightenHex invalid returns input');
-})();
-
-// ── computeAccentDerivatives ──
-(function () {
-  var d = computeAccentDerivatives('#6366f1');
-  assertEqual(d['--accent-hover'].length, 7, 'accent-hover is hex color');
-  assert(d['--accent-dim'].indexOf('rgba') >= 0, 'accent-dim is rgba');
-  assert(d['--accent-faint'].indexOf('rgba') >= 0, 'accent-faint is rgba');
+  window.ThemePalette.apply(LIGHT);
+  styleSet['--bg'] = '#101010';
+  window.ThemePalette.refreshTone();
+  assertEqual(document.documentElement.dataset.tone, 'dark', 'refreshTone: follows the live --bg');
+  window.ThemePalette.apply(SLATE);
 })();
 
 // ── Module load applies dark slot (dark scheme → slate) ──
@@ -166,21 +159,6 @@ eval(src + '\nwindow.hexToRgb=hexToRgb;window.lightenHex=lightenHex;window.compu
   window.THEME_STATE.char_theme_id = 'builtin-midnight';
   assertEqual(window.effectiveThemeId(), 'builtin-midnight', 'effective: char theme wins');
   window.THEME_STATE.char_theme_id = null;
-})();
-
-// ── resolvePalette includes accent derivatives ──
-function luminance(hex) {
-  var n = parseInt(hex.slice(1), 16);
-  return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
-}
-
-(function () {
-  var palette = resolvePalette(window.getTheme('builtin-slate'));
-  assertEqual(palette['--bg'], SLATE['--bg'], 'resolvePalette: colors copied');
-  assert(palette['--accent-hover'], 'resolvePalette: accent-hover derived');
-  assert(luminance(palette['--text-on-accent']) > luminance(palette['--accent']), 'resolvePalette: dark accent gets lighter text');
-  var bright = resolvePalette({ colors: { '--accent': '#a3e635' } });
-  assert(luminance(bright['--text-on-accent']) < luminance('#a3e635'), 'resolvePalette: light accent gets darker text');
 })();
 
 // ── resetTheme ──

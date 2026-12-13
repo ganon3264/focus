@@ -9,56 +9,34 @@
 
     {% block head_theme_state %}{% endblock %}
 
+    <script src="/static/js/core/theme-palette.js"></script>
     <script>
       (function () {
         try {
-          const state = localStorage.getItem('focus-theme-state');
-          if (!state) return;
-          const t = JSON.parse(state);
           const dark =
             !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches;
-          // Chat pages embed THEMES + THEME_STATE in <head>; prefer the exact
-          // per-character theme over the cached slot palette (flash-free).
+          // The server already knows which theme is in force, so the first paint
+          // never has to guess from a cache: a character's theme, else the slot
+          // for the scheme. The cache is the fallback for a page that embeds no
+          // theme state.
           let palette = null;
-          if (window.THEMES && window.THEME_STATE && window.THEME_STATE.char_theme_id) {
+          const state = window.THEME_STATE;
+          if (state && window.THEMES) {
+            const id = state.char_theme_id || (dark ? state.dark_theme_id : state.light_theme_id);
             for (var i = 0; i < window.THEMES.length; i++) {
-              if (window.THEMES[i].id === window.THEME_STATE.char_theme_id) {
+              if (window.THEMES[i].id === id) {
                 palette = window.THEMES[i].colors || null;
                 break;
               }
             }
           }
-          if (!palette) palette = dark ? t.darkColors : t.lightColors;
-          if (!palette) return;
-          if (palette['--accent'] && !palette['--accent-hover']) {
-            var m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(palette['--accent']);
-            if (m) {
-              var r = parseInt(m[1], 16),
-                g = parseInt(m[2], 16),
-                b = parseInt(m[3], 16);
-              var f = 0.15,
-                l = function (c) {
-                  return Math.round(c + (255 - c) * f);
-                };
-              var r2 = l(r),
-                g2 = l(g),
-                b2 = l(b);
-              palette['--accent-hover'] =
-                '#' +
-                [r2, g2, b2]
-                  .map(function (c) {
-                    return c.toString(16).padStart(2, '0');
-                  })
-                  .join('');
-              palette['--accent-dim'] = 'rgba(' + r + ',' + g + ',' + b + ',0.15)';
-              palette['--accent-faint'] = 'rgba(' + r + ',' + g + ',' + b + ',0.05)';
-              var luma = 0.299 * r + 0.587 * g + 0.114 * b;
-              palette['--text-on-accent'] = luma > 145 ? '#16181c' : '#ffffff';
-            }
+          if (!palette) {
+            const cached = localStorage.getItem('focus-theme-state');
+            if (!cached) return;
+            const t = JSON.parse(cached);
+            palette = dark ? t.darkColors : t.lightColors;
           }
-          for (const key in palette) {
-            document.documentElement.style.setProperty(key, palette[key]);
-          }
+          if (palette) window.ThemePalette.apply(palette);
         } catch (e) {
           console.error('Error loading theme:', e);
         }

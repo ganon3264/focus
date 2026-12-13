@@ -49,6 +49,17 @@ Import order (`static/tailwind-input.css`) is load-bearing:
 Primitives come last so they win every collision. Surfaces may set **layout** on
 their own containers; they may not restyle a primitive.
 
+**Tone.** `variables.css` declares the material recipes twice: `:root` is the dark
+physics (a plate lit along its top edge, shaded along its bottom) and
+`html[data-tone='light']` is the light one — an outline plus a cast line, a recess
+that is a darker fill, a dark brushed texture, a 42% scrim. `data-tone` is set by
+`core/theme-palette.js` from the palette's own `--bg`, never from the scheme: a
+light theme parked in the dark slot still gets light physics. A new material token
+needs a value in both blocks, or a light theme silently falls back to nothing; a
+surface that overrides a `--mat-*` recipe locally (only `.message` does) needs its
+tone block too. Never re-derive a palette in another file — `resolve()`, the accent
+derivatives and `--text-on-accent` live in that one module.
+
 `tests/frontend/test_css_ownership.py` enforces it: no look property
 (background/color/box-shadow/border*/font*/text-transform/letter-spacing) on a
 primitive's selector outside `primitives.css`, and no `:not(` anywhere. Layout

@@ -40,8 +40,11 @@
   --transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Foreground on a filled accent / on a black scrim. The accent one is
-     derived from the theme's accent luminance; the scrim one is fixed. */
+     derived from the theme's accent luminance (core/theme-palette.js); danger
+     is dark enough for white on every accent, and must not borrow the accent's
+     answer — a bright accent would put a dark glyph on a red fill. */
   --text-on-accent: white;
+  --text-on-danger: #ffffff;
   --text-on-scrim: #ffffff;
 
   /* ── Grid ──────────────────────────────────────────────────────────────
@@ -168,6 +171,43 @@
   --series-4: color-mix(in oklab, var(--role-user), var(--text) 42%);
   --series-5: var(--role-assistant);
   --series-6: color-mix(in oklab, var(--role-assistant), var(--text) 42%);
+}
+
+/* ── Light palettes ───────────────────────────────────────────────────────
+   Every recipe above is a delta in luminance: a plate is lit along its top edge
+   and shaded along its bottom. On a light palette that plate is already white,
+   so the highlight clips to nothing and the whole language flattens into white
+   rectangles with dark underlines. The physics are different, not the values:
+   a light plate is *outlined* against the page and casts a soft line beneath,
+   a recess is a darker fill rather than a glow, and the brushed texture is dark
+   rather than lit. Everything here is the same language read from the other
+   end — the dark block above is still the one in force for dark themes.
+
+   `data-tone` is set by core/theme-palette.js from the palette's own --bg, so a
+   light theme in the dark slot still gets light physics. */
+html[data-tone='light'] {
+  --mat-hi: var(--surface);
+  --mat-hi-strong: var(--surface);
+  --mat-lo: color-mix(in srgb, var(--surface), black 8%);
+  --mat-edge: color-mix(in srgb, var(--bg), black 18%);
+  --mat-shadow: color-mix(in srgb, var(--mat-edge) 60%, transparent);
+  --mat-well: color-mix(in srgb, var(--surface), black 5%);
+  --mat-shade: color-mix(in srgb, var(--surface), black 3%);
+  --mat-glow: var(--surface);
+  --mat-raise: inset 0 0 0 var(--hair-w) var(--mat-edge), 0 var(--hair-w) 0 var(--mat-shadow);
+  --mat-lift: inset 0 0 0 var(--hair-w) var(--mat-edge),
+    0 var(--hair-w) calc(var(--hair-w) * 2) var(--mat-shadow);
+  --mat-inset: inset 0 var(--hair-w) calc(var(--hair-w) * 2)
+      color-mix(in srgb, var(--surface), black 14%),
+    inset 0 calc(-1 * var(--hair-w)) 0 var(--surface);
+  --mat-brush: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--text) 1.2%, transparent) 0 1px,
+    transparent 1px 3px
+  );
+  /* A blackout scrim is a dark-theme device: on paper it reads as a switch to a
+     different app. */
+  --modal-backdrop-heavy: rgba(0, 0, 0, 0.42);
 }
 
 /* Message text size, chosen in the System modal's Preferences tab. One tier per

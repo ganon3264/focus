@@ -405,11 +405,17 @@ repaints a built-in only while it still matches the old seed. Two global slots,
 `dark_theme_id` and `light_theme_id`, written via `PUT /api/settings/theme {slot,
 theme_id}`; the app always follows `prefers-color-scheme` and the effective theme is
 `characters.theme_id ?? (dark ? dark slot : light slot)`. `window.THEMES` +
-`window.THEME_STATE` are embedded server-side and `ui/theme-manager.js` caches both
-slot palettes for the flash-free pre-paint in `base.html`. The picker preview is never
-saved — dirty state enables Save and prompts before switching themes. `--text-on-accent`
-is derived from accent luminance in both places; `--text-faint` is seeded in the
-built-ins but not offered by the customizer.
+`window.THEME_STATE` are embedded server-side and `base.html` paints the effective
+theme from them before first paint (the localStorage cache is only the fallback).
+`core/theme-palette.js` is the one palette resolver behind both that pre-paint and
+`ui/theme-manager.js`: it derives `--text-on-accent` from the accent's luminance and
+sets `html[data-tone]` from the palette's own `--bg`. `variables.css` reads that tone
+to swap the material recipes — a light plate cannot be lit from above, so it is
+outlined and casts a line instead, a recess is a darker fill, and the scrim drops to
+42%. `--text-on-danger` is separate and fixed white: a danger fill must not borrow
+the accent's answer. The picker preview is never saved — dirty state enables Save and
+prompts before switching themes. `--text-faint` is seeded in the built-ins but not
+offered by the customizer.
 
 Assets — `core/media.py::asset_url` and its client twin `ui/media-utils.js::assetUrl`
 are the only URL builders. Rows store filesystem paths (`assets/…` or wherever

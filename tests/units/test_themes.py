@@ -57,9 +57,7 @@ async def test_update_theme_fields(db):
 
 async def test_reset_theme_restores_builtin(db):
     await db_themes.seed_builtin_themes(db)
-    await db_themes.update_theme(
-        db, db_themes.BUILTIN_SLATE_ID, name="Ruined", colors={"--bg": "#ff0000"}
-    )
+    await db_themes.update_theme(db, db_themes.BUILTIN_SLATE_ID, name="Ruined", colors={"--bg": "#ff0000"})
     ok = await db_themes.reset_theme(db, db_themes.BUILTIN_SLATE_ID)
     assert ok is True
     slate = await db_themes.get_theme(db, db_themes.BUILTIN_SLATE_ID)
@@ -128,7 +126,7 @@ async def test_theme_state_dangling_slot_falls_back(db):
 
 async def test_migration_repaints_only_pristine_builtins(db):
     await db_themes.seed_builtin_themes(db)
-    legacy = db_themes.LEGACY_BUILTIN_COLORS[db_themes.BUILTIN_SLATE_ID]
+    legacy = db_themes.LEGACY_BUILTIN_COLORS[db_themes.BUILTIN_SLATE_ID][0]
     await db.execute(
         "UPDATE themes SET name = 'Slate (Default)', colors_json = ? WHERE id = ?",
         (json.dumps(legacy), db_themes.BUILTIN_SLATE_ID),
@@ -145,6 +143,22 @@ async def test_migration_repaints_only_pristine_builtins(db):
     assert (await db_themes.get_theme(db, db_themes.BUILTIN_SLATE_ID))["name"] == canonical["name"]
 
 
+async def test_migration_repaints_every_generation_of_a_builtin(db):
+    """A database that skipped a release still recognises the palettes in between."""
+    await db_themes.seed_builtin_themes(db)
+    generations = db_themes.LEGACY_BUILTIN_COLORS[db_themes.BUILTIN_LIGHT_ID]
+    assert len(generations) > 1, "the older seeds are still on record"
+    for generation in generations:
+        await db.execute(
+            "UPDATE themes SET colors_json = ? WHERE id = ?",
+            (json.dumps(generation), db_themes.BUILTIN_LIGHT_ID),
+        )
+        await db_themes.migrate_builtin_themes(db)
+        light = await db_themes.get_theme(db, db_themes.BUILTIN_LIGHT_ID)
+        canonical = next(t for t in db_themes.BUILTIN_THEMES if t["id"] == db_themes.BUILTIN_LIGHT_ID)
+        assert light["colors"] == canonical["colors"], "every pristine generation is repainted"
+
+
 async def test_migration_drops_retired_builtin_and_references(db):
     await db_themes.seed_builtin_themes(db)
     await db.execute(
@@ -152,8 +166,7 @@ async def test_migration_drops_retired_builtin_and_references(db):
         ("builtin-instrument", "Instrument (Amber)", "{}", "2026-01-01"),
     )
     await db.execute(
-        "INSERT INTO characters (id, name, card_json, theme_id, created_at) "
-        "VALUES ('c1', 'C', '{}', ?, '2026-01-01')",
+        "INSERT INTO characters (id, name, card_json, theme_id, created_at) VALUES ('c1', 'C', '{}', ?, '2026-01-01')",
         ("builtin-instrument",),
     )
     await db_themes.set_setting(db, db_themes.DARK_SLOT_KEY, "builtin-instrument")

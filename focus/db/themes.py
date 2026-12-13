@@ -35,11 +35,11 @@ BUILTIN_THEMES = [
         "id": BUILTIN_LIGHT_ID,
         "name": "Paper",
         "colors": {
-            "--bg": "#f5f6f8",
+            "--bg": "#eef1f5",
             "--surface": "#ffffff",
-            "--surface-2": "#eef0f3",
-            "--surface-3": "#e1e4e9",
-            "--border": "#d3d7de",
+            "--surface-2": "#f4f6f9",
+            "--surface-3": "#e3e7ed",
+            "--border": "#ccd2dc",
             "--accent": "#1d4ed8",
             "--text": "#15181d",
             "--text-muted": "#59606d",
@@ -67,46 +67,67 @@ BUILTIN_THEMES = [
     },
 ]
 
-# The palettes the previous built-in seeds shipped. Used only by the migration:
-# a row still carrying these exact colours is untouched, so a user's in-place
-# edits are never overwritten. Edited rows are left alone (Reset repaints them).
+# The palettes previous built-in seeds shipped. Used only by the migration: a
+# row still carrying one of these exact palettes is untouched by any edit, so a
+# user's in-place changes are never overwritten. Edited rows are left alone
+# (Reset repaints them). A list per id: a database that skipped a release jumps
+# two generations at once, and must still recognise the older one.
 LEGACY_BUILTIN_COLORS = {
-    "builtin-slate": {
-        "--bg": "#1b1e23",
-        "--surface": "#2a2e34",
-        "--surface-2": "#32373e",
-        "--surface-3": "#3c424a",
-        "--border": "#444b54",
-        "--accent": "#6366f1",
-        "--text": "#eef0f3",
-        "--text-muted": "#9aa3ae",
-        "--role-user": "#10b981",
-        "--role-assistant": "#f59e0b",
-    },
-    "builtin-midnight": {
-        "--bg": "#000000",
-        "--surface": "#090909",
-        "--surface-2": "#111111",
-        "--surface-3": "#1a1a1a",
-        "--border": "#222222",
-        "--accent": "#3b82f6",
-        "--text": "#ffffff",
-        "--text-muted": "#9ca3af",
-        "--role-user": "#34d399",
-        "--role-assistant": "#fbbf24",
-    },
-    "builtin-light": {
-        "--bg": "#f8fafc",
-        "--surface": "#ffffff",
-        "--surface-2": "#f1f5f9",
-        "--surface-3": "#e2e8f0",
-        "--border": "#e2e8f0",
-        "--accent": "#4f46e5",
-        "--text": "#0f172a",
-        "--text-muted": "#64748b",
-        "--role-user": "#059669",
-        "--role-assistant": "#d97706",
-    },
+    "builtin-slate": [
+        {
+            "--bg": "#1b1e23",
+            "--surface": "#2a2e34",
+            "--surface-2": "#32373e",
+            "--surface-3": "#3c424a",
+            "--border": "#444b54",
+            "--accent": "#6366f1",
+            "--text": "#eef0f3",
+            "--text-muted": "#9aa3ae",
+            "--role-user": "#10b981",
+            "--role-assistant": "#f59e0b",
+        },
+    ],
+    "builtin-midnight": [
+        {
+            "--bg": "#000000",
+            "--surface": "#090909",
+            "--surface-2": "#111111",
+            "--surface-3": "#1a1a1a",
+            "--border": "#222222",
+            "--accent": "#3b82f6",
+            "--text": "#ffffff",
+            "--text-muted": "#9ca3af",
+            "--role-user": "#34d399",
+            "--role-assistant": "#fbbf24",
+        },
+    ],
+    "builtin-light": [
+        {
+            "--bg": "#f5f6f8",
+            "--surface": "#ffffff",
+            "--surface-2": "#eef0f3",
+            "--surface-3": "#e1e4e9",
+            "--border": "#d3d7de",
+            "--accent": "#1d4ed8",
+            "--text": "#15181d",
+            "--text-muted": "#59606d",
+            "--text-faint": "#7d838e",
+            "--role-user": "#047857",
+            "--role-assistant": "#b45309",
+        },
+        {
+            "--bg": "#f8fafc",
+            "--surface": "#ffffff",
+            "--surface-2": "#f1f5f9",
+            "--surface-3": "#e2e8f0",
+            "--border": "#e2e8f0",
+            "--accent": "#4f46e5",
+            "--text": "#0f172a",
+            "--text-muted": "#64748b",
+            "--role-user": "#059669",
+            "--role-assistant": "#d97706",
+        },
+    ],
 }
 
 DARK_SLOT_KEY = "dark_theme_id"
@@ -138,11 +159,9 @@ async def migrate_builtin_themes(db: aiosqlite.Connection) -> None:
         legacy = LEGACY_BUILTIN_COLORS.get(theme["id"])
         if legacy is None:
             continue
-        async with db.execute(
-            "SELECT colors_json FROM themes WHERE id = ? AND is_system = 1", (theme["id"],)
-        ) as cur:
+        async with db.execute("SELECT colors_json FROM themes WHERE id = ? AND is_system = 1", (theme["id"],)) as cur:
             row = await cur.fetchone()
-        if not row or json.loads(row["colors_json"] or "{}") != legacy:
+        if not row or json.loads(row["colors_json"] or "{}") not in legacy:
             continue
         await db.execute(
             "UPDATE themes SET name = ?, colors_json = ? WHERE id = ? AND is_system = 1",
@@ -164,8 +183,7 @@ async def delete_legacy_theme_setting(db: aiosqlite.Connection) -> None:
 
 async def list_themes(db: aiosqlite.Connection) -> list[dict]:
     async with db.execute(
-        "SELECT id, name, colors_json, is_system, created_at FROM themes "
-        "ORDER BY is_system DESC, created_at ASC"
+        "SELECT id, name, colors_json, is_system, created_at FROM themes ORDER BY is_system DESC, created_at ASC"
     ) as cur:
         return [_row_to_dict(r) for r in await cur.fetchall()]
 
@@ -240,8 +258,7 @@ async def get_setting(db: aiosqlite.Connection, key: str, default: str | None = 
 
 async def set_setting(db: aiosqlite.Connection, key: str, value: str) -> None:
     await db.execute(
-        "INSERT INTO settings (key, value) VALUES (?, ?) "
-        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         (key, value),
     )
 

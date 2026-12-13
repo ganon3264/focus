@@ -208,11 +208,11 @@
     color-mix(in srgb, var(--danger), white 14%),
     color-mix(in srgb, var(--danger), black 10%)
   );
-  color: var(--text-on-accent);
+  color: var(--text-on-danger);
 }
 
 .key.primary.danger:hover {
-  color: var(--text-on-accent);
+  color: var(--text-on-danger);
 }
 
 /* ── .nav — icon + label tile ────────────────────────────────────────────── */
@@ -661,6 +661,7 @@ textarea.field.sized {
 
 .check.danger:is(:checked, .active) {
   background-color: var(--danger);
+  color: var(--text-on-danger);
 }
 
 .check.danger:focus-visible {

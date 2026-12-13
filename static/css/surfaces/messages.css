@@ -60,6 +60,19 @@
   width: 100%;
 }
 
+/* A light turn is not lit from above either: the plate stays flat and its role
+   tint does the talking, with the outline and cast from the light --mat-lift.
+   The tint carries a little more weight here, because there is no gradient
+   stepping it away from a white page. */
+html[data-tone='light'] .message {
+  --msg-surface: color-mix(in srgb, var(--surface) 90%, var(--msg-tint) 10%);
+  --mat-hi: color-mix(in srgb, var(--msg-surface), black 2%);
+  --mat-glow: var(--msg-surface);
+  --mat-shade: color-mix(in srgb, var(--msg-surface), black 3%);
+  --mat-lo: color-mix(in srgb, var(--msg-surface), black 8%);
+  --mat-well: color-mix(in srgb, var(--msg-surface), black 5%);
+}
+
 /* A turn carries its speaker's hue as a slight tint over the plate. The role
    colours are theme tokens, so this follows every palette. */
 .message[data-role='user'] {
@@ -450,7 +463,7 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
 /* Emphasis takes the accent ink at full strength. No second, softer shade: the
    palette has one accent, and italics are a second use of it, not a new tone. */
 .markdown-content em {
-  color: var(--accent);
+  color: color-mix(in srgb, var(--accent) 50%, var(--text-muted));
 }
 
 /* ── Sub-panels: reasoning and tool calls ─────────────────────────────────

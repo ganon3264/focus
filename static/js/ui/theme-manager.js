@@ -1,29 +1,6 @@
-function hexToRgb(hex) {
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  return result
-    ? { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) }
-    : null;
-}
-
-function lightenHex(hex, percent) {
-  const rgb = hexToRgb(hex);
-  if (!rgb) return hex;
-  const f = percent / 100;
-  const l = (c) => Math.round(c + (255 - c) * f);
-  return '#' + [l(rgb.r), l(rgb.g), l(rgb.b)].map((c) => c.toString(16).padStart(2, '0')).join('');
-}
-
-function computeAccentDerivatives(hex) {
-  const rgb = hexToRgb(hex);
-  if (!rgb) return {};
-  var luma = 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b;
-  return {
-    '--accent-hover': lightenHex(hex, 15),
-    '--accent-dim': 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',0.15)',
-    '--accent-faint': 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',0.05)',
-    '--text-on-accent': luma > 145 ? '#16181c' : '#ffffff',
-  };
-}
+// Palette maths lives in core/theme-palette.js, which the pre-paint script in
+// <head> shares: the accent derivatives and the palette's tone cannot mean two
+// different things at load and after a slot switch.
 
 // ── State ────────────────────────────────────────────────────────────────────
 // window.THEMES / window.THEME_STATE are embedded server-side by the chat page.
@@ -56,20 +33,8 @@ function effectiveThemeId() {
 
 window.effectiveThemeId = effectiveThemeId;
 
-function resolvePalette(theme) {
-  var palette = {};
-  for (var key in theme.colors || {}) palette[key] = theme.colors[key];
-  if (palette['--accent']) {
-    var derivatives = computeAccentDerivatives(palette['--accent']);
-    for (var d in derivatives) palette[d] = derivatives[d];
-  }
-  return palette;
-}
-
-function applyPalette(palette) {
-  for (var key in palette) {
-    document.documentElement.style.setProperty(key, palette[key]);
-  }
+function applyPalette(colors) {
+  window.ThemePalette.apply(colors);
 }
 
 function _cacheState() {
@@ -92,7 +57,7 @@ function _cacheState() {
 function _applyEffective() {
   var theme = window.getTheme(effectiveThemeId()) || window.getTheme('builtin-slate');
   if (!theme) return;
-  applyPalette(resolvePalette(theme));
+  applyPalette(theme.colors);
   _cacheState();
   window.dispatchEvent(new CustomEvent('theme-state-changed'));
 }
@@ -166,11 +131,12 @@ window.refreshThemes = function (cb) {
 function previewThemeColor(varName, value) {
   document.documentElement.style.setProperty(varName, value);
   if (varName === '--accent') {
-    const derivatives = computeAccentDerivatives(value);
+    const derivatives = window.ThemePalette.resolve({ '--accent': value });
     for (const [key, val] of Object.entries(derivatives)) {
       document.documentElement.style.setProperty(key, val);
     }
   }
+  window.ThemePalette.refreshTone();
 }
 
 function resetThemePreview() {
