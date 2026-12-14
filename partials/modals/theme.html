@@ -133,15 +133,7 @@ content_style='height:min(76vh, 660px);', overlay_class='modal-bands-shell', z_i
 
   {% call modal_footer(hint='alpine') %}
   <button class="btn danger" x-show="selectedId && selectedIsSystem" @click="reset()">Reset</button>
-  <button
-    class="btn"
-    @click="
-      closeModal('modal-themes');
-      resetThemePreview();
-    "
-  >
-    Cancel
-  </button>
+  <button class="btn" @click="cancel()">Cancel</button>
   <button class="btn primary" @click="save()" :disabled="!dirty" :class="dirty ? '' : 'opacity-50'">Save</button>
   {% endcall %}
 </div>

@@ -253,6 +253,21 @@ global.openConfirmModal = function (message, cb) {
   assertEqual(state.dirty, false, 'dirty: revert name clears');
 })();
 
+// ── themeModalState: cancel discards the draft and clears dirty ──
+(function () {
+  var state = window.themeModalState();
+  state.init();
+  state.select('custom-1');
+  state.editName = 'Renamed';
+  state.setColor('--accent', '#111111');
+  assertEqual(state.dirty, true, 'cancel: draft is dirty before cancel');
+  state.cancel();
+  assertEqual(state.dirty, false, 'cancel: dirty cleared');
+  assertEqual(state.editName, 'My Theme', 'cancel: name restored to stored value');
+  assertEqual(state.editColors['--accent'], '#6366f1', 'cancel: color draft restored');
+  assertEqual(styleSet['--accent'], '#6366f1', 'cancel: preview restored');
+})();
+
 // ── themeModalState: switchTo with unsaved changes prompts ──
 (function () {
   var state = window.themeModalState();

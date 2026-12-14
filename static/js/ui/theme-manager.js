@@ -298,6 +298,19 @@ window.themeModalState = function () {
       });
     },
 
+    cancel: function () {
+      if (this.selectedId) {
+        var t = window.getTheme(this.selectedId);
+        if (t) {
+          this.editName = t.name;
+          this.editColors = Object.assign({}, t.colors);
+        }
+      }
+      this.dirty = false;
+      resetThemePreview();
+      window.closeModal('modal-themes');
+    },
+
     switchTo: function (id) {
       // The selected row folds and unfolds on its own; its draft survives.
       if (id === this.selectedId) {
