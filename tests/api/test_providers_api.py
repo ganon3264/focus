@@ -30,11 +30,20 @@ def _clear_provider_caches():
         cache._times.clear()
 
 
+_PATCHED_CLIENTS = []
+
+
+@pytest.fixture(autouse=True)
+async def _close_patched_clients():
+    yield
+    while _PATCHED_CLIENTS:
+        await _PATCHED_CLIENTS.pop().aclose()
+
+
 def _patch_httpx(monkeypatch, handler):
-    monkeypatch.setattr(
-        "focus.providers.base.HTTP_CLIENT",
-        httpx.AsyncClient(transport=httpx.MockTransport(handler)),
-    )
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    _PATCHED_CLIENTS.append(client)
+    monkeypatch.setattr("focus.providers.base.HTTP_CLIENT", client)
 
 
 async def _make_provider(client, ptype="openai_compat", api_key=None, model="m"):

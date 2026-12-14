@@ -93,6 +93,19 @@ eval(src);
   assertEqual(deep['--text-on-accent'], '#ffffff', 'apply: blue accent gets a white glyph');
 })();
 
+// ── Non-hex CSS colours still resolve to RGB and a tone ──
+(function () {
+  var hsl = window.ThemePalette.parseColor('hsl(0, 0%, 100%)');
+  assertEqual(hsl.r, 255, 'parseColor: hsl white red');
+  assertEqual(hsl.g, 255, 'parseColor: hsl white green');
+  assertEqual(hsl.b, 255, 'parseColor: hsl white blue');
+  var alpha = window.ThemePalette.parseColor('#ffffffff');
+  assertEqual(alpha.r, 255, 'parseColor: 8-digit hex red');
+  var palette = window.ThemePalette.apply({ '--bg': 'hsl(0, 0%, 98%)', '--accent': '#1d4ed8' });
+  assertEqual(document.documentElement.dataset.tone, 'light', 'apply: hsl background is a light tone');
+  assertEqual(palette['--text-on-accent'], '#ffffff', 'apply: hsl palette still derives accent ink');
+})();
+
 // ── A live colour edit re-reads the tone from :root ──
 (function () {
   window.ThemePalette.apply(LIGHT);

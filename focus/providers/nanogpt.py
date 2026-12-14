@@ -34,12 +34,6 @@ NANOGPT_API_ORIGIN = "https://api.nano-gpt.com"
 # Both catalogues are public and identical for every key, so one cache serves all.
 _models_cache = TTLCache()
 _providers_cache = TTLCache()
-# Catalogue entries already looked up, kept for the life of the process. A model's
-# modalities and tiers are model facts, not per-request ones, so a generation must
-# not re-read them on the catalogue's TTL. Misses are never remembered.
-_model_entries: dict[str, dict] = {}
-
-
 class NanoGPTProvider(OpenAICompatProvider):
     type = "nanogpt"
     profile = ProviderProfile(
@@ -92,16 +86,12 @@ class NanoGPTProvider(OpenAICompatProvider):
         return []
 
     async def model_entry(self, model: str) -> dict | None:
-        """Catalogue entry for *model*, read once per process."""
-        entry = _model_entries.get(model)
-        if entry is not None:
-            return entry
+        """Catalogue entry for *model*, read from the cached model list."""
         models = await _models_cache.get_stale_while_refresh(
             "models", self.fetch_models, swallow_errors=True,
         )
         for m in models or []:
             if isinstance(m, dict) and m.get("id") == model:
-                _model_entries[model] = m
                 return m
         return None
 

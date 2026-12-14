@@ -386,11 +386,12 @@ async def edit_message_create_variant(
         for tc in prev_tool_calls:
             await db.execute(
                 """INSERT INTO tool_calls
-                   (id, chat_id, message_id, variant_id, tool_name, arguments, result, is_error, extra_message_json, result_image_path, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   (id, chat_id, message_id, variant_id, tool_name, arguments, result, is_error, extra_message_json, result_image_path, provider_call_id, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (str(uuid.uuid4()), chat_id, message_id, new_variant_id,
                  tc["tool_name"], tc["arguments"], tc["result"], tc["is_error"],
-                 tc.get("extra_message_json"), tc.get("result_image_path"), tc["created_at"]),
+                 tc.get("extra_message_json"), tc.get("result_image_path"),
+                 tc.get("provider_call_id"), tc["created_at"]),
             )
 
     await db.execute("UPDATE messages SET active_index = ? WHERE id = ?", (new_index, message_id))
@@ -755,10 +756,11 @@ async def persist_tool_calls(
 
             await conn.execute(
                 """INSERT INTO tool_calls
-                   (id, chat_id, message_id, variant_id, tool_name, arguments, result, is_error, extra_message_json, result_image_path, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   (id, chat_id, message_id, variant_id, tool_name, arguments, result, is_error, extra_message_json, result_image_path, provider_call_id, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (str(uuid.uuid4()), chat_id, asst_msg_id, variant_id, call.name,
-                 json.dumps(call.arguments), result.content, int(result.is_error), extra_msg, result_image_path, save_now),
+                 json.dumps(call.arguments), result.content, int(result.is_error), extra_msg,
+                 result_image_path, call.id, save_now),
             )
         await conn.commit()
 

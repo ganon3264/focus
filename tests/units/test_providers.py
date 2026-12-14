@@ -384,7 +384,6 @@ class TestNanoGPTProvider:
     def _fresh_catalogue(self, monkeypatch):
         from focus.core.utils import TTLCache
         monkeypatch.setattr("focus.providers.nanogpt._models_cache", TTLCache())
-        monkeypatch.setattr("focus.providers.nanogpt._model_entries", {})
 
     def _make(self, model="anthropic/claude-opus-4.6", config=None):
         provider = NanoGPTProvider(api_key="sk-nano", model=model, params={}, config=config)
@@ -565,27 +564,29 @@ class TestNanoGPTProvider:
         assert await provider.supported_service_tiers("plain/model") == []
         assert len(calls) == 1, "the catalogue is cached, not refetched per lookup"
 
-    async def test_model_facts_survive_the_catalogue_ttl(self, monkeypatch):
-        """The TTL governs the catalogue, not a model's modalities: a chat
-        must not go back to the network every five minutes."""
+    async def test_model_facts_follow_the_catalogue_refresh(self, monkeypatch):
+        """Model facts are read from the catalogue, not frozen for the process."""
         calls = []
+        modalities = [["text"]]
 
         def handler(request):
             calls.append(str(request.url))
             return httpx.Response(200, json={
-                "data": [{"id": "m", "architecture": {"input_modalities": ["text"]}}],
+                "data": [{"id": "m", "architecture": {"input_modalities": modalities[0]}}],
             })
 
         _patch_httpx(monkeypatch, handler)
         provider = NanoGPTProvider(api_key="k", model="m", params={})
         assert await provider.supported_modalities("m") == ["text"]
-
-        import focus.providers.nanogpt as nanogpt
-        monkeypatch.setattr(nanogpt._models_cache, "_ttl", 0)
         assert await provider.supported_modalities("m") == ["text"]
-        for _ in range(50):
-            await asyncio.sleep(0)
-        assert len(calls) == 1, "an expired catalogue must not be re-read for a model fact"
+        assert len(calls) == 1, "the catalogue is cached, not refetched per lookup"
+
+        from focus.core.utils import TTLCache
+        import focus.providers.nanogpt as nanogpt
+        modalities[0] = ["text", "image"]
+        monkeypatch.setattr(nanogpt, "_models_cache", TTLCache())
+        assert await provider.supported_modalities("m") == ["text", "image"]
+        assert len(calls) == 2
 
     async def test_unreachable_catalogue_means_unknown_modalities(self, monkeypatch):
         def handler(request):
@@ -747,12 +748,21 @@ class _ConcreteProvider(BaseProvider):
         yield {"type": "done"}
 
 
+_PATCHED_CLIENTS = []
+
+
+@pytest.fixture(autouse=True)
+async def _close_patched_clients():
+    yield
+    while _PATCHED_CLIENTS:
+        await _PATCHED_CLIENTS.pop().aclose()
+
+
 def _patch_httpx(monkeypatch, handler):
     """Point the shared provider transport at a MockTransport for this test."""
-    monkeypatch.setattr(
-        "focus.providers.base.HTTP_CLIENT",
-        httpx.AsyncClient(transport=httpx.MockTransport(handler)),
-    )
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    _PATCHED_CLIENTS.append(client)
+    monkeypatch.setattr("focus.providers.base.HTTP_CLIENT", client)
 
 
 class TestBaseProvider:

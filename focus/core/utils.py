@@ -169,6 +169,9 @@ class TTLCache:
     async def _fill(self, key: str, factory, *, swallow_errors: bool):
         try:
             value = await factory()
+            if value is not None:
+                await self.set(key, value)
+            return value
         except Exception as e:
             if not swallow_errors:
                 raise
@@ -176,9 +179,6 @@ class TTLCache:
             return None
         finally:
             self._refreshing.discard(key)
-        if value is not None:
-            await self.set(key, value)
-        return value
 
 
 AUDIO_TOKEN_ESTIMATE = 100

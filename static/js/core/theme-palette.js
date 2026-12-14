@@ -6,20 +6,60 @@
   // light one cannot.
   var LIGHT_ABOVE = 140;
 
+  function hslToRgb(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    s /= 100;
+    l /= 100;
+    var c = (1 - Math.abs(2 * l - 1)) * s;
+    var x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    var m = l - c / 2;
+    var rgb = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.floor(h / 60) % 6];
+    return {
+      r: (rgb[0] + m) * 255,
+      g: (rgb[1] + m) * 255,
+      b: (rgb[2] + m) * 255,
+    };
+  }
+
   function parseColor(value) {
     if (typeof value !== 'string') return null;
     var s = value.trim();
-    var m = /^#([a-f\d]{3}|[a-f\d]{6})$/i.exec(s);
+    var m = /^#([a-f\d]{3}|[a-f\d]{4}|[a-f\d]{6}|[a-f\d]{8})$/i.exec(s);
     if (m) {
-      var hex = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
+      var hex = m[1];
+      if (hex.length === 3 || hex.length === 4) {
+        hex = hex.replace(/./g, '$&$&').slice(0, 6);
+      } else {
+        hex = hex.slice(0, 6);
+      }
       return {
         r: parseInt(hex.slice(0, 2), 16),
         g: parseInt(hex.slice(2, 4), 16),
         b: parseInt(hex.slice(4, 6), 16),
       };
     }
-    m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(s);
-    return m ? { r: +m[1], g: +m[2], b: +m[3] } : null;
+    m = /^rgba?\(\s*(\d+)\s*[, ]\s*(\d+)\s*[, ]\s*(\d+)/i.exec(s);
+    if (m) return { r: +m[1], g: +m[2], b: +m[3] };
+    m = /^hsla?\(\s*([\d.]+)(?:deg)?\s*[, ]\s*([\d.]+)%\s*[, ]\s*([\d.]+)%/i.exec(s);
+    if (m) return hslToRgb(+m[1], +m[2], +m[3]);
+    if (typeof document !== 'undefined' && document.createElement && document.documentElement
+        && document.documentElement.appendChild) {
+      var probe = document.createElement('span');
+      probe.style.color = s;
+      if (probe.style.color) {
+        try {
+          document.documentElement.appendChild(probe);
+          var computed = getComputedStyle(probe).color;
+          if (computed && computed !== s) {
+            var rgb = parseColor(computed);
+            if (rgb) return rgb;
+          }
+        } finally {
+          if (probe.remove) probe.remove();
+        }
+      }
+    }
+    return null;
   }
 
   function brightness(rgb) {

@@ -332,14 +332,16 @@ async def _append_history_with_tool_calls(
         entry["_pinned"] = True
 
     if tcs and row["role"] == "assistant":
-        entry["tool_calls"] = [_tool_calls_payload(tc, tc["id"]) for tc in tcs]
+        entry["tool_calls"] = [
+            _tool_calls_payload(tc, tc.get("provider_call_id") or tc["id"]) for tc in tcs
+        ]
 
     history.append(entry)
 
     # Insert synthetic tool-role messages after the assistant message,
     # interleaved with any extra_message user messages (e.g. images)
     for tc in tcs:
-        await _append_tool_messages(history, tc, tc["id"])
+        await _append_tool_messages(history, tc, tc.get("provider_call_id") or tc["id"])
 
 
 def _tool_calls_payload(tc: dict, call_id: str) -> dict:
@@ -452,7 +454,7 @@ async def _append_segmented_tool_history(
                         "tool_calls/segment mismatch: segment %s vs row %s — order drift?",
                         seg_name, tc["tool_name"],
                     )
-                group.append((tc, call.get("id") or tc["id"]))
+                group.append((tc, call.get("id") or tc.get("provider_call_id") or tc["id"]))
             await flush(group)
     await flush(None)
 

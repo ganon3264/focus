@@ -207,6 +207,7 @@ CREATE TABLE IF NOT EXISTS tool_calls (
     is_error    INTEGER NOT NULL DEFAULT 0,
     extra_message_json  TEXT,
     result_image_path   TEXT,
+    provider_call_id    TEXT,
     created_at  TEXT NOT NULL
 );
 
@@ -458,6 +459,8 @@ async def init_db():
             await db.execute("ALTER TABLE tool_calls ADD COLUMN extra_message_json TEXT")
         if "result_image_path" not in col_names:
             await db.execute("ALTER TABLE tool_calls ADD COLUMN result_image_path TEXT")
+        if "provider_call_id" not in col_names:
+            await db.execute("ALTER TABLE tool_calls ADD COLUMN provider_call_id TEXT")
 
         cols = await db.execute("PRAGMA table_info(themes)")
         col_names = {row[1] for row in await cols.fetchall()}

@@ -455,6 +455,15 @@ class TestAppendHistoryWithToolCalls:
         assert [m["role"] for m in history] == ["assistant", "tool"]
         assert history[0]["content"] == "pre-tool text\npost-tool reaction"
 
+    async def test_fallback_replays_the_provider_call_id_when_stored(self):
+        tc = _tc("uuid-1", result="res")
+        tc["provider_call_id"] = "call_provider"
+        history = []
+        await _append_history_with_tool_calls(history, _row(None), {}, {"v1": [tc]})
+
+        assert history[0]["tool_calls"][0]["id"] == "call_provider"
+        assert history[1]["tool_call_id"] == "call_provider"
+
     async def test_more_rows_than_segment_calls_are_ignored(self):
         # Partial save edge: tc rows without a matching boundary are not
         # emitted (a tool message without preceding tool_calls is invalid).
