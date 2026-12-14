@@ -186,6 +186,28 @@
    `data-tone` is set by core/theme-palette.js from the palette's own --bg, so a
    light theme in the dark slot still gets light physics. */
 html[data-tone='light'] {
+  /* Semantic hues keep their daylight identity; only hover steps darken (a
+     hover that brightens loses contrast on paper). Their washes are stronger
+     and use the bright green step so a tinted plate reads green instead of
+     near-white, without turning the ink into swamp. */
+  --success: #16a34a;
+  --success-hover: #15803d;
+  --danger: #e11d48;
+  --danger-hover: #be123c;
+  --warning: #b45309;
+
+  --tint-2: color-mix(in oklab, var(--accent) 14%, transparent);
+  --tint-3: color-mix(in oklab, var(--accent) 22%, transparent);
+  --edge: color-mix(in oklab, var(--accent) 55%, transparent);
+
+  --danger-tint: color-mix(in oklab, var(--danger) 20%, transparent);
+  --danger-edge: color-mix(in oklab, var(--danger) 60%, transparent);
+  --danger-ink: color-mix(in oklab, var(--danger) 85%, var(--surface));
+
+  --success-tint: color-mix(in oklab, #22c55e 24%, transparent);
+  --success-tint-strong: color-mix(in oklab, #22c55e 34%, transparent);
+  --success-edge: color-mix(in oklab, var(--success) 60%, transparent);
+
   --mat-hi: var(--surface);
   --mat-hi-strong: var(--surface);
   --mat-lo: color-mix(in srgb, var(--surface), black 8%);

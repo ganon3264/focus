@@ -57,8 +57,11 @@ that is a darker fill, a dark brushed texture, a 42% scrim. `data-tone` is set b
 light theme parked in the dark slot still gets light physics. A new material token
 needs a value in both blocks, or a light theme silently falls back to nothing; a
 surface that overrides a `--mat-*` recipe locally (only `.message` does) needs its
-tone block too. Never re-derive a palette in another file — `resolve()`, the accent
-derivatives and `--text-on-accent` live in that one module.
+tone block too. Translucent intent washes and their ink are also tone-scoped: light
+themes keep daylight semantic hues, darken only hover steps, and get stronger
+tint alphas because the same alpha over a white surface washes out. Never
+re-derive a palette in another file — `resolve()`, the accent derivatives and
+`--text-on-accent` live in that one module.
 
 `tests/frontend/test_css_ownership.py` enforces it: no look property
 (background/color/box-shadow/border*/font*/text-transform/letter-spacing) on a

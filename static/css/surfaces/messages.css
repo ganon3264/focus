@@ -51,26 +51,33 @@
   --msg-screen-pad: var(--inset);
   --msg-avatar-size: calc(var(--u) * 6);
   --msg-tint: var(--surface);
-  --msg-surface: color-mix(in srgb, var(--surface) 92%, var(--msg-tint) 8%);
-  --mat-hi: color-mix(in srgb, var(--msg-surface), white 14%);
-  --mat-glow: color-mix(in srgb, var(--msg-surface), white 9%);
-  --mat-shade: color-mix(in srgb, var(--msg-surface), black 10%);
-  --mat-well: color-mix(in srgb, color-mix(in srgb, var(--msg-surface), var(--bg) 50%), black 6%);
+  --msg-surface: color-mix(in oklab, var(--surface) 78%, var(--msg-tint) 22%);
+  --msg-surface: oklch(from var(--msg-tint) 26% min(calc(c * 0.35), 0.04) h);
+  --mat-hi: color-mix(in oklab, var(--msg-surface), white 14%);
+  --mat-glow: color-mix(in oklab, var(--msg-surface), white 9%);
+  --mat-shade: color-mix(in oklab, var(--msg-surface), black 10%);
+  --mat-well: color-mix(in oklab, var(--msg-surface), black 8%);
+  --mat-inset: inset 0 var(--hair-w) calc(var(--hair-w) * 2)
+      color-mix(in oklab, var(--msg-surface), black 42%),
+    inset 0 calc(-1 * var(--hair-w)) 0 color-mix(in oklab, var(--msg-surface), white 22%);
 
   width: 100%;
 }
 
-/* A light turn is not lit from above either: the plate stays flat and its role
-   tint does the talking, with the outline and cast from the light --mat-lift.
-   The tint carries a little more weight here, because there is no gradient
-   stepping it away from a white page. */
+/* A turn's plate is the role's own hue at a fixed tone-appropriate lightness,
+   not a mix with --surface: a white (or black) surface would wash the tint out
+   and an unconventional palette would change how much role colour survives. */
 html[data-tone='light'] .message {
-  --msg-surface: color-mix(in srgb, var(--surface) 90%, var(--msg-tint) 10%);
-  --mat-hi: color-mix(in srgb, var(--msg-surface), black 2%);
+  --msg-surface: color-mix(in oklab, var(--surface) 78%, var(--msg-tint) 22%);
+  --msg-surface: oklch(from var(--msg-tint) 93% min(calc(c * 0.35), 0.04) h);
+  --mat-hi: color-mix(in oklab, var(--msg-surface), black 2%);
   --mat-glow: var(--msg-surface);
-  --mat-shade: color-mix(in srgb, var(--msg-surface), black 3%);
-  --mat-lo: color-mix(in srgb, var(--msg-surface), black 8%);
-  --mat-well: color-mix(in srgb, var(--msg-surface), black 5%);
+  --mat-shade: color-mix(in oklab, var(--msg-surface), black 4%);
+  --mat-lo: color-mix(in oklab, var(--msg-surface), black 8%);
+  --mat-well: color-mix(in oklab, var(--msg-surface), black 5%);
+  --mat-inset: inset 0 var(--hair-w) calc(var(--hair-w) * 2)
+      color-mix(in oklab, var(--msg-surface), black 18%),
+    inset 0 calc(-1 * var(--hair-w)) 0 color-mix(in oklab, var(--msg-surface), white 55%);
 }
 
 /* A turn carries its speaker's hue as a slight tint over the plate. The role
