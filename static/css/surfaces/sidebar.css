@@ -3,19 +3,14 @@
    Layout only — every control is a primitive; nothing here invents a look. */
 
 /* ── Sections ─────────────────────────────────────────────────────────────
-   One inset, one groove between sections, no frame. The rule is painted inside
-   the section box so the pane's inner column stays on the ruler. */
+   One inset, no frame. The rail headers carry the grouping; only the pinned
+   status block gets a closing rule above it. */
 .sidebar-section {
   display: flex;
   flex-direction: column;
   min-height: 0;
   padding: var(--inset);
   border: none;
-  box-shadow: inset 0 calc(-1 * var(--hair-w)) 0 var(--hair-dark);
-}
-
-.sidebar-section:last-child {
-  box-shadow: none;
 }
 
 /* ── Left pane ────────────────────────────────────────────────────────────── */
@@ -66,6 +61,7 @@
 .sidebar-section.mt-auto {
   margin-top: auto;
   padding-bottom: var(--bottom-clearance);
+  box-shadow: inset 0 var(--hair-w) 0 var(--hair-dark);
 }
 
 .left-sidebar .well {

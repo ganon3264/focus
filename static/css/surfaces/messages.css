@@ -51,15 +51,11 @@
   --msg-screen-pad: var(--inset);
   --msg-avatar-size: calc(var(--u) * 6);
   --msg-tint: var(--surface);
-  --msg-surface: color-mix(in oklab, var(--surface) 78%, var(--msg-tint) 22%);
-  --msg-surface: oklch(from var(--msg-tint) 26% min(calc(c * 0.35), 0.04) h);
-  --mat-hi: color-mix(in oklab, var(--msg-surface), white 14%);
-  --mat-glow: color-mix(in oklab, var(--msg-surface), white 9%);
-  --mat-shade: color-mix(in oklab, var(--msg-surface), black 10%);
-  --mat-well: color-mix(in oklab, var(--msg-surface), black 8%);
-  --mat-inset: inset 0 var(--hair-w) calc(var(--hair-w) * 2)
-      color-mix(in oklab, var(--msg-surface), black 42%),
-    inset 0 calc(-1 * var(--hair-w)) 0 color-mix(in oklab, var(--msg-surface), white 22%);
+  --msg-surface: color-mix(in srgb, var(--surface) 92%, var(--msg-tint) 8%);
+  --mat-hi: color-mix(in srgb, var(--msg-surface), white 14%);
+  --mat-glow: color-mix(in srgb, var(--msg-surface), white 9%);
+  --mat-shade: color-mix(in srgb, var(--msg-surface), black 10%);
+  --mat-well: color-mix(in srgb, color-mix(in srgb, var(--msg-surface), var(--bg) 50%), black 6%);
 
   width: 100%;
 }
