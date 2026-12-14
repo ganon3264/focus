@@ -1,4 +1,4 @@
-{% from "macros.html" import icon_plus, custom_select, hint_tooltip, modal_footer, row_label, toggle, expand_key %}
+{% from "macros.html" import icon_plus, icon_chevron_left, icon_chevron_right, custom_select, hint_tooltip, modal_footer, row_label, toggle %}
 <div class="arranger-list" id="arranger-list-{{ preset_id }}">
   {% for block in blocks %} {% include "presets/prompt-block.html" %} {% endfor %}
 </div>
@@ -16,8 +16,14 @@ dirty_label='this block') %}
   <div class="rail">
     <span>Text</span>
     <span class="row-value" data-ui="block-count"></span>
+    <span class="row-value" data-ui="block-index"></span>
     <div class="rail-actions flush">
-      {{ expand_key('block-modal-textarea', 'Edit Block Content') }}
+      <button type="button" class="key sm" data-ui="block-modal-prev" onclick="switchBlockModal(-1)" title="Previous block" aria-label="Previous block">
+        {{ icon_chevron_left(14) }}
+      </button>
+      <button type="button" class="key sm" data-ui="block-modal-next" onclick="switchBlockModal(1)" title="Next block" aria-label="Next block">
+        {{ icon_chevron_right(14) }}
+      </button>
     </div>
   </div>
   <textarea
@@ -28,10 +34,16 @@ dirty_label='this block') %}
 </section>
 <section class="msg-block hidden" id="block-modal-reasoning-block">
   <div class="rail">
-    <span>Reasoning</span>
+    <span class="tag active">Reasoning</span>
     <span class="row-value" data-ui="block-count"></span>
+    <span class="row-value" data-ui="block-index"></span>
     <div class="rail-actions flush">
-      {{ expand_key('block-modal-reasoning', 'Edit Reasoning') }}
+      <button type="button" class="key sm" data-ui="block-modal-prev" onclick="switchBlockModal(-1)" title="Previous block" aria-label="Previous block">
+        {{ icon_chevron_left(14) }}
+      </button>
+      <button type="button" class="key sm" data-ui="block-modal-next" onclick="switchBlockModal(1)" title="Next block" aria-label="Next block">
+        {{ icon_chevron_right(14) }}
+      </button>
     </div>
   </div>
   <textarea
@@ -192,42 +204,6 @@ dirty_label='summary settings') %}
       });
     };
 
-    var _currentBlockId = null;
-    var _currentPresetId = null;
-    var _currentEditPart = 'content';
-
-    function blockCount(ta) {
-      var el = ta.parentElement.querySelector('[data-ui="block-count"]');
-      if (el) el.textContent = window.wordCountLabel(ta.value);
-    }
-
-    window.openBlockModal = function (el, part) {
-      part = part || 'content';
-      const item = el.matches('[data-ui="arranger-item"]') ? el : el.closest('[data-ui="arranger-item"]');
-      const blockId = item ? item.dataset.blockId : '';
-      const presetId = item ? item.dataset.presetId : '';
-      _currentBlockId = blockId;
-      _currentPresetId = presetId;
-      _currentEditPart = part;
-
-      const reasoning = item ? item.dataset.blockReasoning || '' : '';
-
-      var contentTa = document.getElementById('block-modal-textarea');
-      var reasoningTa = document.getElementById('block-modal-reasoning');
-      contentTa.value = item ? item.dataset.blockContent || '' : '';
-      reasoningTa.value = reasoning;
-
-      document.getElementById('block-modal-content-block').classList.toggle('hidden', part === 'reasoning');
-      document.getElementById('block-modal-reasoning-block').classList.toggle('hidden', part !== 'reasoning');
-
-      contentTa.oninput = function () { blockCount(contentTa); };
-      reasoningTa.oninput = function () { blockCount(reasoningTa); };
-      blockCount(contentTa);
-      blockCount(reasoningTa);
-
-      window.openModal('block-edit-modal');
-    };
-
     window.SUMMARY_DEFAULT_INSTRUCTION = {{ default_summary_instruction | tojson }};
     window.SUMMARY_DEFAULT_TEMPLATE = {{ default_summary_template | tojson }};
 
@@ -277,22 +253,6 @@ dirty_label='summary settings') %}
         .catch(function (e) {
           window.showErrorToast('Could not save summary settings: ' + e.message);
         });
-    };
-
-    window.saveBlockModal = function () {
-      if (!_currentBlockId || !_currentPresetId) return;
-      var presetId = _currentPresetId;
-      var blockId = _currentBlockId;
-      var payload = {};
-      if (_currentEditPart === 'reasoning') {
-        payload.reasoning = document.getElementById('block-modal-reasoning').value;
-      } else {
-        payload.content = document.getElementById('block-modal-textarea').value;
-      }
-      hxJson(api.presetBlock(presetId, blockId), 'PATCH', payload).then(function () {
-        window.closeModal('block-edit-modal', { discard: true });
-        refreshSingleBlock(presetId, blockId);
-      });
     };
 
     window.uploadBlockMedia = function (input) {
