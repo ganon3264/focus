@@ -21,6 +21,14 @@ if %errorlevel% equ 0 (
     REM A venv uv created has no pip, so it cannot be installed into.
     if not exist ".venv\Scripts\pip.exe" %PYTHON% -m venv --clear .venv
     .venv\Scripts\python -m pip install --require-hashes -r requirements.lock.txt
+    if errorlevel 1 (
+        echo Error: dependency install failed.
+        exit /b 1
+    )
     .venv\Scripts\python -m pip install -e . --no-deps
+    if errorlevel 1 (
+        echo Error: Could not install Focus.
+        exit /b 1
+    )
     .venv\Scripts\python -m pytest tests/ -v --cov=focus --cov-report=term-missing %*
 )
