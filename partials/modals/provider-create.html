@@ -41,7 +41,7 @@ dirty_label='#prov-form-name') %}
     <div id="prov-form-or-fields" class="well provider-plate hidden">
       <div class="rail">OpenRouter Routing</div>
       <div class="row setting labeled fit">
-        <span class="row-title">Provider Routing {{ hint_tooltip('Pin requests to one upstream endpoint. Fetch the model first: the list is the endpoints that actually serve it.') }}</span>
+        <span class="row-title">Provider Routing {{ hint_tooltip('Pin requests to one upstream endpoint. Fetch the model first to load its endpoints.') }}</span>
         <input type="hidden" name="or_route" id="prov-form-or-route" value="" />
         <button type="button" class="field select" onclick="openRouteSelectModal('prov-form')">
           <span id="or-route-display-prov-form" class="truncate">Auto (Any)</span>
@@ -49,12 +49,12 @@ dirty_label='#prov-form-name') %}
         </button>
       </div>
       <div id="prov-form-or-no-fallbacks-row" class="row setting hidden">
-        <span class="row-title">Lock to that provider {{ hint_tooltip('The request fails instead of falling back to another endpoint when the pinned one errors.') }}</span>
+        <span class="row-title">Lock to that provider {{ hint_tooltip('Fail the request if the pinned endpoint errors.') }}</span>
         <span class="row-actions">{{ toggle('id="prov-form-or-no-fallbacks-toggle" onclick="toggleNoFallbacks(\'prov-form\')"', active=true) }}</span>
         <input type="hidden" name="or_no_fallbacks" id="prov-form-or-no-fallbacks" value="true" />
       </div>
       <div class="row setting labeled fit">
-        <span class="row-title">Quantization {{ hint_tooltip('Only accept endpoints serving this weight format. Leave on Any unless you are chasing a specific quality or speed.') }}</span>
+        <span class="row-title">Quantization {{ hint_tooltip('Restrict endpoints to this weight format.') }}</span>
         <input type="hidden" name="or_quant" id="prov-form-or-quant" value="" />
         <button type="button" class="field select" onclick="openQuantSelectModal('prov-form')">
           <span id="or-quant-display-prov-form" class="truncate">Any</span>
@@ -62,7 +62,7 @@ dirty_label='#prov-form-name') %}
         </button>
       </div>
       <div class="row setting labeled fit">
-        <span class="row-title">Service Tier {{ hint_tooltip('Some providers sell the same model at several grades of capacity. <b>Flex</b> is cheaper but slower and less available; <b>Priority</b> is faster and more reliable at a higher price; <b>Ultrafast</b> is OpenAIs lowest-latency tier, billed at several times the standard rate. Leave on Default to never request a non-standard tier.') }}</span>
+        <span class="row-title">Service Tier {{ hint_tooltip('<b>Flex</b> is cheaper but slower; <b>Priority</b> is faster and more reliable at a higher price; <b>Ultrafast</b> is OpenAI\'s lowest-latency tier at several times the standard rate.') }}</span>
         <input type="hidden" name="or_service_tier" id="prov-form-or-service-tier" value="" />
         <button type="button" class="field select" onclick="openServiceTierSelectModal('prov-form')">
           <span id="or-service-tier-display-prov-form" class="truncate">Default (standard)</span>
@@ -83,7 +83,7 @@ dirty_label='#prov-form-name') %}
       </div>
       <div id="prov-form-ng-route-note" class="note hidden"></div>
       <div class="row setting labeled fit">
-        <span class="row-title">Service Tier {{ hint_tooltip('Flex is cheaper and slower; Fast (Priority) is lower latency at a higher price; Ultrafast costs the most. <span class="note warning">NanoGPT\'s API can overstate which tiers a model actually serves.</span>') }}</span>
+        <span class="row-title">Service Tier {{ hint_tooltip('<b>Flex</b> is cheaper and slower; <b>Fast</b> has lower latency at a higher price; <b>Ultrafast</b> costs the most. <span class="note warning">NanoGPT\'s API can overstate which tiers a model serves.</span>') }}</span>
         <input type="hidden" name="ng_service_tier" id="prov-form-ng-service-tier" value="" />
         <button type="button" class="field select" id="prov-form-ng-tier-btn" onclick="openNgServiceTierSelectModal('prov-form')">
           <span id="ng-service-tier-display-prov-form" class="truncate">Default (standard)</span>
@@ -126,7 +126,7 @@ dirty_label='#prov-form-name') %}
     <div class="rail">
       <span>Credentials</span>
       <span class="row-value" id="prov-form-key-count">0 keys</span>
-      {{ hint_tooltip('Keys are tried in order; drag to reorder. With more than one, a <span class="note success">Keys</span> row appears in the status panel so you can rotate the active key on the fly.') }}
+      {{ hint_tooltip('Keys are tried in order; drag to reorder. Multiple keys add a <span class="note success">Keys</span> row to the status panel for rotating the active key.') }}
       <div class="rail-actions flush">
         <button type="button" class="btn sm create" onclick="openSecretsModal('prov-form')">
           {{ icon_plus(12) }} Add Key
@@ -197,7 +197,7 @@ dirty_label='#prov-form-name') %}
       <span class="row-actions"><input type="checkbox" class="check" name="retry_timeout" id="prov-form-retry-timeout" checked onchange="refreshRetryHint()" /></span>
     </div>
     <div class="row setting fit">
-      {{ row_label('Additional statuses', hint='Comma-separated, retried in addition to the classes above. Transport failures have no status code; use the Timeouts box for those.') }}
+      {{ row_label('Additional statuses', hint='Extra HTTP statuses to retry, comma-separated. Use Timeouts for transport failures.') }}
       <input type="text" name="retry_extra_statuses" id="prov-form-retry-extra" placeholder="e.g. 408, 425" class="field sm" onchange="refreshRetryHint()" />
     </div>
   </div>

@@ -99,7 +99,7 @@ content_style='height:85vh;', overlay_class='modal-bands-shell') %}
   <div class="modal-band-head">
     <div class="rail">
       <span>Blocks</span>
-      {{ hint_tooltip('Arrange the blocks that make up your preset. Text blocks are fully custom written content. Sentinel types (Character Description, Personality, User Persona, Chat History, Character Blocks) auto-populate from the active character or persona card.') }}
+      {{ hint_tooltip('Arrange the blocks that make up your preset. Sentinel blocks fill from the active character or persona.') }}
       <div class="rail-actions flush">
         <span class="row-meta" data-ui="arranger-count">{{ (preset_blocks | default([])) | length }}</span>
       </div>
@@ -157,21 +157,19 @@ content_style='height:85vh;', overlay_class='modal-bands-shell') %}
   <div>
     <div class="flex items-center gap-1 mb-1">
       <label class="text-xs font-bold text-muted block">Variable Group Name</label>
-      {{ hint_tooltip('Groups related options together (e.g. Tense). Referenced in prompt blocks via <code>{{ getvar::Name }}</code>.') }}
+      {{ hint_tooltip('Group name for related options; reference it with <code>{{ getvar::Name }}</code>.') }}
     </div>
     <input type="text" id="var-modal-group" class="field" placeholder="e.g. Tense">
   </div>
   <div>
     <div class="flex items-center gap-1 mb-1">
       <label class="text-xs font-bold text-muted block">Option Label</label>
-      {{ hint_tooltip('The display name for this specific option (e.g. Past Tense).') }}
     </div>
     <input type="text" id="var-modal-label" class="field" placeholder="e.g. First Person">
   </div>
   <div>
     <div class="flex items-center gap-1 mb-1">
       <label class="text-xs font-bold text-muted block">Value to Inject</label>
-      {{ hint_tooltip('The actual text inserted into the prompt when this option is selected. Use <code>{{ getvar::Name }}</code> in your prompt blocks to reference this variable group.') }}
     </div>
     <textarea id="var-modal-content" rows="6" class="field" style="resize:vertical;" placeholder="Enter the text to inject..."></textarea>
   </div>

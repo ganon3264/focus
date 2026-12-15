@@ -14,7 +14,7 @@
   <div class="modal-band-head">
     <div class="rail">
       <span x-text="providerLabel"></span>
-      {{ hint_tooltip('Samplers are stored per provider: switching provider loads that provider\'s own set. Fields a provider does not support stay hidden.') }}
+      {{ hint_tooltip('Samplers are stored per provider. On OpenRouter, fields the selected model does not support are hidden.') }}
     </div>
   </div>
 
@@ -28,11 +28,11 @@
 
       {{ toggle_row('Streaming', ':class="{ \'active\': samplers.stream_enabled }" @click="samplers.stream_enabled = !samplers.stream_enabled; saveSamplers()"') }}
 
-      {{ toggle_row('Enable Multimodal', ':class="{ \'active\': samplers.enable_multimodal }" @click="samplers.enable_multimodal = !samplers.enable_multimodal; saveSamplers()"', hint='Allows sending images and audio to the model as prompt context. <span class="note warning">Disable if your provider does not support multimodal inputs.</span>') }}
+      {{ toggle_row('Enable Multimodal', ':class="{ \'active\': samplers.enable_multimodal }" @click="samplers.enable_multimodal = !samplers.enable_multimodal; saveSamplers()"') }}
 
       <div x-show="samplers.enable_multimodal" x-cloak class="well sampler-children">
         <div class="row setting">
-          {{ row_label('Image Format', hint='WebP offers the best compression and quality; default in most cases. <span class="note warning">PNG/JPEG provided for compatibility with llama.cpp and other providers that don\'t support WebP.</span>') }}
+          {{ row_label('Image Format', hint='WebP gives the best compression and quality. <span class="note warning">Use PNG/JPEG for providers without WebP.</span>') }}
           <span class="row-actions">
             <button class="chip" :class="samplers.image_format === 'webp' ? 'active' : ''" @click.stop="samplers.image_format = 'webp'; saveSamplers()">WebP</button>
             <button class="chip" :class="samplers.image_format === 'png' ? 'active' : ''" @click.stop="samplers.image_format = 'png'; saveSamplers()">PNG</button>
@@ -63,7 +63,7 @@
         </div>
       </div>
 
-      {{ toggle_row('Echo Upstream Body', ':class="{ \'active\': samplers.echo_upstream_body }" @click="samplers.echo_upstream_body = !samplers.echo_upstream_body; saveSamplers()"', hint='OpenRouter returns the transformed request body it sends upstream, logged to the browser console. <span class="note warning">Streaming only.</span>', row_attrs='x-show="showEchoUpstreamBody"') }}
+      {{ toggle_row('Echo Upstream Body', ':class="{ \'active\': samplers.echo_upstream_body }" @click="samplers.echo_upstream_body = !samplers.echo_upstream_body; saveSamplers()"', hint='Log OpenRouter\'s transformed upstream request body to the console. <span class="note warning">Streaming only.</span>', row_attrs='x-show="showEchoUpstreamBody"') }}
     </div>
 
     <div x-show="tab === 'advanced'" x-cloak class="sampler-group">
@@ -91,13 +91,13 @@
         </span>
       </div>
 
-      {{ toggle_row('Prompt Caching', ':class="{ \'active\': samplers.cache_enabled }" @click="samplers.cache_enabled = !samplers.cache_enabled; saveSamplers()"', hint='Enables prompt caching for Anthropic and Gemini models. Recommended for costs reduction. <span class="note warning">Check if your prompt preset has any changing macros/variables at its beginning that might invalidate the cache.</span>', row_attrs='x-show="showCacheConfig" x-cloak') }}
+      {{ toggle_row('Prompt Caching', ':class="{ \'active\': samplers.cache_enabled }" @click="samplers.cache_enabled = !samplers.cache_enabled; saveSamplers()"', hint='Saves cost and latency by reusing the unchanged beginning of the prompt on Claude and Gemini. Any change earlier in the prompt than a cache point (macros, variables, earlier messages) invalidates the cache from that point on.', row_attrs='x-show="showCacheConfig" x-cloak') }}
 
       <div x-show="showCacheConfig && samplers.cache_enabled" x-cloak class="well sampler-children">
-        {{ toggle_row('Extra TTL (1 hour)', ':class="{ \'active\': samplers.cache_ttl === \'1h\' }" @click="samplers.cache_ttl = samplers.cache_ttl === \'1h\' ? \'ephemeral\' : \'1h\'; saveSamplers()"', hint='By default cache has an expiry time of 5 minutes. This extends it to 1 hour, but it also increases cost. <span class="note danger">Not recommended.</span>', row_attrs='x-show="showCacheTtl"') }}
+        {{ toggle_row('Extra TTL (1 hour)', ':class="{ \'active\': samplers.cache_ttl === \'1h\' }" @click="samplers.cache_ttl = samplers.cache_ttl === \'1h\' ? \'ephemeral\' : \'1h\'; saveSamplers()"', hint='Extend cache lifetime from 5 minutes to 1 hour at higher cost. <span class="note danger">Not recommended.</span>', row_attrs='x-show="showCacheTtl"') }}
         {{ slider_row('Cached Turns', 'samplers.cache_depth', '1', '10', '1', 0,
           blur='',
-          hint='Number of <span class="note success">User</span> turns to skip from caching, where 0 would be the latest message sent by the <span class="note success">User.</span> <span class="note warning">Effectiveness of this setting depends on your preset. No In-Chart entries active → leave at 1. Using one → set this to at least its Depth value.</span>') }}
+          hint='<span class="note success">User</span> turns skipped from caching (0 = latest user message). <span class="note warning">No In-Chat blocks: 1. In-Chat block active: at least its Depth.</span>') }}
       </div>
 
       {{ toggle_row('Send Reasoning History', ':class="{ \'active\': samplers.send_reasoning_history }" @click="samplers.send_reasoning_history = !samplers.send_reasoning_history; saveSamplers()"', row_attrs='x-show="showSendReasoningHistory"') }}
@@ -106,7 +106,7 @@
     <div x-show="tab === 'custom'" x-cloak class="sampler-group">
       <p class="note flex items-center gap-1">
         Add custom fields sent directly to the provider. Values are sent as JSON when parseable, otherwise as plain text.
-        {{ hint_tooltip('Fields are merged into the provider request body. Disable reasoning in llama.cpp: key <span class="note success">chat_template_kwargs</span>, value <span class="note success">{"enable_thinking": false}</span>.') }}
+        {{ hint_tooltip('Fields are merged into the provider request body. To disable llama.cpp reasoning, use key <span class="note success">chat_template_kwargs</span> and value <span class="note success">{"enable_thinking": false}</span>.') }}
       </p>
 
       <template x-for="(item, index) in customFields" :key="index">

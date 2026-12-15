@@ -292,7 +292,7 @@
 
 {% macro in_chat_controls(block) %}
 <div class="row flat">
-  {{ row_label('In-Chat', hint='Injects this block into the conversation at a specific position instead of at the prompt start.') }}
+  {{ row_label('In-Chat', hint='Inject this block into the conversation at a set position.') }}
   <span class="row-actions">
     {{ toggle('title="Toggle In-Chat Mode" data-curr-depth="' ~ (block.injection_depth if block.injection_depth is not none else '') ~ '" onclick="handleArrangerBlockUpdate(this, {injection_depth: this.dataset.currDepth ? null : 0})"', active=block.injection_depth is not none) }}
     {{ verb_slot() }}
@@ -301,7 +301,7 @@
   {% if block.injection_depth is not none %}
 <div class="field-row">
   <label class="field-inline gap-1">
-    <span class="field-label inline-flex items-center gap-1">Depth {{ hint_tooltip('Position from the latest message. 0 = after the most recent message.') }}</span>
+    <span class="field-label inline-flex items-center gap-1">Depth {{ hint_tooltip('Position from the latest message; 0 = newest.') }}</span>
     <input
       type="number"
       min="0"
@@ -311,7 +311,7 @@
     />
   </label>
   <label class="field-inline gap-1">
-    <span class="field-label inline-flex items-center gap-1">Order {{ hint_tooltip('Sort order for blocks at the same depth. Lower values come first.') }}</span>
+    <span class="field-label inline-flex items-center gap-1">Order {{ hint_tooltip('Order among blocks at the same depth; lower comes first.') }}</span>
     <input
       type="number"
       min="0"

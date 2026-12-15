@@ -5,7 +5,7 @@
   <div class="modal-band-head">
     <div class="rail">
       <span>Regex</span>
-      {{ hint_tooltip('Server-side transforms. <b>Global</b> scripts run first, then the current preset\'s. <b>Prompt</b> rewrites the text sent to the model. <b>Display</b> rewrites the rendered chat. <b>Block</b> turns the display match into a collapsible block (capture group 1, or the whole match if there is no group) titled by the script name. Stored messages are never changed. In Block mode the Replace box only affects the prompt side. Depth counts back from the newest message (0 = newest).') }}
+      {{ hint_tooltip('Server-side transforms. <b>Global</b> scripts run before the preset\'s. <b>Prompt</b> rewrites the model request; <b>Display</b> rewrites the rendered chat; <b>Block</b> renders the match as a collapsible block (capture group 1 or the whole match). Stored messages are never changed. In Block mode, Replace only affects the prompt side. Depth counts back from the newest message (0 = newest).') }}
     </div>
   </div>
   <div id="regex-scripts-container" class="modal-band-lane">

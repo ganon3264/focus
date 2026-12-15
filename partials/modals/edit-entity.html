@@ -51,7 +51,7 @@ dirty_label='#edit-' ~ prefix ~ '-name') %}
       </div>
 
       <div class="row setting labeled tight edit-media">
-        {{ row_label('Media', hint='{{media:x}} inserts the attachment in position x, counting left to right as shown here. Unpositioned media is appended after the block in the same order.') }}
+        {{ row_label('Media', hint='{{media:x}} inserts attachment x, left to right as shown. Remaining attachments append after the block.') }}
         <div class="row-cell">
           <div class="well media-row" id="edit-{{ prefix }}-media-section">
             <label class="key xl create block-media-btn" data-ui="block-media-btn" title="Add image or audio">

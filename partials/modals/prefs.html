@@ -1,4 +1,4 @@
-{% from "macros.html" import row_label, toggle_row, hint_tooltip %}
+{% from "macros.html" import row_label, toggle_row %}
 {# Body of the Preferences tab in the System modal. Every row is server-rendered
    from the stored prefs and writes immediately through actionSetPref — there is
    no Save verb, and no second source of truth on the client. #}
@@ -6,14 +6,13 @@
   <div class="modal-band-head">
     <div class="rail">
       <span>Preferences</span>
-      {{ hint_tooltip('Display and input preferences. They are stored with the app and apply to every chat, unlike the sampler which is per chat.') }}
     </div>
   </div>
   <div id="prefs-body" class="modal-band-lane">
     <div class="prefs-group">
       <div class="rail"><span>Chat</span></div>
       <div class="row setting labeled">
-        {{ row_label('Send with', 'The key that posts the message; the other one inserts a newline.') }}
+        {{ row_label('Send with') }}
         <span class="row-actions">
           <button type="button" class="chip{{ ' active' if prefs.send_key == 'enter' }}"
             data-action="actionSetPref" data-pref="send_key" data-value="enter">Enter</button>
@@ -22,7 +21,7 @@
         </span>
       </div>
       <div class="row setting labeled">
-        {{ row_label('Follow the stream', 'Where the view sits while a reply arrives. At the bottom follows only while you are already there; Always keeps the newest line on screen even after you scroll away; Never leaves the view exactly where you put it.') }}
+        {{ row_label('Follow the stream', 'At the bottom follows while you are at the bottom; Always follows even when scrolled away.') }}
         <span class="row-actions">
           <button type="button" class="chip{{ ' active' if prefs.follow_stream == 'pinned' }}"
             data-action="actionSetPref" data-pref="follow_stream" data-value="pinned">At the bottom</button>
@@ -33,7 +32,7 @@
         </span>
       </div>
       <div class="row setting labeled">
-        {{ row_label('Reasoning blocks', 'What a reply\'s reasoning does while it streams. Folded keeps it behind the header toggle; Open live unfolds it as it arrives and folds it when the reply ends; Stay open leaves it unfolded afterwards too.') }}
+        {{ row_label('Reasoning blocks') }}
         <span class="row-actions">
           <button type="button" class="chip{{ ' active' if prefs.reasoning_open == 'off' }}"
             data-action="actionSetPref" data-pref="reasoning_open" data-value="off">Folded</button>
@@ -44,7 +43,7 @@
         </span>
       </div>
       <div class="row setting labeled">
-        {{ row_label('Clock', 'Message timestamps, in your local time.') }}
+        {{ row_label('Clock') }}
         <span class="row-actions">
           <button type="button" class="chip{{ ' active' if prefs.clock == '24h' }}"
             data-action="actionSetPref" data-pref="clock" data-value="24h">24h</button>
@@ -55,7 +54,7 @@
         </span>
       </div>
       <div class="row setting labeled">
-        {{ row_label('Text size', 'The message body, its code blocks and reasoning, in three steps. The rest of the interface keeps its size.') }}
+        {{ row_label('Text size', 'Size of message text, code and reasoning.') }}
         <span class="row-actions">
           <button type="button" class="chip{{ ' active' if prefs.text_size == 'small' }}"
             data-action="actionSetPref" data-pref="text_size" data-value="small">Small</button>
@@ -66,7 +65,7 @@
         </span>
       </div>
       <div class="field-row setting labeled slider">
-        {{ row_label('Reading width', 'How wide the message column gets on a wide window, in pixels.') }}
+        {{ row_label('Reading width') }}
         <input type="range" min="480" max="1600" step="1" value="{{ prefs.chat_width }}"
           class="field slider-range" aria-label="Reading width"
           data-action="actionSetPref" data-pref="chat_width" />
@@ -78,7 +77,7 @@
     <div class="prefs-group">
       <div class="rail"><span>History</span></div>
       {{ toggle_row('Prune off-screen messages', 'data-action="actionSetPref" data-pref="prune_messages" data-toggle="true"',
-        hint='Keeps long chats fast by swapping far-away messages for placeholders. Turn it off to keep the whole transcript in the page.', active=prefs.prune_messages) }}
+        hint='Replace off-screen messages with placeholders to keep long chats fast.', active=prefs.prune_messages) }}
     </div>
   </div>
   <div class="modal-band-foot">

@@ -4,7 +4,7 @@
   <div class="modal-band-head">
     <div class="rail">
       <span>Tools</span>
-      {{ hint_tooltip('Tools the assistant may call mid-generation. Enabled per chat. They run locally without sandboxing. <span class="note danger">Only enable what you trust.</span>') }}
+      {{ hint_tooltip('Assistant-callable tools, enabled per chat. They run locally without sandboxing. <span class="note danger">Only enable what you trust.</span>') }}
       <div class="rail-actions flush">
         <span class="row-label">enabled</span>
         <span class="row-value" x-text="enabledCount + ' / ' + tools.length"></span>
@@ -22,12 +22,12 @@
   <div class="modal-band-lane tool-pane">
     <div class="rail">Settings</div>
     <div class="tool-settings">
-      {{ toggle_row('Enable tool calls', ':class="{ \'active\': enabled }" @click="toggleEnabled()"', hint='Allow the assistant to call filesystem tools. Tools execute locally without sandboxing. <span class="note danger">This might be potentially dangerous!</span>') }}
-      {{ toggle_row('Read-only mode', ':class="{ \'active\': readOnly }" @click="toggleReadOnly()"', hint='When enabled, write marked tools are hidden from the model entirely regardless of whether they are individually enabled or not.', row_attrs='x-show="enabled" x-cloak') }}
+      {{ toggle_row('Enable tool calls', ':class="{ \'active\': enabled }" @click="toggleEnabled()"') }}
+      {{ toggle_row('Read-only mode', ':class="{ \'active\': readOnly }" @click="toggleReadOnly()"', row_attrs='x-show="enabled" x-cloak') }}
       <div x-show="enabled" x-cloak>
         {{ slider_row('Max Tool Iterations', 'maxIterations', '0', '100', '1', 0,
           change='saveMaxIterations()', blur='', wrapper_classes='',
-          hint='How many assistant/tool rounds the model may chain in a single turn before generation stops. Raise it for long multi-step tasks. Set to <span class="note warning">0 for unlimited</span>.') }}
+          hint='Tool rounds allowed per turn. Raise for long tasks. <span class="note warning">0 = unlimited</span>') }}
       </div>
     </div>
 
