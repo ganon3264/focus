@@ -17,8 +17,11 @@ else
   fi
   # A venv uv created has no pip, so it cannot be installed into.
   [ -x ".venv/bin/pip" ] || "$PY" -m venv --clear .venv
-  .venv/bin/pip install --require-hashes -r requirements.lock.txt
-  .venv/bin/pip install -e . --no-deps
+  if ! .venv/bin/python venv-stamp.py; then
+    .venv/bin/pip install --require-hashes -r requirements.lock.txt
+    .venv/bin/pip install -e . --no-deps
+    .venv/bin/python venv-stamp.py --write
+  fi
   RUNNER=".venv/bin/pytest"
 fi
 
