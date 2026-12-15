@@ -22,7 +22,7 @@
   var RESOURCES = [
     'chats', 'messages', 'characters', 'personas', 'presets', 'preset_blocks',
     'preset_variables', 'providers', 'themes', 'regex_scripts',
-    'structured_responses', 'extensions', 'tools', 'settings', 'backups',
+    'extensions', 'tools', 'settings', 'backups',
     'secrets',
   ];
 
@@ -119,14 +119,6 @@
       when: systemOpen,
       load: function () {
         var reload = fn('reloadRegexScripts');
-        if (reload) return reload();
-      },
-    },
-    structuredList: {
-      deps: ['presets'],
-      when: systemOpen,
-      load: function () {
-        var reload = fn('reloadStructuredResponses');
         if (reload) return reload();
       },
     },

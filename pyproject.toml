@@ -13,16 +13,13 @@ dependencies = [
     "Pillow==13.0.0",
     "jinja2==3.1.6",
     "google-auth==2.55.0",
-    "requests==2.34.2",
     "google-genai==2.10.0",
     "tiktoken==0.14.0",
     "anyio==4.9.0",
-    "pybars3==0.9.7",
-    "json-repair==0.64.0",
 ]
 
 [project.optional-dependencies]
-test = ["pytest==9.1.1", "pytest-asyncio==1.4.0", "pytest-cov==6.1.1", "cssutils==2.15.0"]
+test = ["pytest==9.1.1", "pytest-asyncio==1.4.0", "pytest-cov==6.1.1"]
 dev = ["ruff"]
 
 [build-system]
@@ -69,7 +66,6 @@ dev = [
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
     "pytest-cov>=6.1.1",
-    "cssutils>=2.15.0",
     "ruff>=0.15.20",
     "playwright>=1.65.0",
 ]

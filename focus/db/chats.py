@@ -587,8 +587,8 @@ async def upsert_variant(
         if existing:
             vid = existing[0]
             await conn.execute(
-                "UPDATE message_variants SET content = ?, model_name = ?, created_at = ?, variant_meta = ?, segments_json = ? WHERE id = ?",
-                (content, model_name or None, save_now, variant_meta, segments_json, vid),
+                "UPDATE message_variants SET content = ?, model_name = ?, variant_meta = ?, segments_json = ? WHERE id = ?",
+                (content, model_name or None, variant_meta, segments_json, vid),
             )
         else:
             vid = variant_id or str(uuid.uuid4())

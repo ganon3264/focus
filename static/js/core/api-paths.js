@@ -160,13 +160,6 @@ window.api = {
   regexReorder: '/api/regex-scripts/reorder',
   regexPreview: '/api/regex-scripts/preview',
 
-  structuredResponses: '/api/structured-responses',
-  structuredResponse: function (id) {
-    return '/api/structured-responses/' + id;
-  },
-  structuredReorder: '/api/structured-responses/reorder',
-  structuredPreview: '/api/structured-responses/preview',
-
   tools: '/api/tools',
   toolsReload: '/api/tools/reload',
   itemize: '/api/itemize',
@@ -224,7 +217,6 @@ window.api = {
       return '/partials/prompt-arranger/' + presetId + '/block/' + blockId;
     },
     regexScripts: '/partials/regex-scripts',
-    structuredResponses: '/partials/structured-responses',
     exportEntities: '/partials/export-entities',
     chatList: '/partials/chat-list',
     chatSearch: '/partials/chat-search',

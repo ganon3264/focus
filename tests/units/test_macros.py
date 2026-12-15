@@ -5,7 +5,6 @@ from focus.core.macros import (
     apply_macros,
     build_base_macros,
     extract_setvars,
-    resolve_template_macros,
 )
 
 
@@ -536,56 +535,3 @@ class TestCbsReverse:
     def test_palindrome(self):
         result = apply_macros("{{reverse:racecar}}", {})
         assert result == "racecar"
-
-
-class TestResolveTemplateMacros:
-    def test_resolves_known_macros(self):
-        assert resolve_template_macros("{{char}}", {"char": "Alice"}) == "Alice"
-        assert resolve_template_macros("{{{char}}}", {"char": "Alice"}) == "Alice"
-
-    def test_leaves_handlebars_paths_untouched(self):
-        assert resolve_template_macros("{{text}}", {"char": "Alice"}) == "{{text}}"
-        assert (
-            resolve_template_macros("{{{json obj}}}", {"char": "Alice"})
-            == "{{{json obj}}}"
-        )
-
-    def test_leaves_block_helpers_and_macro_helper_untouched(self):
-        macros = {"char": "Alice"}
-        template = "{{#each items}}{{text}} {{char}}{{/each}}"
-        assert (
-            resolve_template_macros(template, macros)
-            == "{{#each items}}{{text}} Alice{{/each}}"
-        )
-        assert (
-            resolve_template_macros('{{macro "{{char}}"}}', macros)
-            == '{{macro "{{char}}"}}'
-        )
-
-    def test_triple_braces_raw_double_escaped(self):
-        assert resolve_template_macros("{{{char}}}", {"char": "A&B"}) == "A&B"
-        assert resolve_template_macros("{{char}}", {"char": "A&B"}) == "A&amp;B"
-
-    def test_cbs_and_setvars(self):
-        assert (
-            resolve_template_macros("{{{getvar::prefill}}}", {"prefill": "x"})
-            == "x"
-        )
-        macros: dict = {}
-        out = resolve_template_macros("{{setvar::greeting::hi}} {{{getvar::greeting}}}", macros)
-        assert out == " hi"
-        assert macros["greeting"] == "hi"
-
-    def test_unknown_getvar_resolves_empty(self):
-        assert resolve_template_macros("{{{getvar::missing}}}", {}) == ""
-
-    def test_scoped_setvar_can_hold_template_fragment(self):
-        macros: dict = {}
-        out = resolve_template_macros(
-            "{{setvar frag}}\n *{{{text}}}*\n{{/setvar}}{{getvar::frag}}", macros
-        )
-        assert out == "*{{{text}}}*"
-        assert macros["frag"] == "*{{{text}}}*"
-
-
-

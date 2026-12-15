@@ -611,7 +611,7 @@
 }
 
 /* ── Columns inside a lane ───────────────────────────────────────────────
-   Samplers, the Advanced tabs and the regex/structured lists all stack groups
+   Samplers, the Advanced tabs and the regex lists all stack groups
    in one column. The column owns the gap; a rail inside it keeps its line but
    not its own margin, so the air under a rail is the same number as the air
    between any two blocks. */
@@ -620,7 +620,6 @@
 .backup-pane,
 .tool-category,
 .regex-group,
-.structured-group,
 .prefs-group {
   display: flex;
   flex-direction: column;
@@ -632,7 +631,6 @@
 .backup-pane > .rail,
 .tool-category > .rail,
 .regex-group > .rail,
-.structured-group > .rail,
 .prefs-group > .rail {
   margin-block: 0;
 }
@@ -977,22 +975,19 @@
   box-shadow: inset calc(var(--hair-w) * 2) 0 0 var(--hair);
 }
 
-/* ── Regex scripts / structured responses ─────────────────────────────────
+/* ── Regex scripts ────────────────────────────────────────────────────────
    Two scopes (global, preset), each a rail over a sortable list. */
 .regex-group + .regex-group,
-.structured-group + .structured-group,
 .prefs-group + .prefs-group {
   margin-top: var(--inset);
 }
 
-.regex-sortable,
-.structured-sortable {
+.regex-sortable {
   display: flex;
   flex-direction: column;
 }
 
-.regex-body,
-.structured-body {
+.regex-body {
   display: flex;
   flex-direction: column;
   gap: var(--inset);

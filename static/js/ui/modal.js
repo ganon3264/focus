@@ -295,7 +295,6 @@
   ModalController.onOpen('modal-system', function () {
     if (window.Refresh) {
       Refresh.load('regexList');
-      Refresh.load('structuredList');
       Refresh.load('tools');
       Refresh.load('extensions');
       Refresh.load('backups');
@@ -303,7 +302,6 @@
       return;
     }
     if (window.reloadRegexScripts) window.reloadRegexScripts();
-    if (window.reloadStructuredResponses) window.reloadStructuredResponses();
     if (window.reloadToolsState) window.reloadToolsState();
     if (window.reloadExtensionsState) window.reloadExtensionsState();
     if (window.BackupManager) BackupManager.loadList();

@@ -57,7 +57,7 @@ start.bat           # Windows
 ## Features
 
 - Lightweight UI
-- Small amount of 3rd party dependencies
+- Lean stack: Python + SQLite with a vendored HTMX/Alpine frontend (no Node build)
 - Easily themable
 - Multimodal support as first class citizen
   - Attach images to prompt blocks, character cards, and personas; choose attachment's position within the card using a macro

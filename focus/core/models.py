@@ -221,28 +221,6 @@ class RegexReorder(BaseModel):
     ids: list[str] = Field(default_factory=list)
 
 
-class StructuredResponseCreate(BaseModel):
-    scope: str = "preset"
-    scope_id: str | None = None
-    name: str = "New response"
-    json_schema: str = ""
-    template: str = ""
-    enabled: bool = True
-
-
-class StructuredResponseUpdate(BaseModel):
-    scope: str | None = None
-    scope_id: str | None = None
-    name: str | None = None
-    json_schema: str | None = None
-    template: str | None = None
-    enabled: bool | None = None
-
-
-class StructuredReorder(BaseModel):
-    ids: list[str] = Field(default_factory=list)
-
-
 class ExportRequest(BaseModel):
     characters: list[str] = Field(default_factory=list)
     personas: list[str] = Field(default_factory=list)

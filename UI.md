@@ -251,10 +251,10 @@ group.
 | shape | modals |
 |---|---|
 | banded list | characters, personas, providers, presets, trash, char-blocks, itemizer, prompt arranger, saved keys |
-| head strip + one banded chassis per tab | System (Preferences · Tools · Extensions · Regex · Structured · Backups · Usage) |
+| head strip + one banded chassis per tab | System (Preferences · Tools · Extensions · Regex · Backups · Usage) |
 | head strip + shared bands | Samplers |
 | one column: the selected row opens into its palette board | Themes |
-| stacked form + foot | provider create/edit, auto-retry, new key, new theme, edit entity, edit message, summary, export, regex/structured items, the preset naming dialog, the text expander |
+| stacked form + foot | provider create/edit, auto-retry, new key, new theme, edit entity, edit message, summary, export, regex items, the preset naming dialog, the text expander |
 
 Deliberately not banded: the stacked forms above (a form is not a collection).
 

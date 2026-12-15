@@ -1,5 +1,5 @@
-"""The System modal: five tabs, each loading its own collection, and a real
-backup written to disk."""
+"""The System modal: tabs loading their own collections, and a real backup
+written to disk."""
 
 import time
 from pathlib import Path
@@ -32,12 +32,9 @@ async def test_every_tab_loads_its_collection(page, app, world):
     await open_tab(page, "Extensions")
     await expect(page.locator("#extensions-modal-data .tool-categories")).to_be_visible()
 
-    # Regex and Structured start empty on a fresh install.
+    # Regex starts empty on a fresh install.
     await open_tab(page, "Regex")
     await expect(page.locator("#regex-scripts-container")).to_contain_text("No")
-
-    await open_tab(page, "Structured")
-    await expect(page.locator("#structured-responses-container")).to_contain_text("No")
 
     # Backups: nothing yet.
     await open_tab(page, "Backups")

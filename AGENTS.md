@@ -53,13 +53,13 @@ Worse than useless, it often asserts incorrect behavior and discourages refactor
     focus/core/         database, models, macros, media, message_render, paths,
                         card_parser, segments, tracked_fields, prefs, retry,
                         progress_stream, request_transforms, regex_scripts,
-                        structured, summary, search, usage_stats, utils
+                        summary, search, usage_stats, utils
     focus/db/           CRUD per domain, _core, settings, prefs, cleanup
     focus/providers/    base, registry, profile, quirks, schema, config, the adapters,
                         google_base/aistudio/vertex, google_safety
     focus/routers/      pages, chats, stream + stream_utils, presets, providers,
                         settings, themes, tools, extensions, backup, exchange,
-                        regex_scripts, structured_responses, characters, personas
+                        regex_scripts, characters, personas
     focus/tools/        builtin, external, executor, provider_adapter
     focus/extensions/   loader, runner, triggers
     focus/              crud.py, exchange.py, exchange_remap.py, exchange_sanitize.py,
@@ -93,7 +93,7 @@ only on `res.ok`; `Refresh.load(surface)` forces one. A surface is
 `{deps, load, guard?, when?, covers?}` — `guard: 'not-streaming'` is applied
 centrally (never re-check `Generation.isActive()` per feature), `when` gates the
 flush. Also exports `flush()`, `surfaces`, `resources`. Never call `changed()` from a
-loader. In-place list editors (regex/structured rows, tool and extension toggles)
+loader. In-place list editors (regex rows, tool and extension toggles)
 update their own row instead, so a field blur does not flash the whole list; backup
 restore and import replace arbitrary entities and hard-reload.
 
@@ -303,8 +303,7 @@ supported as found in the wild (`{{setvar k}}…{{/setvar}}`, `{{if}}…{{else}}
 `{{#if}}` preserves whitespace); falsy is ST's five strings exactly (`""`, `false`,
 `0`, `off`, `no`), never Python truthiness. `{{pick}}`/`{{roll}}` seed from the
 internal `_chat_id` macro. Macros 2.0 operators are unsupported on purpose, and
-`resolve_template_macros` owns `{{#if}}` for structured templates — keep it away from
-the conditional walker. Section macros for compaction are pre-seeded as
+Section macros for compaction are pre-seeded as
 `\x00section:<name>\x00` tokens (`section_token()`), spliced by `_splice_sections`,
 and stripped from plain-text fields (`strip_section_tokens`) — they must never reach
 a provider.
@@ -320,19 +319,6 @@ which segment a script applies to. Each text runs in a thread under
 `REGEX_TIMEOUT` (`MAX_INPUT_LENGTH` caps the input, including the Test box, which
 calls `POST /api/regex-scripts/preview` because a JS preview would lie).
 `scope_id` is polymorphic and listed in `exchange_remap.POLYMORPHIC_FK_COLUMNS`.
-
-Structured responses — `focus/core/structured.py`. The active row's schema goes
-upstream as `response_format: json_schema` (Gemini gets `response_mime_type` +
-`response_json_schema`), the JSON reply is repaired with `json_repair` and rendered
-through a pybars Handlebars template into the stored text. One enabled row per scope,
-a preset row overriding the global one. Always buffered:
-`_run_generation` forces `use_stream = False` and replays the render as one token; a
-render failure rolls the assistant slot back (`_abort_structured`), continue disables
-structured, and tools are disabled while it is active. Templates are compile-guarded:
-`_compile` is lru-cached and rejects bracket paths (`{{[…]}}`, code execution), and
-`validate_template` must be able to run a template with empty macros so save-time
-guards match render time. Routes: CRUD at `/api/structured-responses`, list partial
-`/partials/structured-responses`, `POST /api/structured-responses/preview`.
 
 Compaction — `focus/core/summary.py` + `focus/routers/chats.py`.
 `summary_config(preset_blocks, settings)` is the single resolver (`active`,

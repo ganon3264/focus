@@ -7,10 +7,10 @@ information.
 """
 
 import re
+from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 
-import cssutils
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from focus.core.media import asset_url
@@ -169,28 +169,253 @@ def test_page_scripts_live_in_scripts_block():
     assert not early, f"chat.html: <script src> before the page scripts block: {early}"
 
 
+class CssSyntaxError(ValueError):
+    pass
+
+
+@dataclass
+class CssDeclaration:
+    name: str
+    value: str
+
+
+@dataclass
+class CssBlock:
+    prelude: str
+    children: list = field(default_factory=list)
+
+
+@dataclass
+class CssStatement:
+    text: str
+
+
+PROPERTY_NAME = re.compile(r"^(--[A-Za-z0-9_-]+|-?[A-Za-z][A-Za-z0-9-]*)$")
+GROUP_AT_RULES = {
+    "@media",
+    "@supports",
+    "@layer",
+    "@container",
+    "@scope",
+    "@starting-style",
+    "@keyframes",
+    "@-webkit-keyframes",
+}
+
+
+def _string_end(css: str, start: int) -> int:
+    quote = css[start]
+    i = start + 1
+    while i < len(css):
+        ch = css[i]
+        if ch == "\\":
+            i += 2
+            continue
+        if ch == "\n":
+            raise CssSyntaxError("unterminated string")
+        if ch == quote:
+            return i + 1
+        i += 1
+    raise CssSyntaxError("unterminated string")
+
+
+def _enclosed_end(css: str, start: int) -> int:
+    pairs = {"(": ")", "[": "]"}
+    closing = [pairs[css[start]]]
+    i = start + 1
+    while i < len(css):
+        if css.startswith("/*", i):
+            end = css.find("*/", i + 2)
+            if end == -1:
+                raise CssSyntaxError("unterminated comment")
+            i = end + 2
+            continue
+        ch = css[i]
+        if ch in "\"'":
+            i = _string_end(css, i)
+            continue
+        if ch in pairs:
+            closing.append(pairs[ch])
+        elif ch in ")]":
+            if ch != closing[-1]:
+                raise CssSyntaxError(f"unbalanced {ch!r}")
+            closing.pop()
+            if not closing:
+                return i + 1
+        i += 1
+    raise CssSyntaxError(f"unclosed {css[start]!r}")
+
+
+def _css_tokens(css: str) -> list[tuple[str, str]]:
+    tokens: list[tuple[str, str]] = []
+    text: list[str] = []
+
+    def flush():
+        if text:
+            tokens.append(("text", "".join(text)))
+            text.clear()
+
+    i = 0
+    while i < len(css):
+        ch = css[i]
+        if css.startswith("/*", i):
+            end = css.find("*/", i + 2)
+            if end == -1:
+                raise CssSyntaxError("unterminated comment")
+            text.append(" ")
+            i = end + 2
+        elif ch in "\"'":
+            j = _string_end(css, i)
+            text.append(css[i:j])
+            i = j
+        elif ch in "([":
+            j = _enclosed_end(css, i)
+            text.append(css[i:j])
+            i = j
+        elif ch in "{};":
+            flush()
+            tokens.append(("delim", ch))
+            i += 1
+        else:
+            text.append(ch)
+            i += 1
+    flush()
+    return tokens
+
+
+def _top_level_colon(text: str) -> int:
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if ch in "\"'":
+            i = _string_end(text, i)
+            continue
+        if ch == ":":
+            return i
+        i += 1
+    return -1
+
+
+def _parse_declaration(raw: str) -> CssDeclaration:
+    colon = _top_level_colon(raw)
+    if colon == -1:
+        raise CssSyntaxError(f"expected `property: value`, got {raw!r}")
+    name = raw[:colon].strip()
+    value = raw[colon + 1 :].strip()
+    if not PROPERTY_NAME.match(name):
+        raise CssSyntaxError(f"invalid property name {name!r}")
+    if not value:
+        raise CssSyntaxError(f"missing value for {name!r}")
+    if _top_level_colon(value) != -1:
+        raise CssSyntaxError(f"unexpected `:` in value for {name!r}")
+    return CssDeclaration(name, value)
+
+
+def _at_keyword(prelude: str) -> str:
+    return prelude.split(None, 1)[0].split("(", 1)[0].lower()
+
+
+def _child_mode(prelude: str) -> str:
+    keyword = _at_keyword(prelude)
+    if keyword.startswith("@"):
+        return "rules" if keyword in GROUP_AT_RULES else "declarations"
+    return "declarations"
+
+
+def _item_from_text(raw: str, mode: str):
+    if raw.startswith("@"):
+        return CssStatement(raw)
+    if mode == "rules":
+        raise CssSyntaxError(f"stray statement: {raw!r}")
+    return _parse_declaration(raw)
+
+
+def _parse_items(tokens, index: int, mode: str, top_level: bool):
+    nodes = []
+    prelude: list[str] = []
+    while index < len(tokens):
+        kind, value = tokens[index]
+        if kind == "text":
+            prelude.append(value)
+            index += 1
+            continue
+        if value == ";":
+            raw = "".join(prelude).strip()
+            prelude.clear()
+            if raw:
+                nodes.append(_item_from_text(raw, mode))
+            index += 1
+            continue
+        if value == "{":
+            raw = "".join(prelude).strip()
+            prelude.clear()
+            if not raw:
+                raise CssSyntaxError("block without a prelude")
+            children, index = _parse_items(tokens, index + 1, _child_mode(raw), False)
+            nodes.append(CssBlock(raw, children))
+            continue
+        if value == "}":
+            if top_level:
+                raise CssSyntaxError("unexpected `}`")
+            raw = "".join(prelude).strip()
+            if raw:
+                nodes.append(_item_from_text(raw, mode))
+            return nodes, index + 1
+        index += 1
+    if not top_level:
+        raise CssSyntaxError("unclosed block")
+    raw = "".join(prelude).strip()
+    if raw:
+        nodes.append(_item_from_text(raw, mode))
+    return nodes, index
+
+
+def parse_css(css: str):
+    """Parse CSS into a block/declaration tree, raising CssSyntaxError."""
+    nodes, _ = _parse_items(_css_tokens(css), 0, "rules", True)
+    return nodes
+
+
+def _custom_properties(nodes) -> set[str]:
+    """Custom property names declared in a parsed CSS tree."""
+    found = set()
+    for node in nodes:
+        if isinstance(node, CssBlock):
+            found |= _custom_properties(node.children)
+        elif isinstance(node, CssDeclaration) and node.name.startswith("--"):
+            found.add(node.name)
+    return found
+
+
+def test_css_parser_rejects_malformed_input():
+    malformed = [
+        "a { color: red;",
+        "a { color red; }",
+        "a { color: red; }}",
+        "a { color: 'red; }",
+        "a { /* comment }",
+        "a { color: red background: blue; }",
+        "@media screen { a { color: red; }",
+        "{ color: red; }",
+    ]
+    for bad in malformed:
+        try:
+            parse_css(bad)
+        except CssSyntaxError:
+            continue
+        raise AssertionError(f"parser accepted malformed CSS: {bad!r}")
+
+
 def test_css_valid():
     """Every split CSS file must parse."""
     css_dir = STATIC_DIR / "css"
     broken = []
     for f in sorted(list(css_dir.glob("*.css")) + list((css_dir / "surfaces").glob("*.css"))):
-        cssutils.log.enabled = False
         try:
-            cssutils.parseString(f.read_text())
-        except Exception as exc:
+            parse_css(f.read_text())
+        except CssSyntaxError as exc:
             broken.append(f"{f.name}: {exc}")
-        finally:
-            cssutils.log.enabled = True
     assert not broken, "CSS files that failed to parse:\n" + "\n".join(broken)
-
-
-COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
-CUSTOM_PROPERTY_RE = re.compile(r"(--[\w-]+)\s*:")
-
-
-def _custom_properties(css_text: str) -> set[str]:
-    """Custom property names declared in a chunk of CSS (comments stripped)."""
-    return set(CUSTOM_PROPERTY_RE.findall(COMMENT_RE.sub("", css_text)))
 
 
 def test_theme_tokens_are_declared_once():
@@ -199,20 +424,19 @@ def test_theme_tokens_are_declared_once():
     tokens_text = (STATIC_DIR / "css" / "tokens.css").read_text()
     vars_text = (STATIC_DIR / "css" / "variables.css").read_text()
 
-    cssutils.log.enabled = False
-    try:
-        sheet = cssutils.parseString(tokens_text)
-    finally:
-        cssutils.log.enabled = True
-    theme_blocks = [r for r in sheet if getattr(r, "atkeyword", None) == "@theme"]
+    theme_blocks = [
+        node
+        for node in parse_css(tokens_text)
+        if isinstance(node, CssBlock) and _at_keyword(node.prelude) == "@theme"
+    ]
     assert theme_blocks, "css/tokens.css declares no @theme block"
 
     tokens = set()
     for block in theme_blocks:
-        tokens |= _custom_properties(block.cssText)
+        tokens |= _custom_properties(block.children)
     assert tokens, "@theme declares no tokens"
 
-    redeclared = tokens & _custom_properties(vars_text)
+    redeclared = tokens & _custom_properties(parse_css(vars_text))
     assert not redeclared, (
         "tokens redefined outside @theme (a second source of truth): "
         f"{sorted(redeclared)}"

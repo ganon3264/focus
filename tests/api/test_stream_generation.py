@@ -67,7 +67,7 @@ async def _fetchall(db_path: str, sql: str, *params):
 async def _assistant_variant(db_path: str, chat_id: str) -> dict | None:
     row = await _fetchone(
         db_path,
-        "SELECT m.id as msg_id, mv.variant_index, mv.content, mv.variant_meta, mv.segments_json, mv.model_name "
+        "SELECT m.id as msg_id, mv.variant_index, mv.content, mv.variant_meta, mv.segments_json, mv.model_name, mv.created_at "
         "FROM messages m JOIN message_variants mv ON mv.message_id = m.id "
         "WHERE m.chat_id = ? AND m.role = 'assistant' AND m.position > 0 ORDER BY m.position LIMIT 1",
         chat_id,
@@ -669,6 +669,7 @@ class TestStreamingGeneration:
         chat, prov_id = await _setup(client)
         db_path = _db_path(tmp_test_dir)
         now = _now_iso()
+        original = "2020-01-01T00:00:00+00:00"
 
         async with aiosqlite.connect(db_path) as db:
             await db.execute(
@@ -682,7 +683,7 @@ class TestStreamingGeneration:
             )
             await db.execute(
                 "INSERT INTO message_variants (id, message_id, variant_index, content, created_at) VALUES (?, ?, ?, ?, ?)",
-                (str(uuid.uuid4()), asst_id, 0, "Old text", now),
+                (str(uuid.uuid4()), asst_id, 0, "Old text", original),
             )
             await db.commit()
 
@@ -708,6 +709,7 @@ class TestStreamingGeneration:
         asst = await _assistant_variant(db_path, chat["id"])
         assert asst["content"] == "cont rest", "continue must update the active variant in place"
         assert json.loads(asst["variant_meta"])["reasoning"] == "pre-reason"
+        assert asst["created_at"] == original, "in-place update must preserve the variant's creation time"
 
     async def test_provider_not_found_404(self, client, patch_provider):
         chat, _ = await _setup(client)

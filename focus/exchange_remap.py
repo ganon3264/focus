@@ -24,8 +24,6 @@ POLYMORPHIC_FK_COLUMNS = [
     ("chats", "summary_id"),
     # Regex scripts scope to a preset (or nothing for global) with no FK clause.
     ("regex_scripts", "scope_id"),
-    # Structured responses scope to a preset (or nothing for global).
-    ("structured_responses", "scope_id"),
 ]
 
 # Columns that reference files on disk (no schema marker exists)

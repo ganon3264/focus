@@ -1,5 +1,4 @@
 import hashlib
-import html
 import logging
 import random as _random
 import re
@@ -516,41 +515,4 @@ def apply_macros(text: str, macros: dict[str, str], max_passes: int = MACRO_MAX_
         text = re.sub(r"\n{3,}", "\n\n", text)
         text = text.strip()
 
-    return text
-
-
-_TEMPLATE_MUSTACHE = re.compile(r"\{\{\{(.*?)\}\}\}|\{\{(.*?)\}\}", re.DOTALL)
-
-
-def resolve_template_macros(text: str, macros: dict[str, str]) -> str:
-    """Resolve recognised macros in a text that also carries Handlebars.
-
-    Unlike :func:`apply_macros`, tokens that are not macros (Handlebars paths,
-    block helpers, partials, …) are left verbatim so the template still
-    compiles. Triple braces insert the value raw, double braces HTML-escape it,
-    mirroring Handlebars escaping.
-    """
-    if not text:
-        return text
-
-    text = _strip_comment_macros(text)
-    chat_id = macros.get("_chat_id") if isinstance(macros.get("_chat_id"), str) else None
-
-    def repl(match: re.Match) -> str:
-        triple = match.group(1) is not None
-        key = (match.group(1) if triple else match.group(2)).strip()
-        resolved = _resolve_cbs(key, macros, chat_id)
-        if resolved is None:
-            if key not in macros:
-                return match.group(0)
-            resolved = str(macros[key])
-        return resolved if triple else html.escape(resolved, quote=True)
-
-    prev = None
-    for _ in range(MACRO_MAX_PASSES):
-        text = extract_setvars(text, macros)
-        text = _TEMPLATE_MUSTACHE.sub(repl, text)
-        if text == prev:
-            break
-        prev = text
     return text
