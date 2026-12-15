@@ -21,18 +21,16 @@ from focus.core.models import ItemizerRequest, StreamRequest
 from focus.core.retry import RetryConfig, classify, delay_for, is_retryable
 from focus.core.segments import build_segments
 from focus.core.tracked_fields import TRACKED_FIELDS, build_full_meta, get_field, merge_delta
-from focus.core.utils import (
-    AUDIO_TOKEN_ESTIMATE,
-    _image_dims_from_data_url,
-    estimate_image_tokens,
-)
 from focus.db.chats import rollback_assistant, save_usage, upsert_variant
 from focus.db.providers import resolve_active_api_key
 from focus.extensions.triggers import run_trigger_sync, schedule_trigger
 from focus.providers import create_provider
 from focus.routers.stream_utils import (
+    AUDIO_TOKEN_ESTIMATE,
     PromptCtx,
+    _image_dims_from_data_url,
     _last_active_role,
+    estimate_image_tokens,
     get_prompt_context,
     prefill_reasoning,
     prepare_generation_messages,

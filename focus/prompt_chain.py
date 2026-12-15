@@ -4,11 +4,10 @@ import logging
 import re
 from typing import Any
 
-from focus.core.macros import apply_macros
+from focus.core.macros import MACRO_MAX_PASSES, apply_macros, variable_group_name
 from focus.core.media import load_media
 from focus.core.regex_scripts import apply_to_prompt_history
 from focus.core.tracked_fields import TRACKED_FIELDS
-from focus.core.utils import MACRO_MAX_PASSES, variable_group_name
 
 logger = logging.getLogger("focus.prompt_chain")
 

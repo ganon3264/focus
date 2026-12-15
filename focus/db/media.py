@@ -5,7 +5,8 @@ from pathlib import Path
 
 import aiosqlite
 
-from focus.core.utils import SUFFIX_MIME_MAP, SUFFIX_MIME_MAP_IMAGES_ONLY, now_iso
+from focus.core.clock import now_iso
+from focus.core.uploads import SUFFIX_MIME_MAP, SUFFIX_MIME_MAP_IMAGES_ONLY
 
 
 async def next_position(db: aiosqlite.Connection, table: str, where_col: str, where_val: str) -> int:

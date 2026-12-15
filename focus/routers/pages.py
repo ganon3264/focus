@@ -11,8 +11,13 @@ import focus.db.extensions as db_extensions
 import focus.db.regex_scripts as regex_db
 import focus.db.themes as db_themes
 from focus.core.database import get_db
+from focus.core.greetings import (
+    greetings_from_card,
+    merge_greeting_into_list,
+    parse_greetings_json,
+)
 from focus.core.logger import DEBUG_MODE
-from focus.core.macros import MACRO_DEFINITIONS, SPECIAL_TOKENS, apply_macros, build_base_macros
+from focus.core.macros import MACRO_DEFINITIONS, SPECIAL_TOKENS, apply_macros, build_base_macros, variable_group_name
 from focus.core.media import asset_url as media_asset_url
 from focus.core.message_render import render_message_segments
 from focus.core.regex_scripts import apply_to_display_messages
@@ -23,15 +28,9 @@ from focus.core.summary import (
     summary_config,
 )
 from focus.core.usage_stats import summarize_lifetime, summarize_usage
-from focus.core.utils import (
-    greetings_from_card,
-    merge_greeting_into_list,
-    parse_greetings_json,
-    secret_preview,
-    variable_group_name,
-)
 from focus.db.chats import get_message_usage, get_usage_totals
 from focus.db.prefs import load_prefs
+from focus.db.providers import secret_preview
 from focus.prompt_chain import partition_blocks, resolve_variable_blocks
 from focus.providers.schema import provider_schema, provider_type_options
 

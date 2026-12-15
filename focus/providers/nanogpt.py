@@ -17,9 +17,9 @@ import time
 from dataclasses import replace
 from urllib.parse import quote
 
+from ..core.cache import TTLCache
 from ..core.logger import get_logger
-from ..core.utils import MODEL_FETCH_HTTP_TIMEOUT, TTLCache
-from .base import shared_client
+from .base import MODEL_CACHE_TTL, MODEL_FETCH_HTTP_TIMEOUT, shared_client
 from .config import ProviderConfig
 from .openai_compat import OpenAICompatProvider
 from .profile import NANOGPT_CACHE_BREAKPOINT_MODELS, ProviderProfile
@@ -32,7 +32,7 @@ NANOGPT_BASE = "https://api.nano-gpt.com/api/v1"
 NANOGPT_API_ORIGIN = "https://api.nano-gpt.com"
 
 # Provider discovery is public and identical for every key, so one cache serves all.
-_providers_cache = TTLCache()
+_providers_cache = TTLCache(ttl=MODEL_CACHE_TTL)
 class NanoGPTProvider(OpenAICompatProvider):
     type = "nanogpt"
     shared_catalogue = True

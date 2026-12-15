@@ -7,9 +7,9 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import aiosqlite
 
+from focus.core.clock import now_iso
 from focus.core.models import ExportRequest
 from focus.core.paths import ASSETS_DIR, TOOLS_DIR
-from focus.core.utils import now_iso
 from focus.db.chats import get_chat_summary_chain
 from focus.db.themes import BUILTIN_THEMES
 from focus.exchange_remap import PATH_FIELDS, build_id_map, collect_fk_columns, remap_database, remap_path

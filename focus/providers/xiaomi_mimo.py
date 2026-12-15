@@ -1,7 +1,6 @@
 from dataclasses import replace
 
-from ..core.utils import MODEL_FETCH_HTTP_TIMEOUT
-from .base import shared_client
+from .base import MODEL_FETCH_HTTP_TIMEOUT, shared_client
 from .config import ProviderConfig
 from .openai_compat import OpenAICompatProvider
 from .profile import ProviderProfile

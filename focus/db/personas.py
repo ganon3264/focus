@@ -5,7 +5,7 @@ from pathlib import Path
 
 import aiosqlite
 
-from focus.core.utils import now_iso
+from focus.core.clock import now_iso
 
 
 async def create_persona(db: aiosqlite.Connection, name: str, description: str = "") -> str:

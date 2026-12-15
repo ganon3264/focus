@@ -6,10 +6,11 @@ from pydantic import BaseModel
 
 import focus.crud as crud
 import focus.db as db
+from focus.core.cache import TTLCache
 from focus.core.database import get_db
 from focus.core.logger import get_logger
 from focus.core.models import ProviderCreate, ProviderType
-from focus.core.utils import TTLCache, resolve_secret_key, secret_preview
+from focus.db.providers import resolve_secret_key, secret_preview
 from focus.providers import create_provider as provider_factory
 from focus.providers.base import shared_client
 

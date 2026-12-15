@@ -5,9 +5,9 @@ import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from focus.core.utils import MACRO_MAX_PASSES
-
 logger = logging.getLogger("focus.macros")
+
+MACRO_MAX_PASSES = 10
 
 
 def _resolve_random(values: list[str]) -> str:
@@ -473,6 +473,10 @@ def _strip_comment_macros(text: str) -> str:
                 j += 1
         i = j
     return "".join(result)
+
+
+def variable_group_name(block_name: str) -> str:
+    return block_name.split(":")[0] if ":" in block_name else block_name
 
 
 def apply_macros(text: str, macros: dict[str, str], max_passes: int = MACRO_MAX_PASSES) -> str:

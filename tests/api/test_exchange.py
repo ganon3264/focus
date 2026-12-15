@@ -10,7 +10,7 @@ from zipfile import ZipFile
 import aiosqlite
 import pytest
 
-from focus.core.utils import now_iso
+from focus.core.clock import now_iso
 from tests.helpers import create_character, create_chat, create_persona, create_preset
 
 

@@ -17,7 +17,7 @@ from focus.core.database import get_db, init_db, init_directories
 from focus.core.logger import get_logger
 from focus.core.paths import ASSETS_DIR, CACHE_STATIC
 from focus.core.progress_stream import progress_stream
-from focus.core.utils import SUFFIX_MIME_MAP
+from focus.core.uploads import SUFFIX_MIME_MAP
 from focus.db.cleanup import clean_database as db_cleanup
 from focus.providers.base import close_shared_client
 from focus.routers import (

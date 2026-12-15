@@ -8,13 +8,11 @@ are tested in test_google_providers.py; ``fetch_models`` calls are tested
 with ``httpx.MockTransport``.
 """
 
-import asyncio
 import json
 
 import httpx
 import pytest
 
-from focus.core.utils import DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE
 from focus.providers import (
     BaseProvider,
     DeepseekProvider,
@@ -25,6 +23,7 @@ from focus.providers import (
     XiaomiMiMoProvider,
     create_provider,
 )
+from focus.providers.base import DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE
 from focus.providers.config import ProviderConfig
 
 
@@ -382,7 +381,7 @@ class TestOpenRouterProvider:
 class TestNanoGPTProvider:
     @pytest.fixture(autouse=True)
     def _fresh_catalogue(self, monkeypatch):
-        from focus.core.utils import TTLCache
+        from focus.core.cache import TTLCache
         monkeypatch.setattr("focus.providers.base._model_catalogue_cache", TTLCache())
 
     def _make(self, model="anthropic/claude-opus-4.6", config=None):
@@ -827,7 +826,7 @@ class TestCreateProvider:
 
     def test_default_openai_base_url(self):
         provider = create_provider({"type": "openai_compat", "model": "m", "api_key": "", "base_url": "", "params_json": "{}"})
-        from focus.core.utils import DEFAULT_OPENAI_COMPAT_BASE_URL
+        from focus.providers.openai_compat import DEFAULT_OPENAI_COMPAT_BASE_URL
 
         assert provider.base_url == DEFAULT_OPENAI_COMPAT_BASE_URL
 

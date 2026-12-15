@@ -9,10 +9,10 @@ from pathlib import Path
 import aiosqlite
 
 from focus.core.card_parser import safe_load_card
+from focus.core.clock import now_iso
 from focus.core.media import persist_tool_image
 from focus.core.message_render import render_message_segments
 from focus.core.paths import ATTACHMENTS_DIR
-from focus.core.utils import now_iso
 from focus.db._core import _db_conn
 from focus.tools.helpers import clamp_tool_iterations
 

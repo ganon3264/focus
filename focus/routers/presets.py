@@ -8,7 +8,7 @@ from focus.core.database import get_db
 from focus.core.models import PresetBlockBulkUpdate, PresetBlockCreate, PresetUpdate
 from focus.core.paths import PRESETS_DIR
 from focus.core.summary import summary_config
-from focus.core.utils import read_upload
+from focus.core.uploads import read_upload
 
 router = APIRouter()
 

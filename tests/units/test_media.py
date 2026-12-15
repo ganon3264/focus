@@ -5,12 +5,12 @@ from io import BytesIO
 
 from PIL import Image
 
-from focus.core import paths
 from focus.core import media as media_mod
+from focus.core import paths
 from focus.core.media import (
     MAX_IMAGE_B64,
-    asset_url,
     MAX_IMAGE_DIMENSION,
+    asset_url,
     compress_image,
     get_compressed_image,
     persist_tool_image,

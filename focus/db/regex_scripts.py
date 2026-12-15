@@ -4,7 +4,7 @@ import uuid
 
 import aiosqlite
 
-from focus.core.utils import now_iso
+from focus.core.clock import now_iso
 
 SCOPES = ("global", "preset")
 PLACEMENTS = ("user", "ai", "reasoning")

@@ -6,16 +6,14 @@ from google.genai import types
 from google.oauth2 import service_account
 
 from ..core.logger import get_logger
-from ..core.utils import (
-    DEFAULT_MAX_TOKENS,
-    DEFAULT_TEMPERATURE,
-    GOOGLE_VERTEX_HTTP_RETRIES,
-    GOOGLE_VERTEX_HTTP_TIMEOUT,
-)
+from .base import DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE
 from .config import ProviderConfig
 from .google_base import VERTEX_SAFETY_OFF, GoogleProviderBase
 
 logger = get_logger("providers.google_vertex")
+
+GOOGLE_VERTEX_HTTP_TIMEOUT = 300.0
+GOOGLE_VERTEX_HTTP_RETRIES = 3
 
 
 class GoogleVertexProvider(GoogleProviderBase):

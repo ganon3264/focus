@@ -7,8 +7,8 @@ from pathlib import Path
 import aiosqlite
 
 from focus.core.card_parser import normalise_card, parse_card_bytes, validate_card_warnings
+from focus.core.clock import now_iso
 from focus.core.paths import CHARACTERS_DIR
-from focus.core.utils import now_iso
 
 
 async def import_character(

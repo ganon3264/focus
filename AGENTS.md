@@ -15,7 +15,7 @@ Companions — read the one that owns the area instead of re-deriving it here:
 
     ./start.sh                          # vendor sync -> tailwind build -> uv run main.py
     ./test.sh                           # uv sync --locked --group dev, then pytest
-    ./test.sh tests/units/test_utils.py # one Python test file
+    ./test.sh tests/units/test_cache.py # one Python test file
     ./test.sh --cov=focus --cov-report=term-missing  # optional coverage report
     node tests/frontend/test-x.js       # one JS test; helpers.js has the DOM mocks
 
@@ -54,7 +54,8 @@ Worse than useless, it often asserts incorrect behavior and discourages refactor
     focus/core/         database, models, macros, media, message_render, paths,
                         card_parser, segments, tracked_fields, prefs, retry,
                         progress_stream, request_transforms, regex_scripts,
-                        summary, search, usage_stats, utils
+                        summary, search, usage_stats, cache, clock, sse, uploads,
+                        greetings
     focus/db/           CRUD per domain, _core, settings, prefs, cleanup
     focus/providers/    base, registry, profile, quirks, schema, config, the adapters,
                         google_base/aistudio/vertex, google_safety

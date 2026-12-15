@@ -7,18 +7,14 @@ from openai import AsyncOpenAI
 
 from ..core.logger import get_logger
 from ..core.tracked_fields import TRACKED_FIELDS
-from ..core.utils import (
-    DEFAULT_MAX_TOKENS,
-    DEFAULT_OPENAI_COMPAT_BASE_URL,
-    DEFAULT_TEMPERATURE,
-    OPENAI_HTTP_TIMEOUT,
-)
 from ..tools import ToolCall
-from .base import BaseProvider, sdk_dump, shared_client
+from .base import DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE, OPENAI_HTTP_TIMEOUT, BaseProvider, sdk_dump, shared_client
 from .config import ProviderConfig
 from .profile import Capabilities, ProviderProfile
 
 logger = get_logger("providers.openai_compat")
+
+DEFAULT_OPENAI_COMPAT_BASE_URL = "http://localhost:8080/v1"
 
 # Where each usage figure lives across the transports we speak. Every vendor
 # picks a different spot — OpenAI nests the cache count in

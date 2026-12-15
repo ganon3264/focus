@@ -3,7 +3,7 @@ import logging
 
 from fastapi.responses import StreamingResponse
 
-from focus.core.utils import sse_event
+from focus.core.sse import sse_event
 
 logger = logging.getLogger("focus.progress")
 

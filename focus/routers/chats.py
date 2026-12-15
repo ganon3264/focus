@@ -14,8 +14,9 @@ from focus.core.media import asset_url, tool_image_url
 from focus.core.models import ChatCreate, MessageEdit
 from focus.core.paths import ATTACHMENTS_DIR
 from focus.core.retry import RetryConfig
+from focus.core.sse import sse_event
 from focus.core.summary import summary_config
-from focus.core.utils import read_upload, sse_event
+from focus.core.uploads import read_upload
 from focus.extensions.triggers import schedule_trigger
 
 logger = logging.getLogger("focus.routers.chats")

@@ -5,6 +5,7 @@ from focus.core.macros import (
     apply_macros,
     build_base_macros,
     extract_setvars,
+    variable_group_name,
 )
 
 
@@ -535,3 +536,17 @@ class TestCbsReverse:
     def test_palindrome(self):
         result = apply_macros("{{reverse:racecar}}", {})
         assert result == "racecar"
+
+
+class TestVariableGroupName:
+    def test_with_colon(self):
+        assert variable_group_name("personality:positive") == "personality"
+
+    def test_without_colon(self):
+        assert variable_group_name("personality") == "personality"
+
+    def test_multi_colon(self):
+        assert variable_group_name("a:b:c") == "a"
+
+    def test_empty_string(self):
+        assert variable_group_name("") == ""

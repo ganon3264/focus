@@ -4,7 +4,7 @@ from google import genai
 from google.genai import types
 
 from ..core.logger import get_logger
-from ..core.utils import DEFAULT_TEMPERATURE
+from .base import DEFAULT_TEMPERATURE
 from .config import ProviderConfig
 from .google_base import AI_STUDIO_SAFETY_OFF, GoogleProviderBase
 

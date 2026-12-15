@@ -1,11 +1,31 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 
 import aiosqlite
 
-from focus.core.utils import now_iso, resolve_secret_key
+from focus.core.clock import now_iso
+
+logger = logging.getLogger("focus.db.providers")
+
+
+async def resolve_secret_key(db: aiosqlite.Connection, api_key: str) -> str:
+    if not api_key or not api_key.startswith("SECRET:"):
+        return api_key
+    secret_name = api_key[7:]
+    try:
+        async with db.execute("SELECT value FROM secrets WHERE name = ?", (secret_name,)) as cur:
+            row = await cur.fetchone()
+    except Exception as e:
+        logger.warning("Failed to resolve secret %s: %s", secret_name, e)
+        return ""
+    return row["value"] if row else ""
+
+
+def secret_preview(value: str) -> str:
+    return f"{value[:4]}...{value[-4:]}" if len(value) > 16 else "***"
 
 
 async def create_provider(

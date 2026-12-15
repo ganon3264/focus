@@ -5,7 +5,7 @@ import uuid
 
 import aiosqlite
 
-from focus.core.utils import now_iso
+from focus.core.clock import now_iso
 
 BUILTIN_SLATE_ID = "builtin-slate"
 BUILTIN_MIDNIGHT_ID = "builtin-midnight"

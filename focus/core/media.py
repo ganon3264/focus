@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image
 
 from focus.core.paths import ASSETS_DIR, COMPRESSED_DIR, TOOL_ASSETS_DIR
-from focus.core.utils import SUFFIX_MIME_MAP
+from focus.core.uploads import SUFFIX_MIME_MAP
 
 logger = logging.getLogger("focus.media")
 

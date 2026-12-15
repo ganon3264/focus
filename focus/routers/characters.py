@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 import focus.crud as crud
 import focus.db as db
 from focus.core.database import get_db
+from focus.core.greetings import clean_greetings_list, merge_greeting_into_list, parse_greetings_json
 from focus.core.models import (
     CharacterCreate,
     CharacterUpdate,
@@ -16,7 +17,7 @@ from focus.core.models import (
     CharBlockUpdate,
 )
 from focus.core.paths import BLOCKS_DIR, CHARACTERS_DIR
-from focus.core.utils import clean_greetings_list, merge_greeting_into_list, parse_greetings_json, read_upload
+from focus.core.uploads import read_upload
 
 router = APIRouter()
 logger = logging.getLogger("focus.routers.characters")

@@ -1,12 +1,15 @@
 import asyncio
+import base64
 import html
 import json
 import logging
 from dataclasses import dataclass
+from io import BytesIO
 from typing import Any
 
 import aiosqlite
 from fastapi import HTTPException
+from PIL import Image
 
 import focus.crud as crud
 import focus.db.regex_scripts as regex_db
@@ -726,3 +729,36 @@ def prefill_reasoning(body: StreamRequest, messages: list[dict]) -> str | None:
     if messages and messages[-1].get("role") == "assistant" and messages[-1].get("reasoning"):
         return messages[-1]["reasoning"]
     return None
+
+
+AUDIO_TOKEN_ESTIMATE = 100
+
+
+def _image_dims_from_data_url(url: str) -> tuple[int, int] | None:
+    """Extract (width, height) from a data: URL using Pillow."""
+    try:
+        _, encoded = url.split(",", 1)
+        data = base64.b64decode(encoded)
+        with Image.open(BytesIO(data)) as img:
+            return img.width, img.height
+    except Exception:
+        return None
+
+
+def estimate_image_tokens(width: int, height: int) -> int:
+    """Area-based image token estimate with downscaling for very large images.
+
+    If the longest edge exceeds 2000px, the image is proportionally scaled
+    down so the longest edge fits within 2000px first.  This mirrors what
+    providers do — they don't process images at full resolution.
+
+    tokens = clamp(scaled_area / 900, 250, 1600)
+    """
+    longest = max(width, height)
+    if longest > 2000:
+        scale = 2000 / longest
+        width = int(width * scale)
+        height = int(height * scale)
+
+    raw = width * height // 900
+    return max(250, min(raw, 1600))

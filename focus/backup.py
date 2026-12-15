@@ -5,8 +5,8 @@ from pathlib import Path
 
 import aiosqlite
 
+from focus.core.clock import now_iso
 from focus.core.paths import DATA_DIR
-from focus.core.utils import now_iso
 
 logger = logging.getLogger("focus.backup")
 

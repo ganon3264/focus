@@ -3,10 +3,16 @@ from collections.abc import AsyncIterator
 
 import httpx
 
-from ..core.utils import MODEL_FETCH_HTTP_TIMEOUT, OPENAI_HTTP_TIMEOUT, TTLCache
+from ..core.cache import TTLCache
 from .config import ProviderConfig
 from .profile import Capabilities, ProviderProfile
 from .registry import register
+
+DEFAULT_MAX_TOKENS = 8192
+DEFAULT_TEMPERATURE = 1.0
+OPENAI_HTTP_TIMEOUT = 120.0
+MODEL_FETCH_HTTP_TIMEOUT = 10.0
+MODEL_CACHE_TTL = 6 * 60 * 60  # 6 hours
 
 # One transport for every outbound provider call. An SDK client is a thin
 # wrapper carrying base_url, key and headers — all of which are rebuilt per
@@ -14,7 +20,7 @@ from .registry import register
 # each tool round from paying its own DNS + TLS handshake. Never closed per
 # request; the app closes it on shutdown.
 HTTP_CLIENT = httpx.AsyncClient(timeout=OPENAI_HTTP_TIMEOUT, follow_redirects=True)
-_model_catalogue_cache = TTLCache()
+_model_catalogue_cache = TTLCache(ttl=MODEL_CACHE_TTL)
 
 
 def shared_client() -> httpx.AsyncClient:

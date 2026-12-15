@@ -6,9 +6,10 @@ from pathlib import Path
 
 import aiosqlite
 
+from focus.core.clock import now_iso
+from focus.core.macros import variable_group_name
 from focus.core.paths import PRESETS_DIR
 from focus.core.summary import DEFAULT_SUMMARY_TEMPLATE
-from focus.core.utils import now_iso, variable_group_name
 
 
 async def create_preset(db: aiosqlite.Connection, name: str) -> str:
