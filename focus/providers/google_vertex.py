@@ -68,6 +68,9 @@ class GoogleVertexProvider(GoogleProviderBase):
             ),
         )
 
+    def _catalogue_key(self):
+        return (type(self).__name__, self.project_id, self.region, hash(self.api_key))
+
     async def fetch_models(self) -> list[dict]:
         vertex_models = await self.client.aio.models.list()
         models = []

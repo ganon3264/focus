@@ -31,11 +31,11 @@ NANOGPT_BASE = "https://api.nano-gpt.com/api/v1"
 # takes the model id URL-encoded so its slash isn't a path separator.
 NANOGPT_API_ORIGIN = "https://api.nano-gpt.com"
 
-# Both catalogues are public and identical for every key, so one cache serves all.
-_models_cache = TTLCache()
+# Provider discovery is public and identical for every key, so one cache serves all.
 _providers_cache = TTLCache()
 class NanoGPTProvider(OpenAICompatProvider):
     type = "nanogpt"
+    shared_catalogue = True
     profile = ProviderProfile(
         caps=replace(
             OpenAICompatProvider.profile.caps,
@@ -84,16 +84,6 @@ class NanoGPTProvider(OpenAICompatProvider):
         if isinstance(data, list):
             return data
         return []
-
-    async def model_entry(self, model: str) -> dict | None:
-        """Catalogue entry for *model*, read from the cached model list."""
-        models = await _models_cache.get_stale_while_refresh(
-            "models", self.fetch_models, swallow_errors=True,
-        )
-        for m in models or []:
-            if isinstance(m, dict) and m.get("id") == model:
-                return m
-        return None
 
     async def supported_modalities(self, model: str) -> list[str] | None:
         entry = await self.model_entry(model)

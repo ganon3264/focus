@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator
 
 import httpx
 
-from ..core.utils import MODEL_FETCH_HTTP_TIMEOUT, OPENAI_HTTP_TIMEOUT
+from ..core.utils import MODEL_FETCH_HTTP_TIMEOUT, OPENAI_HTTP_TIMEOUT, TTLCache
 from .config import ProviderConfig
 from .profile import Capabilities, ProviderProfile
 from .registry import register
@@ -14,6 +14,7 @@ from .registry import register
 # each tool round from paying its own DNS + TLS handshake. Never closed per
 # request; the app closes it on shutdown.
 HTTP_CLIENT = httpx.AsyncClient(timeout=OPENAI_HTTP_TIMEOUT, follow_redirects=True)
+_model_catalogue_cache = TTLCache()
 
 
 def shared_client() -> httpx.AsyncClient:
@@ -64,6 +65,7 @@ def _apply_caps(cls: type) -> None:
 class BaseProvider(ABC):
     type: str = ""
     profile: ProviderProfile = ProviderProfile(caps=Capabilities())
+    shared_catalogue: bool = False
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
@@ -117,6 +119,28 @@ class BaseProvider(ABC):
         if isinstance(data, list):
             return data
         return []
+
+    def _catalogue_key(self):
+        if self.shared_catalogue:
+            return type(self).__name__
+        return (type(self).__name__, self.base_url, hash(self.api_key))
+
+    async def cached_models(self, *, refresh: bool = False) -> list[dict]:
+        """Raw model catalogue shared by the picker, capabilities and quirks."""
+        key = self._catalogue_key()
+        if refresh:
+            return await _model_catalogue_cache.refresh(key, self.fetch_models)
+        return await _model_catalogue_cache.get_or_refresh(key, self.fetch_models)
+
+    async def model_entry(self, model: str) -> dict | None:
+        """Catalogue entry for *model*, read stale-while-refresh."""
+        models = await _model_catalogue_cache.get_stale_while_refresh(
+            self._catalogue_key(), self.fetch_models, swallow_errors=True,
+        )
+        for m in models or []:
+            if isinstance(m, dict) and m.get("id") == model:
+                return m
+        return None
 
     async def supported_modalities(self, model: str) -> list[str] | None:
         """Input modalities *model* accepts, or ``None`` when unknown.

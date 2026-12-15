@@ -53,7 +53,7 @@
     <div class="rail">
       <span x-text="filtered.length + ' ' + (filtered.length === 1 ? 'model' : 'models')"></span>
       <div class="rail-actions flush">
-        <button type="button" class="key sm" data-action="forceFetchModels" aria-label="Refresh model list" title="Refresh models" :disabled="loading">{{ icon_refresh(14) }}</button>
+        <button type="button" class="key sm" data-action="actionRefreshModels" aria-label="Refresh model list" title="Refresh models" :disabled="loading">{{ icon_refresh(14) }}</button>
       </div>
     </div>
   </div>

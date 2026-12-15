@@ -45,7 +45,6 @@ async def list_providers(_db=Depends(get_db)):
         return out
 
 
-_model_cache = TTLCache()
 _balance_cache = TTLCache(ttl=60)
 
 _PER_TOKEN_KEYS = ("prompt", "completion")
@@ -76,6 +75,7 @@ class FetchModelsRequest(BaseModel):
     params: dict = {}
     config: dict = {}
     provider_id: str | None = None
+    refresh: bool = False
 
 
 class SecretUpdate(BaseModel):
@@ -91,7 +91,7 @@ class ActiveKeyUpdate(BaseModel):
 
 @router.post("/fetch_models")
 async def fetch_models(body: FetchModelsRequest, _db=Depends(get_db)):
-    """Fetch available models from a provider and cache the result for 5 minutes."""
+    """Fetch available models from a provider, reusing its cached catalogue."""
     api_key = await resolve_secret_key(_db, body.api_key or "")
 
     if not api_key and body.provider_id:
@@ -99,11 +99,6 @@ async def fetch_models(body: FetchModelsRequest, _db=Depends(get_db)):
             row = await cur.fetchone()
             if row:
                 api_key = await db.resolve_active_api_key(_db, dict(row))
-
-    cache_key = f"{body.type}_{hash(api_key)}"
-    cached = await _model_cache.get(cache_key)
-    if cached is not None:
-        return {"data": cached}
 
     try:
         prov_dict = {
@@ -116,7 +111,7 @@ async def fetch_models(body: FetchModelsRequest, _db=Depends(get_db)):
         }
 
         provider = provider_factory(prov_dict)
-        models = await provider.fetch_models()
+        models = await provider.cached_models(refresh=body.refresh) or []
 
         simplified_models = []
         for m in models:
@@ -133,8 +128,6 @@ async def fetch_models(body: FetchModelsRequest, _db=Depends(get_db)):
                 )
 
         simplified_models.sort(key=lambda x: x["name"].lower() if x["name"] else x["id"].lower())
-
-        await _model_cache.set(cache_key, simplified_models)
         return {"data": simplified_models}
 
     except Exception as e:

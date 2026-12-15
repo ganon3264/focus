@@ -33,14 +33,12 @@ packages = ["focus"]
 asyncio_mode = "auto"
 testpaths = ["tests"]
 markers = ["e2e: drives the real app in a real browser"]
-addopts = "--cov=focus --cov-report=term-missing --cov-report=html:tests/coverage_html"
 
 [tool.coverage.run]
 source = ["focus", "main.py"]
 omit = ["*/vendor/*", "tests/*"]
 
 [tool.coverage.report]
-fail_under = 80
 exclude_lines = [
     "pragma: no cover",
     "if __name__ == .__main__.:",

@@ -18,7 +18,7 @@ fuser -k 8010/tcp; uv run python main.py --host 127.0.0.1 --port 8010
 
 node tests/frontend/grid-audit.js http://127.0.0.1:8010   # the ruler (check count scales with the seeded data)
 uv run pytest tests/ -q                                    # backend + all frontend
-uv run pytest tests/frontend -q --no-cov -p no:cacheprovider   # skip coverage
+uv run pytest tests/frontend -q -p no:cacheprovider        # frontend only
 ```
 
 The ruler is the design gate: panes, chat rows, messages, the modal chassis,
@@ -172,8 +172,11 @@ two-line block.
 (13px/500/82%) for both row kinds; a `.field-row` has no type of its own, so a
 slider caption and a toggle caption drift apart the moment that rule is missing.
 Use the macros (`row_label`, `toggle_row`, `slider_row`) instead of authoring the
-caption's inline flex by hand. A caption that is prose (an extension parameter's
-description) carries `.row-title.wrap` and the row top-aligns its control.
+caption's inline flex by hand. `hint_tooltip` inherits its caption's size and line
+height, so keep it inside that caption's inline flex — a sibling of a `text-xs`
+label in an unstyled flex row renders the `?` at the 16px document default. A caption
+that is prose (an extension parameter's description) carries `.row-title.wrap` and
+the row top-aligns its control.
 
 **Dependent settings live in a plate** — `.well` + `gap: 12` + `padding: 4px 8px`
 (`.sampler-children`, `.provider-plate`), directly under the row that enables

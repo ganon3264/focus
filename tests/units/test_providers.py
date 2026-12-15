@@ -383,7 +383,7 @@ class TestNanoGPTProvider:
     @pytest.fixture(autouse=True)
     def _fresh_catalogue(self, monkeypatch):
         from focus.core.utils import TTLCache
-        monkeypatch.setattr("focus.providers.nanogpt._models_cache", TTLCache())
+        monkeypatch.setattr("focus.providers.base._model_catalogue_cache", TTLCache())
 
     def _make(self, model="anthropic/claude-opus-4.6", config=None):
         provider = NanoGPTProvider(api_key="sk-nano", model=model, params={}, config=config)
@@ -581,10 +581,8 @@ class TestNanoGPTProvider:
         assert await provider.supported_modalities("m") == ["text"]
         assert len(calls) == 1, "the catalogue is cached, not refetched per lookup"
 
-        from focus.core.utils import TTLCache
-        import focus.providers.nanogpt as nanogpt
         modalities[0] = ["text", "image"]
-        monkeypatch.setattr(nanogpt, "_models_cache", TTLCache())
+        await provider.cached_models(refresh=True)
         assert await provider.supported_modalities("m") == ["text", "image"]
         assert len(calls) == 2
 

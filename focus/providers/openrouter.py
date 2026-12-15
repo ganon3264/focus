@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from ..core.logger import get_logger
-from ..core.utils import MODEL_FETCH_HTTP_TIMEOUT, TTLCache
+from ..core.utils import MODEL_FETCH_HTTP_TIMEOUT
 from .base import shared_client
 from .config import ProviderConfig
 from .openai_compat import OpenAICompatProvider
@@ -11,10 +11,9 @@ logger = get_logger("providers.openrouter")
 
 OPENROUTER_BASE = "https://openrouter.ai/api/v1"
 
-# Shared across instances: the public model list is the same for every key.
-_models_cache = TTLCache()
 class OpenRouterProvider(OpenAICompatProvider):
     type = "openrouter"
+    shared_catalogue = True
     profile = ProviderProfile(
         caps=replace(
             OpenAICompatProvider.profile.caps,
@@ -57,23 +56,13 @@ class OpenRouterProvider(OpenAICompatProvider):
             return data
         return []
 
-    async def _model_entry(self, model: str) -> dict | None:
-        """Catalogue entry for *model*, read from the cached model list."""
-        models = await _models_cache.get_stale_while_refresh(
-            "models", self.fetch_models, swallow_errors=True,
-        )
-        for m in models or []:
-            if isinstance(m, dict) and m.get("id") == model:
-                return m
-        return None
-
     async def supported_modalities(self, model: str) -> list[str] | None:
-        entry = await self._model_entry(model)
+        entry = await self.model_entry(model)
         arch = entry.get("architecture") if entry else None
         return arch.get("input_modalities") if isinstance(arch, dict) else None
 
     async def supported_parameters(self, model: str) -> list[str] | None:
-        entry = await self._model_entry(model)
+        entry = await self.model_entry(model)
         params = entry.get("supported_parameters") if entry else None
         return params if isinstance(params, list) else None
 

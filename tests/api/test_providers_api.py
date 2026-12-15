@@ -15,14 +15,12 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _clear_provider_caches():
+    import focus.providers.base as base_mod
     import focus.providers.nanogpt as ng_mod
-    import focus.providers.openrouter as or_mod
     import focus.routers.providers as p
 
     for cache in (
-        p._model_cache,
-        or_mod._models_cache,
-        ng_mod._models_cache,
+        base_mod._model_catalogue_cache,
         ng_mod._providers_cache,
         p._balance_cache,
     ):
@@ -116,6 +114,49 @@ class TestFetchModels:
         assert (await client.post("/api/providers/fetch_models", json=body)).status_code == 200
         assert (await client.post("/api/providers/fetch_models", json=body)).status_code == 200
         assert calls["n"] == 1
+
+    async def test_refresh_bypasses_the_cache(self, client, monkeypatch):
+        calls = {"n": 0}
+
+        def handler(request):
+            calls["n"] += 1
+            return httpx.Response(200, json={"data": [{"id": f"m{calls['n']}"}]})
+
+        _patch_httpx(monkeypatch, handler)
+        body = {"type": "openai_compat", "base_url": "http://example.com", "api_key": "sk-same"}
+        first = await client.post("/api/providers/fetch_models", json=body)
+        second = await client.post("/api/providers/fetch_models", json={**body, "refresh": True})
+        assert first.json()["data"][0]["id"] == "m1"
+        assert second.json()["data"][0]["id"] == "m2"
+        assert calls["n"] == 2
+
+    async def test_nanogpt_picker_and_capabilities_share_one_fetch(self, client, monkeypatch):
+        calls = {"n": 0}
+
+        def handler(request):
+            calls["n"] += 1
+            return httpx.Response(200, json={"data": [{
+                "id": "openai/gpt-5.5",
+                "supported_service_tiers": ["flex", "fast"],
+            }]})
+
+        _patch_httpx(monkeypatch, handler)
+        fetched = await client.post(
+            "/api/providers/fetch_models",
+            json={"type": "nanogpt", "api_key": "sk-one"},
+        )
+        assert fetched.status_code == 200
+        tiers = await client.get(
+            "/api/providers/nanogpt/capabilities", params={"model": "openai/gpt-5.5"},
+        )
+        assert tiers.json() == {"service_tiers": ["flex", "fast"]}
+        assert calls["n"] == 1, "picker and capability lookup share the catalogue cache"
+
+        await client.post(
+            "/api/providers/fetch_models",
+            json={"type": "nanogpt", "api_key": "sk-other"},
+        )
+        assert calls["n"] == 1, "public NanoGPT catalogue is independent of the key"
 
     async def test_api_key_from_provider_row(self, client, monkeypatch, tmp_test_dir):
         captured = {}
@@ -406,6 +447,12 @@ class TestModelModalities:
             ]})
 
         _patch_httpx(monkeypatch, handler)
+
+        fetched = await client.post(
+            "/api/providers/fetch_models",
+            json={"type": "openrouter", "api_key": "k"},
+        )
+        assert fetched.status_code == 200
 
         from focus.providers import OpenRouterProvider
 

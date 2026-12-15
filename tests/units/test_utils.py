@@ -172,6 +172,37 @@ class TestTTLCache:
         assert await cache.get_or_refresh("k", factory) is None
         assert await cache.get("k") is None
 
+    async def test_concurrent_callers_share_one_fetch(self):
+        cache = TTLCache()
+        release = asyncio.Event()
+        calls = []
+
+        async def factory():
+            calls.append(1)
+            await release.wait()
+            return "value"
+
+        first = asyncio.create_task(cache.get_or_refresh("k", factory))
+        second = asyncio.create_task(cache.get_or_refresh("k", factory))
+        await asyncio.sleep(0)
+        release.set()
+        assert await first == "value"
+        assert await second == "value"
+        assert len(calls) == 1
+
+    async def test_refresh_ignores_a_fresh_entry(self):
+        cache = TTLCache()
+        calls = []
+
+        async def factory():
+            calls.append(1)
+            return len(calls)
+
+        await cache.get_or_refresh("k", factory)
+        assert await cache.get_or_refresh("k", factory) == 1
+        assert await cache.refresh("k", factory) == 2
+        assert len(calls) == 2
+
     async def test_first_fill_failure_raises_by_default(self):
         cache = TTLCache()
 

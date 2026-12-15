@@ -14,8 +14,9 @@ Companions — read the one that owns the area instead of re-deriving it here:
 ## Run and test
 
     ./start.sh                          # vendor sync -> tailwind build -> uv run main.py
-    ./test.sh                           # uv sync --locked --group dev, then pytest + coverage
-    ./test.sh --no-cov
+    ./test.sh                           # uv sync --locked --group dev, then pytest
+    ./test.sh tests/units/test_utils.py # one Python test file
+    ./test.sh --cov=focus --cov-report=term-missing  # optional coverage report
     node tests/frontend/test-x.js       # one JS test; helpers.js has the DOM mocks
 
 `static/tailwind.css` is generated and gitignored — rebuild after any CSS or template
@@ -343,6 +344,15 @@ event stream, with `stream` as a kwarg selecting the upstream mode — `stream=F
 means one complete call replayed as `token`/`meta`/`tool_calls`/`usage`/`done`
 (`openai_compat` branches inline, `google_base` dispatches `_do_stream` vs
 `_do_generate`). `to_provider_tools()` converts `ToolSpec` to the OpenAI shape.
+
+Catalogue — adapters own the cached raw model list: `fetch_models()` is the raw
+network call, `cached_models(refresh=False)` is the shared cache behind
+`POST /api/providers/fetch_models` (the picker sends `refresh: true` for the manual
+button), and `model_entry()` reads the same entry stale-while-refresh for capabilities
+and request quirks. `shared_catalogue = True` for public key-independent catalogues
+(OpenRouter, NanoGPT); everything else keys by type, base_url, key (Vertex adds
+project/region). `TTLCache` single-flights in-flight fetches; `MODEL_CACHE_TTL` is
+24h. Never add a second model cache in the router or an adapter.
 
 Request pipeline — `providers/quirks.py` owns the ordered `QUIRKS` table (predicate +
 transform) run by `apply_request_quirks()` before each call. Adding a quirk is one

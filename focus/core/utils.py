@@ -34,7 +34,7 @@ GOOGLE_VERTEX_HTTP_TIMEOUT = 300.0
 GOOGLE_VERTEX_HTTP_RETRIES = 3
 MODEL_FETCH_HTTP_TIMEOUT = 10.0
 
-MODEL_CACHE_TTL = 300
+MODEL_CACHE_TTL = 6 * 60 * 60 # 6 hours
 
 MAX_UPLOAD_SIZE = 50 * 1024 * 1024  # 50 MB
 
@@ -97,18 +97,17 @@ class TTLCache:
 
     Access patterns:
       get(key) / set(key, value)  — standard read-through (returns None on miss/expiry)
-      get_or_refresh(key, factory) — atomic check-and-fetch (factory is async, called
-                                     outside the lock to avoid blocking concurrent reads)
+      get_or_refresh(key, factory) — wait for a fresh value; one in-flight fetch per key
+      refresh(key, factory) — bypass TTL and replace the cached value
       get_stale_while_refresh(key, factory) — the previous value once it has gone
-                                     stale, with the fetch running behind it
+                                     stale, with one fetch running behind it
     """
 
     def __init__(self, ttl: int = MODEL_CACHE_TTL):
         self._data: dict[str, object] = {}
         self._times: dict[str, float] = {}
         self._lock = asyncio.Lock()
-        self._refreshing: set[str] = set()
-        self._tasks: set[asyncio.Task] = set()
+        self._inflight: dict[str, asyncio.Task] = {}
         self._ttl = ttl
 
     async def get(self, key: str):
@@ -126,19 +125,17 @@ class TTLCache:
             self._times[key] = time.monotonic()
 
     async def get_or_refresh(self, key: str, factory):
-        """Return fresh value or call async factory() to populate.
-
-        If stale/missing, releases the lock during IO (factory),
-        then stores the result.  Concurrent callers may both fetch,
-        but last-writer-wins on set.
-        """
+        """Return fresh value or wait for one shared factory() fetch."""
         cached = await self.get(key)
         if cached is not None:
             return cached
-        new_value = await factory()
-        if new_value is not None:
-            await self.set(key, new_value)
-        return new_value
+        task = await self._start_fetch(key, factory, background=False)
+        return await asyncio.shield(task)
+
+    async def refresh(self, key: str, factory):
+        """Fetch a fresh value even if the cached entry is still fresh."""
+        task = await self._start_fetch(key, factory, background=False)
+        return await asyncio.shield(task)
 
     async def get_stale_while_refresh(self, key: str, factory, *, swallow_errors: bool = False):
         """Fresh value, else the stale one with the fetch running behind it.
@@ -155,30 +152,41 @@ class TTLCache:
             return cached
         async with self._lock:
             stale = self._data.get(key)
-            start = stale is not None and key not in self._refreshing
-            if start:
-                self._refreshing.add(key)
         if stale is None:
-            return await self._fill(key, factory, swallow_errors=swallow_errors)
-        if start:
-            task = asyncio.create_task(self._fill(key, factory, swallow_errors=True))
-            self._tasks.add(task)
-            task.add_done_callback(self._tasks.discard)
+            try:
+                task = await self._start_fetch(key, factory, background=False)
+                return await asyncio.shield(task)
+            except Exception as e:
+                if not swallow_errors:
+                    raise
+                logger.warning("Background refresh of %r failed: %s", key, e)
+                return None
+        await self._start_fetch(key, factory, background=True)
         return stale
 
-    async def _fill(self, key: str, factory, *, swallow_errors: bool):
-        try:
-            value = await factory()
-            if value is not None:
-                await self.set(key, value)
-            return value
-        except Exception as e:
-            if not swallow_errors:
-                raise
-            logger.warning("Background refresh of %r failed: %s", key, e)
-            return None
-        finally:
-            self._refreshing.discard(key)
+    async def _start_fetch(self, key: str, factory, *, background: bool) -> asyncio.Task:
+        async with self._lock:
+            task = self._inflight.get(key)
+            if task is None:
+                task = asyncio.create_task(self._run_fetch(key, factory))
+                self._inflight[key] = task
+
+                def _finished(done, task_key=key, is_background=background):
+                    if self._inflight.get(task_key) is done:
+                        self._inflight.pop(task_key, None)
+                    if not done.cancelled():
+                        exc = done.exception()
+                        if exc is not None and is_background:
+                            logger.warning("Background refresh of %r failed: %s", task_key, exc)
+
+                task.add_done_callback(_finished)
+            return task
+
+    async def _run_fetch(self, key: str, factory):
+        value = await factory()
+        if value is not None:
+            await self.set(key, value)
+        return value
 
 
 AUDIO_TOKEN_ESTIMATE = 100

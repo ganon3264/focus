@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run tests with coverage.  Pass extra args, e.g. -k "test_name".
-# Use --no-cov to skip coverage (just tests).
+# Run the test suite. Pass extra args, e.g. -k "test_name" or
+# --cov=focus --cov-report=term-missing for an optional coverage report.
 if command -v uv &>/dev/null; then
   # A .venv carried over from another machine/user points at an interpreter
   # this one cannot reach; uv errors out instead of rebuilding it.
@@ -25,9 +25,4 @@ else
   RUNNER=".venv/bin/pytest"
 fi
 
-if [[ "$*" == *"--no-cov"* ]]; then
-  ARGS="${@/--no-cov/}"
-  $RUNNER tests/ -v $ARGS
-else
-  $RUNNER tests/ -v --cov=focus --cov-report=term-missing --cov-report=html:tests/coverage_html "$@"
-fi
+$RUNNER -v "$@"

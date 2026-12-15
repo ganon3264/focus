@@ -70,6 +70,10 @@ window.actionSubmitProviderForm = function (el, e) {
   submitProviderForm(el, e);
 };
 
+window.actionRefreshModels = function () {
+  forceFetchModels(true);
+};
+
 window.actionSetActiveProvider = function (el) {
   setActiveProvider(el.dataset.provId, el.dataset.provName, el.dataset.provType);
 };

@@ -45,10 +45,10 @@ window._currentFetchPrefix = null;
 function openFetchModelModal(prefix) {
   window._currentFetchPrefix = prefix;
   openModal('modal-fetch-models');
-  forceFetchModels();
+  forceFetchModels(false);
 }
 
-async function forceFetchModels() {
+async function forceFetchModels(refresh) {
   const prefix = window._currentFetchPrefix;
   if (!prefix) return;
 
@@ -74,7 +74,7 @@ async function forceFetchModels() {
   const providerId = editIdInput ? editIdInput.value : '';
 
   try {
-    let body = { type, base_url: baseUrl, api_key: apiKey, params: {}, config };
+    let body = { type, base_url: baseUrl, api_key: apiKey, params: {}, config, refresh: !!refresh };
     if (providerId) body.provider_id = providerId;
 
     const res = await hxJson(api.providerFetchModels, 'POST', body);

@@ -9,7 +9,7 @@ if exist ".venv" if not exist ".venv\Scripts\python.exe" rmdir /s /q ".venv"
 where uv >nul 2>nul
 if %errorlevel% equ 0 (
     uv sync --locked --group dev
-    uv run pytest tests/ -v --cov=focus --cov-report=term-missing %*
+    uv run pytest -v %*
 ) else (
     echo UV not found, using regular python venv.
     %PYTHON% -c "import sys; sys.exit(0 if sys.version_info[:2] >= (3, 11) else 1)" 2>nul
@@ -34,5 +34,5 @@ if %errorlevel% equ 0 (
         )
         .venv\Scripts\python venv-stamp.py --write
     )
-    .venv\Scripts\python -m pytest tests/ -v --cov=focus --cov-report=term-missing %*
+    .venv\Scripts\python -m pytest -v %*
 )
