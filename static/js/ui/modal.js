@@ -162,6 +162,7 @@
         window.openConfirmModal(
           'Discard unsaved changes' + (label ? ' to "' + label + '"' : '') + '?',
           function () { forceClose(id); },
+          { text: true },
         );
         return;
       }

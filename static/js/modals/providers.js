@@ -132,11 +132,18 @@ function _orServiceTierLabel(value) {
   return _orServiceTierOptions[0].label;
 }
 
+var _orFetchSeq = 0;
+
 function fetchOROptions(modelId) {
+  var seq = ++_orFetchSeq;
   if (!modelId) { _orRouteOptions = [{ value: '', label: 'Auto (Any)' }]; _orQuantOptions = [{ value: '', label: 'Any' }]; return; }
   hxFetch('/api/providers/openrouter/endpoints/' + encodeURIComponent(modelId))
-    .then(function (r) { return r.json(); })
+    .then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
     .then(function (data) {
+      if (seq !== _orFetchSeq) return;
       var endpoints = (data.data && data.data.endpoints) || [];
       var providerSet = {};
       endpoints.forEach(function (ep) { if (ep.provider_name) providerSet[ep.provider_name] = true; });
@@ -148,7 +155,8 @@ function fetchOROptions(modelId) {
       var quantOpts = Object.keys(quantSet).sort();
       _orQuantOptions = [{ value: '', label: 'Any' }];
       quantOpts.forEach(function (q) { _orQuantOptions.push({ value: q, label: q }); });
-    });
+    })
+    .catch(function () {});
 }
 
 function openRouteSelectModal(prefix) {
@@ -196,7 +204,9 @@ function toggleNoFallbacks(prefix) {
   const input = document.getElementById(prefix + '-or-no-fallbacks');
   if (!toggle || !input) return;
   toggle.classList.toggle('active');
-  input.value = toggle.classList.contains('active') ? 'true' : 'false';
+  var enabled = toggle.classList.contains('active');
+  toggle.setAttribute('aria-checked', String(enabled));
+  input.value = enabled ? 'true' : 'false';
   window.ModalController.refresh('modal-provider-create');
 }
 
@@ -602,6 +612,9 @@ function submitProviderForm(el, e) {
       var detail = errBody && (errBody.detail || errBody.message);
       window.showErrorToast('Could not save provider — ' + (detail || 'HTTP ' + r.status));
     }
+  }).catch(function (err) {
+    console.error('Provider save failed:', err);
+    window.showErrorToast('Could not save provider — ' + (err && err.message ? err.message : 'network error'));
   });
 }
 
@@ -671,7 +684,9 @@ function toggleRetryEnabled(prefix) {
   var input = document.getElementById(prefix + '-retry-enabled');
   if (!toggle || !input) return;
   toggle.classList.toggle('active');
-  input.value = toggle.classList.contains('active') ? 'true' : 'false';
+  var enabled = toggle.classList.contains('active');
+  toggle.setAttribute('aria-checked', String(enabled));
+  input.value = enabled ? 'true' : 'false';
   window.ModalController.refresh('modal-provider-create');
   refreshRetryHint();
 }
@@ -712,7 +727,10 @@ function setRetryForm(retry) {
   var enabled = retry.enabled != null ? retry.enabled : RETRY_DEFAULTS.enabled;
   var toggle = document.getElementById('prov-form-retry-toggle');
   var enabledInput = document.getElementById('prov-form-retry-enabled');
-  if (toggle) toggle.classList.toggle('active', enabled);
+  if (toggle) {
+    toggle.classList.toggle('active', enabled);
+    toggle.setAttribute('aria-checked', String(!!enabled));
+  }
   if (enabledInput) enabledInput.value = enabled ? 'true' : 'false';
   setInputValue('prov-form-retry-max', retry.max_retries != null ? retry.max_retries : RETRY_DEFAULTS.max_retries);
   setInputValue('prov-form-retry-base', retry.base_delay != null ? retry.base_delay : RETRY_DEFAULTS.base_delay);
@@ -746,7 +764,10 @@ function resetProviderForm() {
   if (tierDisplay) { tierDisplay.textContent = 'Default (standard)'; tierDisplay.classList.add('text-muted'); }
   var nfToggle = document.getElementById('prov-form-or-no-fallbacks-toggle');
   var nfInput = document.getElementById('prov-form-or-no-fallbacks');
-  if (nfToggle) nfToggle.classList.add('active');
+  if (nfToggle) {
+    nfToggle.classList.add('active');
+    nfToggle.setAttribute('aria-checked', 'true');
+  }
   if (nfInput) nfInput.value = 'true';
   var ngRouteDisplay = document.getElementById('ng-route-display-prov-form');
   if (ngRouteDisplay) { ngRouteDisplay.textContent = 'Auto (Any)'; ngRouteDisplay.classList.add('text-muted'); }
@@ -797,6 +818,7 @@ function populateProviderForm(data) {
       var nfInput = document.getElementById('prov-form-or-no-fallbacks');
       if (nfToggle && nfInput) {
         nfToggle.classList.toggle('active', savedNoFallbacks);
+        nfToggle.setAttribute('aria-checked', String(!!savedNoFallbacks));
         nfInput.value = savedNoFallbacks ? 'true' : 'false';
       }
       refreshNoFallbacksVisibility('prov-form');
@@ -952,7 +974,7 @@ window.actionDeleteSecret = function (el) {
     Refresh.mutate(api.providerSecret(name), { method: 'DELETE' }, { changed: ['secrets'] }).then(function (res) {
       if (!res.ok) window.showErrorToast('Could not delete the key.');
     });
-  });
+  }, { html: true });
 };
 
 window.actionSubmitSecretForm = function (form, e) {

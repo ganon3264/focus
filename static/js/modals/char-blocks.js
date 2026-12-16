@@ -184,9 +184,11 @@
     if (!item) return;
     var enabled = !el.classList.contains('active');
     el.classList.toggle('active', enabled);
+    el.setAttribute('aria-checked', String(enabled));
     item.classList.toggle('disabled', !enabled);
     patchBlock(item, { enabled: enabled }).catch(function () {
       el.classList.toggle('active', !enabled);
+      el.setAttribute('aria-checked', String(!enabled));
       item.classList.toggle('disabled', enabled);
     });
   };

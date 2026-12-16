@@ -22,8 +22,8 @@
   <div class="modal-band-lane tool-pane">
     <div class="rail">Settings</div>
     <div class="tool-settings">
-      {{ toggle_row('Enable tool calls', ':class="{ \'active\': enabled }" @click="toggleEnabled()"') }}
-      {{ toggle_row('Read-only mode', ':class="{ \'active\': readOnly }" @click="toggleReadOnly()"', row_attrs='x-show="enabled" x-cloak') }}
+      {{ toggle_row('Enable tool calls', ':class="{ \'active\': enabled }" :aria-checked="enabled ? \'true\' : \'false\'" @click="toggleEnabled()"') }}
+      {{ toggle_row('Read-only mode', ':class="{ \'active\': readOnly }" :aria-checked="readOnly ? \'true\' : \'false\'" @click="toggleReadOnly()"', row_attrs='x-show="enabled" x-cloak') }}
       <div x-show="enabled" x-cloak>
         {{ slider_row('Max Tool Iterations', 'maxIterations', '0', '100', '1', 0,
           change='saveMaxIterations()', blur='', wrapper_classes='',
@@ -54,7 +54,7 @@
           >
             <div class="flex items-center justify-between gap-1">
               <div class="text-xs font-bold truncate" x-text="tool.name"></div>
-              {{ toggle(':class="{ \'active\': toolStates[tool.name] === true }" @click="toggleTool(tool.name)"', extra_classes='shrink-0') }}
+              {{ toggle(':class="{ \'active\': toolStates[tool.name] === true }" :aria-checked="toolStates[tool.name] === true ? \'true\' : \'false\'" @click="toggleTool(tool.name)"', extra_classes='shrink-0') }}
             </div>
             <div class="flex items-center gap-1 mt-0.5">
               <span class="tag" :class="tool.writes ? 'danger' : ''" x-text="tool.writes ? 'writes' : 'read-only'"></span>

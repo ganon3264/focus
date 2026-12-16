@@ -33,6 +33,9 @@
     if (!el) return;
     if (on) el.classList.add('active');
     else el.classList.remove('active');
+    if (el.getAttribute && el.getAttribute('role') === 'switch') {
+      el.setAttribute('aria-checked', String(!!on));
+    }
   }
 
   function toastProgress(prefix, event) {
@@ -138,22 +141,28 @@
         '<div class="text-sm mt-2" style="color:var(--text-muted);">All data from the backup will be imported. Existing data is preserved.</div>',
       function () {
         hxJson(window.api.backupRestore(backupId), 'POST')
-          .then((r) => r.json())
-          .then((d) => {
-            if (d.restored) {
-              window.showSuccessToast('Backup restored — reloading…');
-              setStatus(document.getElementById('backup-status'), 'Backup restored successfully.');
-              // A restore can replace arbitrary entities, so a hard reload is the
-              // one honest refresh; mirrors the import path.
-              setTimeout(() => {
-                if (typeof location !== 'undefined') location.reload();
-              }, 600);
-            }
+          .then((r) => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
           })
-          .catch(() =>
-            setStatus(document.getElementById('backup-status'), 'Restore failed.', true),
-          );
+          .then((d) => {
+            if (!d || !d.restored) throw new Error('Restore failed');
+            window.showSuccessToast('Backup restored — reloading…');
+            setStatus(document.getElementById('backup-status'), 'Backup restored successfully.');
+            // A restore can replace arbitrary entities, so a hard reload is the
+            // one honest refresh; mirrors the import path.
+            setTimeout(() => {
+              if (typeof location !== 'undefined') location.reload();
+            }, 600);
+          })
+          .catch((err) => {
+            setStatus(document.getElementById('backup-status'), 'Restore failed.', true);
+            if (window.showErrorToast) {
+              window.showErrorToast('Restore failed' + (err && err.message ? ': ' + err.message : ''));
+            }
+          });
       },
+      { html: true },
     );
   };
 
@@ -164,11 +173,19 @@
       function () {
         hxJson(window.api.backupDelete(backupId), 'DELETE')
           .then((r) => {
-            if (r.ok) window.showSuccessToast('Backup deleted');
+            if (!r.ok) {
+              if (window.showErrorToast) window.showErrorToast('Failed to delete backup');
+            } else {
+              window.showSuccessToast('Backup deleted');
+            }
             return M.loadList();
           })
-          .catch(() => M.loadList());
+          .catch(() => {
+            if (window.showErrorToast) window.showErrorToast('Failed to delete backup');
+            return M.loadList();
+          });
       },
+      { html: true },
     );
   };
 
@@ -184,7 +201,22 @@
     const st = document.getElementById('backup-status');
     setStatus(st, 'Importing…');
     hxFetch(window.api.import_, { method: 'POST', body: fd })
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) {
+          if (r.text) {
+            return r.text().then((t) => {
+              var msg = t;
+              try {
+                var body = JSON.parse(t);
+                msg = body.detail || body.message || t;
+              } catch (_) {}
+              throw new Error(msg || 'HTTP ' + r.status);
+            });
+          }
+          throw new Error('HTTP ' + r.status);
+        }
+        return r.json();
+      })
       .then((d) => {
         window.showSuccessToast('Imported ' + (d.total_entities || 0) + ' entities.');
         setStatus(st, 'Imported ' + (d.total_entities || 0) + ' entities.');
@@ -192,7 +224,12 @@
           location.reload();
         }, 800);
       })
-      .catch(() => setStatus(st, 'Import failed.', true))
+      .catch((err) => {
+        setStatus(st, 'Import failed.', true);
+        if (window.showErrorToast) {
+          window.showErrorToast('Import failed' + (err && err.message ? ': ' + err.message : ''));
+        }
+      })
       .finally(() => {
         input.value = '';
       });
@@ -474,6 +511,7 @@
             M.refreshPurgePreview();
           });
       },
+      { html: true },
     );
   };
 
@@ -507,6 +545,7 @@
             if (btn) btn.disabled = false;
           });
       },
+      { html: true },
     );
   };
 

@@ -71,42 +71,50 @@
     });
   };
 
+  function findVarGroupForBlock(blockId) {
+    var groups = document.querySelectorAll('[data-ui="var-group-ids"]');
+    for (var i = 0; i < groups.length; i++) {
+      var ids = (groups[i].dataset.ids || '').split(',');
+      for (var j = 0; j < ids.length; j++) {
+        if (ids[j].trim() === String(blockId)) return groups[i];
+      }
+    }
+    return null;
+  }
+
+  function refreshVarGroupForBlock(presetId, blockId) {
+    var idsEl = findVarGroupForBlock(blockId);
+    if (idsEl) {
+      var container = idsEl.closest('[data-ui="var-group-container"]');
+      if (container) {
+        var gname = container.getAttribute('data-group-name');
+        if (gname) {
+          window.refreshSingleVarGroup(presetId, gname);
+          return;
+        }
+      }
+    }
+    window.reloadPresetVariables(presetId);
+  }
+
   window.handleVarUpdate = function (el) {
-    const presetId = el.closest('[data-preset-id]').dataset.presetId;
+    const row = el.closest('[data-preset-id]');
+    if (!row) return;
+    const presetId = row.dataset.presetId;
     const blockId = el.dataset.varId;
     const payload = { enabled: el.classList.contains('active') ? 0 : 1 };
     hxJson(api.presetBlock(presetId, blockId), 'PATCH', payload).then(function () {
-      var idsEl = document.querySelector('[data-ui="var-group-ids"][data-ids*="' + blockId + '"]');
-      if (idsEl) {
-        var container = idsEl.closest('[data-ui="var-group-container"]');
-        if (container) {
-          var gname = container.getAttribute('data-group-name');
-          if (gname) {
-            window.refreshSingleVarGroup(presetId, gname);
-            return;
-          }
-        }
-      }
-      window.reloadPresetVariables(presetId);
+      refreshVarGroupForBlock(presetId, blockId);
     });
   };
 
   window.handleVarDelete = function (el) {
-    const presetId = el.closest('[data-preset-id]').dataset.presetId;
+    const row = el.closest('[data-preset-id]');
+    if (!row) return;
+    const presetId = row.dataset.presetId;
     const blockId = el.dataset.varId;
     hxJson(api.presetBlock(presetId, blockId), 'DELETE').then(function () {
-      var idsEl = document.querySelector('[data-ui="var-group-ids"][data-ids*="' + blockId + '"]');
-      if (idsEl) {
-        var container = idsEl.closest('[data-ui="var-group-container"]');
-        if (container) {
-          var gname = container.getAttribute('data-group-name');
-          if (gname) {
-            window.refreshSingleVarGroup(presetId, gname);
-            return;
-          }
-        }
-      }
-      window.reloadPresetVariables(presetId);
+      refreshVarGroupForBlock(presetId, blockId);
     });
   };
 

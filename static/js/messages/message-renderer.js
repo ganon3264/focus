@@ -57,9 +57,11 @@ window.renderMessage = function (text) {
   );
 
   const codeStash = [];
+  let tokenPrefix = '\uE000';
+  while (html.indexOf(tokenPrefix) !== -1) tokenPrefix += '\uE000';
   html = html.replace(/<(code|pre)\b[^>]*>[\s\S]*?<\/\1>/g, (m) => {
     codeStash.push(m);
-    return `%%%ACCENT_CODE_${codeStash.length - 1}%%%`;
+    return tokenPrefix + (codeStash.length - 1) + '\uE001';
   });
 
   {
@@ -119,16 +121,17 @@ window.renderMessage = function (text) {
     }
     html = result;
   }
-  html = html.replace(/%%%ACCENT_CODE_(\d+)%%%/g, (_, i) => {
-    const stashed = codeStash[+i];
+  for (let i = 0; i < codeStash.length; i++) {
+    const stashed = codeStash[i];
+    let replacement = stashed;
     if (stashed.startsWith('<pre')) {
-      return stashed.replace(
+      replacement = stashed.replace(
         '</pre>',
         `<button class="copy-btn key sm raised" data-ui="copy-btn" title="Copy code">${window.getSvgSprite('copy', 14)}</button></pre>`,
       );
     }
-    return stashed;
-  });
+    html = html.split(tokenPrefix + i + '\uE001').join(replacement);
+  }
 
   return html;
 };

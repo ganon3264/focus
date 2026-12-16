@@ -44,7 +44,7 @@
                   ></span>
                   <div class="text-xs font-bold truncate" x-text="ext.name"></div>
                 </div>
-                {{ toggle(':class="{ \'active\': enabled(ext.name) }" @click="toggle(ext.name)"', extra_classes='shrink-0') }}
+                {{ toggle(':class="{ \'active\': enabled(ext.name) }" :aria-checked="enabled(ext.name) ? \'true\' : \'false\'" @click="toggle(ext.name)"', extra_classes='shrink-0') }}
               </div>
               <div class="text-xs text-muted mt-1" x-text="ext.description"></div>
               <div class="flex flex-wrap gap-1 mt-1">
@@ -68,7 +68,7 @@
                       <span class="row-title wrap" x-html="renderDesc(p.description || p.name)"></span>
                       <template x-if="p.type === 'boolean'">
                         <span class="row-actions">
-                          {{ toggle(':class="{ \'active\': !!configs[ext.name][p.name] }" @click="configs[ext.name][p.name] = !configs[ext.name][p.name]"', extra_classes='shrink-0') }}
+                          {{ toggle(':class="{ \'active\': !!configs[ext.name][p.name] }" :aria-checked="!!configs[ext.name][p.name] ? \'true\' : \'false\'" @click="configs[ext.name][p.name] = !configs[ext.name][p.name]"', extra_classes='shrink-0') }}
                         </span>
                       </template>
                       <template x-if="p.type === 'string' && p.enum && p.enum.length">

@@ -68,8 +68,13 @@
         if (!item) return;
         var body = item.querySelector('[data-ui="regex-body"]');
         var title = item.querySelector('[data-ui="arranger-title-group"]');
-        if (body) body.style.display = 'flex';
+        var caret = item.querySelector('.caret-mark');
+        if (body) {
+          body.classList.remove('hidden');
+          body.style.display = 'flex';
+        }
         item.classList.add('expanded');
+        if (caret) caret.classList.add('caret-open');
         if (title) title.setAttribute('aria-expanded', 'true');
       });
       setTimeout(window.initRegexSortables, 30);
@@ -125,6 +130,7 @@
   window.handleRegexEnabled = function (el) {
     var enabled = !el.classList.contains('active');
     el.classList.toggle('active', enabled);
+    el.setAttribute('aria-checked', String(enabled));
     saveScript(el, { enabled: enabled });
   };
 
@@ -184,10 +190,15 @@
     var item = el.closest('[data-ui="regex-item"]');
     if (!item) return;
     var body = item.querySelector('[data-ui="regex-body"]');
-    var expanded = body.style.display !== 'none';
-    body.style.display = expanded ? 'none' : 'flex';
-    item.classList.toggle('expanded', !expanded);
-    el.setAttribute('aria-expanded', String(!expanded));
+    var caret = item.querySelector('.caret-mark');
+    var expanded = !item.classList.contains('expanded');
+    item.classList.toggle('expanded', expanded);
+    if (body) {
+      body.classList.toggle('hidden', !expanded);
+      body.style.display = expanded ? 'flex' : 'none';
+    }
+    if (caret) caret.classList.toggle('caret-open', expanded);
+    el.setAttribute('aria-expanded', String(expanded));
   };
 
   window.createRegexScript = function (scope, scopeId) {

@@ -200,7 +200,7 @@
 {% macro verb_slot() %}<span class="key sm slot-empty" aria-hidden="true"></span>{% endmacro %}
 
 {% macro toggle(attrs='', active=false, extra_classes='') %}
-<div class="switch{{ (' ' ~ extra_classes) if extra_classes else '' }}{{ ' active' if active else '' }}" role="switch" tabindex="0"{% if attrs %} {{ attrs | safe }}{% endif %}></div>
+<div class="switch{{ (' ' ~ extra_classes) if extra_classes else '' }}{{ ' active' if active else '' }}" role="switch" tabindex="0"{% if 'aria-checked' not in attrs and ':aria-checked' not in attrs %} aria-checked="{{ 'true' if active else 'false' }}"{% endif %}{% if attrs %} {{ attrs | safe }}{% endif %}></div>
 {% endmacro %}
 
 {# A block's role picker. The option set is fixed by the prompt format. #}

@@ -39,12 +39,12 @@
     if (fn) fn(el, e);
   });
 
-  // WAI-ARIA switch pattern: Space is the canonical activator, Enter is
-  // conventionally accepted. preventDefault stops page scroll on Space.
   document.addEventListener("keydown", function (e) {
     if (e.key !== " " && e.key !== "Enter") return;
-    var el = e.target.closest('[role="switch"]');
+    var el = e.target.closest('[role="switch"], [role="button"]');
     if (!el) return;
+    if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return;
     e.preventDefault();
     el.click();
   });

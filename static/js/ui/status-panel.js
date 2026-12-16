@@ -80,20 +80,36 @@ function updateStatusPanel() {
   updateKeySwitcher(provider);
 }
 
+var _cacheTimerId = null;
+
+function syncCacheTimer(active) {
+  if (active) {
+    if (_cacheTimerId === null) _cacheTimerId = setInterval(updateCacheTimer, 1000);
+  } else if (_cacheTimerId !== null) {
+    if (typeof clearInterval === 'function') clearInterval(_cacheTimerId);
+    _cacheTimerId = null;
+  }
+}
+
 function updateCacheTimer() {
   const activeId = StateManager.get('provider_id');
   const cacheRow = document.getElementById('status-cache-row');
   const cacheEl = document.getElementById('status-cache');
-  if (!cacheRow || !cacheEl) return;
+  if (!cacheRow || !cacheEl) {
+    syncCacheTimer(false);
+    return;
+  }
 
   const provider = ProviderStore.get(activeId);
 
   if (!window.usesEphemeralCache || !window.usesEphemeralCache(provider)) {
     cacheRow.classList.add('hidden');
+    syncCacheTimer(false);
     return;
   }
 
   cacheRow.classList.remove('hidden');
+  syncCacheTimer(true);
 
   const remaining = window.getPromptCacheTimer ? window.getPromptCacheTimer(activeId) : null;
 
@@ -120,7 +136,6 @@ window.addEventListener('providers-changed', function () {
 });
 updateStatusPanel();
 updateCacheTimer();
-setInterval(updateCacheTimer, 1000);
 
 function newChat() {
   hxJson(window.api.chats, 'POST', StateManager.getAll())

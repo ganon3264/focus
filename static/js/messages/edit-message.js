@@ -270,12 +270,20 @@
     var reasoning = reasoningParts.length > 0 ? reasoningParts.join('\n') : null;
 
     try {
-      await hxJson(window.api.chatMessage(chatId, messageId), 'PATCH', {
+      var res = await hxJson(window.api.chatMessage(chatId, messageId), 'PATCH', {
         content: content,
         reasoning: reasoning,
         attachment_ids: window.currentEditAttachments.map(function (a) { return a.id; }),
         segments: segments,
       });
+      if (!res.ok) {
+        var detail = '';
+        try {
+          var body = await res.json();
+          detail = body && (body.detail || body.message);
+        } catch (_) {}
+        throw new Error(detail || 'HTTP ' + res.status);
+      }
 
       window.closeModal('modal-edit-message', { discard: true });
 

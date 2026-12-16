@@ -218,6 +218,7 @@ dirty_label='summary settings') %}
         hidden.dispatchEvent(new Event('change', { bubbles: true }));
       }
       el.classList.toggle('active', next === '1');
+      el.setAttribute('aria-checked', next === '1' ? 'true' : 'false');
     };
 
     window.restoreSummaryInstruction = function () {

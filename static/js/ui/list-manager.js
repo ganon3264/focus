@@ -139,7 +139,7 @@ window.ListManager = {
               });
           });
         });
-      });
+      }, { html: true });
       setTimeout(function () {
         var input = document.getElementById(cfg.newItemInputId);
         if (input) {

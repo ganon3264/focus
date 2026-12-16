@@ -99,6 +99,9 @@
         el.classList.toggle('active', el.dataset.value === String(value));
       } else if (el.classList.contains('switch')) {
         el.classList.toggle('active', value === true);
+        if (el.getAttribute && el.getAttribute('role') === 'switch') {
+          el.setAttribute('aria-checked', String(value === true));
+        }
       } else if (el.value !== undefined) {
         el.value = value;
       }

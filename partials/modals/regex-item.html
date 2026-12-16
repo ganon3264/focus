@@ -15,7 +15,7 @@
       aria-expanded="{{ 'true' if open|default(false) else 'false' }}"
       onclick="toggleRegexBody(this)"
     >
-      <span class="caret-mark regex-chevron"></span>
+      <span class="caret-mark regex-chevron{{ ' caret-open' if open|default(false) else '' }}"></span>
       <input
         type="text"
         class="field ghost arranger-input"
@@ -40,7 +40,7 @@
     </div>
   </div>
 
-  <div class="regex-body" data-ui="regex-body" style="display: {{ 'flex' if open|default(false) else 'none' }}">
+  <div class="regex-body{{ '' if open|default(false) else ' hidden' }}" data-ui="regex-body">
     <div class="row flat setting labeled tight fit">
       {{ row_label('Find') }}
       <input

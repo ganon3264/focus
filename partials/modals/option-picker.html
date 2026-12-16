@@ -22,8 +22,8 @@
         <span class="row-title" x-text="opt.label"></span>
       </div>
     </template>
-    {{ empty_state('No options available.', attrs='x-show="options.length === 0"') }}
-    {{ empty_state('No options match your search.', attrs='x-show="options.length > 0 && filtered.length === 0"') }}
+    {{ empty_state('No options available.', attrs='x-show="options.length === 0" x-cloak') }}
+    {{ empty_state('No options match your search.', attrs='x-show="options.length > 0 && filtered.length === 0" x-cloak') }}
   </div>
 </div>
 {% endcall %}

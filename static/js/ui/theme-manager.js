@@ -64,15 +64,32 @@ function _applyEffective() {
 
 window.reapplyTheme = _applyEffective;
 
+var _slotSeq = 0;
+
 window.setSlot = function (slot, themeId) {
   if (slot !== 'dark' && slot !== 'light') return;
   var theme = window.getTheme(themeId);
   if (!theme) return;
+  var prevId = slot === 'dark' ? THEME_STATE.dark_theme_id : THEME_STATE.light_theme_id;
+  var seq = ++_slotSeq;
   if (slot === 'dark') THEME_STATE.dark_theme_id = themeId;
   else THEME_STATE.light_theme_id = themeId;
   _applyEffective();
-  hxJson(api.settingsTheme, 'PUT', { slot: slot, theme_id: themeId });
-  window.showToast((slot === 'dark' ? 'Dark theme: ' : 'Light theme: ') + theme.name);
+  window.showToast((slot === 'dark' ? 'Dark theme: ' : 'Light theme: ') + theme.name, { id: 'theme-slot' });
+  return hxJson(api.settingsTheme, 'PUT', { slot: slot, theme_id: themeId })
+    .then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+    })
+    .catch(function () {
+      if (seq !== _slotSeq) return;
+      if (slot === 'dark') THEME_STATE.dark_theme_id = prevId;
+      else THEME_STATE.light_theme_id = prevId;
+      _applyEffective();
+      if (window.hideToast) window.hideToast('theme-slot');
+      var message = 'Could not save the theme selection';
+      if (window.showErrorToast) window.showErrorToast(message);
+      else if (window.showToast) window.showToast(message, { type: 'error', duration: 4000 });
+    });
 };
 
 // ── CRUD ─────────────────────────────────────────────────────────────────────
@@ -268,8 +285,12 @@ window.themeModalState = function () {
     },
 
     setSlot: function (slot, id) {
-      window.setSlot(slot, id);
+      var self = this;
+      var pending = window.setSlot(slot, id);
       this.refresh();
+      if (pending && pending.then) {
+        pending.then(function () { self.refresh(); }, function () { self.refresh(); });
+      }
     },
 
     // The draft is the editor's single source: the pickers bind to editColors
@@ -325,6 +346,7 @@ window.themeModalState = function () {
           function () {
             self.select(id);
           },
+          { text: true },
         );
         return;
       }
@@ -389,7 +411,7 @@ window.themeModalState = function () {
             self.refresh();
           });
         });
-      });
+      }, { text: true });
     },
 
     reset: function () {
@@ -405,7 +427,7 @@ window.themeModalState = function () {
             if (id === window.effectiveThemeId()) window.reapplyTheme();
           });
         });
-      });
+      }, { text: true });
     },
   };
 };

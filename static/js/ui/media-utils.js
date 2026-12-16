@@ -25,21 +25,24 @@
     var isAudio = opts.mimeType && opts.mimeType.startsWith('audio/');
 
     if (isAudio) {
-      div.innerHTML =
-        '<div class="media-thumb-audio" title="Audio Attachment">' +
-        window.getSvgSprite('music', opts.iconSize || 24) +
-        '</div>';
+      var audio = document.createElement('div');
+      audio.className = 'media-thumb-audio';
+      audio.title = 'Audio Attachment';
+      audio.innerHTML = window.getSvgSprite('music', opts.iconSize || 24);
+      div.appendChild(audio);
     } else {
       var imgSrc = opts.src ? (opts.url || window.assetUrl(opts.src)) : '';
-      div.innerHTML =
-        '<img src="' +
-        imgSrc +
-        '" class="media-thumb-img' +
-        (opts.onClick ? ' cursor-pointer' : '') +
-        '">';
-      if (opts.onClick) {
-        div.querySelector('img').addEventListener('click', opts.onClick);
-      }
+      var alt = opts.alt || opts.name || 'Attachment';
+      var img = document.createElement('img');
+      img.setAttribute('src', imgSrc);
+      img.src = imgSrc;
+      img.setAttribute('alt', alt);
+      img.alt = alt;
+      img.setAttribute('loading', 'lazy');
+      img.loading = 'lazy';
+      img.className = 'media-thumb-img' + (opts.onClick ? ' cursor-pointer' : '');
+      if (opts.onClick) img.addEventListener('click', opts.onClick);
+      div.appendChild(img);
     }
 
     if (opts.onDelete) {

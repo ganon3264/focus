@@ -69,7 +69,7 @@
     },
 
     _persistProvider: function (id, type) {
-      hxJson(api.settingsActiveProvider, 'PUT', { provider_id: id, provider_type: type });
+      return hxJson(api.settingsActiveProvider, 'PUT', { provider_id: id, provider_type: type });
     },
 
     setCharacter: function (id) {

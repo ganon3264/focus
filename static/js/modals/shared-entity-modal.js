@@ -91,7 +91,7 @@
             }
           }
         });
-      });
+      }, { html: true });
     };
 
     // ----- openTrashModal -----
@@ -178,7 +178,7 @@
           '<span class="row-meta">Brings back chats deleted with it</span></label>';
         window.customConfirm(html, function () {
           doRestore(document.getElementById('restore_chats_cb').checked);
-        });
+        }, { html: true });
       } else {
         doRestore();
       }
@@ -200,6 +200,7 @@
             }
           });
         },
+        { html: true },
       );
     };
 

@@ -139,7 +139,7 @@
     var row = el.closest('[data-preset-id]');
     if (!row) return;
     var id = row.dataset.presetId;
-    var name = (row.dataset.presetName || '').replace(/</g, '&lt;');
+    var name = row.dataset.presetName || '';
     var wasActive = window.StateManager && StateManager.get('preset_id') === id;
     var fallback = fallbackRow(id);
 
@@ -161,7 +161,7 @@
         .catch(function () {
           window.showErrorToast('Could not delete the preset');
         });
-    });
+    }, { text: true });
   };
 
   // ── Import ────────────────────────────────────────────────────────────────

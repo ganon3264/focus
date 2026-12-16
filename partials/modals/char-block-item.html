@@ -18,6 +18,7 @@
       role="button"
       tabindex="0"
       aria-expanded="false"
+      :aria-expanded="expanded ? 'true' : 'false'"
       @click="expanded = expandToggle('charBlocks', $el.closest('[data-ui=char-block]').dataset.blockId)"
     >
       <span class="caret-mark" :class="expanded ? 'caret-open' : ''"></span>

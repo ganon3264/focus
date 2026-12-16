@@ -2,26 +2,69 @@
   var CONFIRM_ID = 'global-confirm-modal';
   var pendingConfirmCallback = null;
 
+  function escapeHtml(text) {
+    return String(text == null ? '' : text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderSafeBasicHtml(message) {
+    var safeTags = { b: true, strong: true, i: true, em: true, br: true };
+    var out = '';
+    var pos = 0;
+    while (pos < message.length) {
+      var lt = message.indexOf('<', pos);
+      if (lt === -1) {
+        out += escapeHtml(message.slice(pos));
+        break;
+      }
+      out += escapeHtml(message.slice(pos, lt));
+      var match = /^<(\/?)(b|strong|i|em|br)\s*>/.exec(message.slice(lt));
+      if (match) {
+        var name = match[2].toLowerCase();
+        if (name === 'br') out += '<br>';
+        else if (safeTags[name]) out += '<' + match[1] + name + '>';
+        pos = lt + match[0].length;
+      } else {
+        out += '&lt;';
+        pos = lt + 1;
+      }
+    }
+    return out;
+  }
+
   window.closeConfirmModal = function () {
     pendingConfirmCallback = null;
     if (!window.ModalController.isOpen(CONFIRM_ID)) return;
     window.ModalController.close(CONFIRM_ID, { discard: true });
   };
 
-  window.openConfirmModal = function (message, callback) {
+  window.openConfirmModal = function (message, callback, opts) {
     var msgEl = document.getElementById('global-confirm-message');
     if (!msgEl) return;
-    if (message && message.indexOf('<') !== -1) {
-      msgEl.innerHTML = message;
+    opts = opts || {};
+    if (!message) {
+      msgEl.textContent = 'Are you sure?';
+    } else if (typeof message === 'object' && message.nodeType) {
+      msgEl.textContent = '';
+      msgEl.appendChild(message);
+    } else if (opts.html) {
+      msgEl.innerHTML = String(message);
+    } else if (opts.text) {
+      msgEl.textContent = String(message);
+    } else if (String(message).indexOf('<') === -1) {
+      msgEl.textContent = String(message);
     } else {
-      msgEl.textContent = message || 'Are you sure?';
+      msgEl.innerHTML = renderSafeBasicHtml(String(message));
     }
     pendingConfirmCallback = callback;
     window.ModalController.open(CONFIRM_ID);
   };
 
-  window.customConfirm = function (message, callback) {
-    window.openConfirmModal(message, callback);
+  window.customConfirm = function (message, callback, opts) {
+    window.openConfirmModal(message, callback, opts);
   };
 
   var confirmBtn = document.getElementById('global-confirm-btn');

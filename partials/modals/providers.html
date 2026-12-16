@@ -63,27 +63,27 @@
   </div>
 
   <div class="modal-band-lane">
-    {{ empty_state('Fetching models from provider...', attrs='x-show="loading"') }}
-    {{ empty_state('', attrs='x-show="error" x-text="error"') }}
-    {{ empty_state('No models found or available. You may need to manually input the model ID.', attrs='x-show="!loading && !error && models.length === 0"') }}
+    {{ empty_state('Fetching models from provider...', attrs='x-show="loading" x-cloak') }}
+    {{ empty_state('', attrs='x-show="error" x-text="error" x-cloak') }}
+    {{ empty_state('No models found or available. You may need to manually input the model ID.', attrs='x-show="!loading && !error && models.length === 0" x-cloak') }}
     <template x-for="model in filtered" :key="model.id">
       <div class="row" @click="selectFetchedModel(model.id, model.name)">
         <span class="row-title" x-text="model.name || model.id"></span>
         <span class="row-meta" x-text="model.id"></span>
         <span class="row-actions">
-          <span class="tag" x-show="model.architecture && model.architecture.input_modalities && model.architecture.input_modalities.includes('image')">Img</span>
-          <span class="tag" x-show="model.architecture && model.architecture.input_modalities && model.architecture.input_modalities.includes('audio')">Aud</span>
-          <span class="tag" x-show="model.architecture && model.architecture.input_modalities && model.architecture.input_modalities.includes('file')">File</span>
+          <span class="tag" x-show="model.architecture && model.architecture.input_modalities && model.architecture.input_modalities.includes('image')" x-cloak>Img</span>
+          <span class="tag" x-show="model.architecture && model.architecture.input_modalities && model.architecture.input_modalities.includes('audio')" x-cloak>Aud</span>
+          <span class="tag" x-show="model.architecture && model.architecture.input_modalities && model.architecture.input_modalities.includes('file')" x-cloak>File</span>
           <template x-for="tier in (model.supported_service_tiers || []).filter(t => t !== 'priority')" :key="tier">
             <span class="tag" x-text="tier"></span>
           </template>
-          <span class="row-value" x-show="model.context_length" x-text="Math.round(model.context_length/1024) + 'k ctx'"></span>
-          <span class="row-value" x-show="model.pricing" x-text="model.pricing ? '$' + (parseFloat(model.pricing.prompt) * 1000000).toFixed(2) + ' / $' + (parseFloat(model.pricing.completion) * 1000000).toFixed(2) : ''"></span>
-          <span class="row-value" x-show="model.pricing && parseFloat(model.pricing.prompt) < 0">Dynamic</span>
+          <span class="row-value" x-show="model.context_length" x-text="Math.round(model.context_length/1024) + 'k ctx'" x-cloak></span>
+          <span class="row-value" x-show="model.pricing" x-text="model.pricing ? '$' + (parseFloat(model.pricing.prompt) * 1000000).toFixed(2) + ' / $' + (parseFloat(model.pricing.completion) * 1000000).toFixed(2) : ''" x-cloak></span>
+          <span class="row-value" x-show="model.pricing && parseFloat(model.pricing.prompt) < 0" x-cloak>Dynamic</span>
         </span>
       </div>
     </template>
-    {{ empty_state('No models match your search.', attrs='x-show="!loading && !error && models.length > 0 && filtered.length === 0"') }}
+    {{ empty_state('No models match your search.', attrs='x-show="!loading && !error && models.length > 0 && filtered.length === 0" x-cloak') }}
   </div>
 </div>
 {% endcall %}
