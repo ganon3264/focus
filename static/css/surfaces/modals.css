@@ -994,12 +994,6 @@
   padding: var(--inset) 0 0 calc(var(--u) * 5);
 }
 
-.regex-flags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--inset);
-}
-
 /* A readout of what the engine returned: monospace, pre-wrap, closed on a
    hairline so an empty result leaves no gap. */
 /* A preview is a readout, not a field: one line, clamped. It opens the editor

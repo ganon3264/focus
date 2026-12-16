@@ -159,55 +159,46 @@ function fetchOROptions(modelId) {
     .catch(function () {});
 }
 
+function _openPickerModal(prefix, field, options, title, afterPick) {
+  window.openOptionPicker(options, title, function (value, label) {
+    var input = document.getElementById(prefix + '-' + field);
+    var display = document.getElementById(field + '-display-' + prefix);
+    input.value = value;
+    display.textContent = label;
+    display.classList.toggle('text-muted', !value);
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    if (afterPick) afterPick();
+  });
+}
+
 function openRouteSelectModal(prefix) {
-  window.openOptionPicker(
-    _orRouteOptions,
-    'Select Provider Routing',
-    function (value, label) {
-      document.getElementById(prefix + '-or-route').value = value;
-      document.getElementById('or-route-display-' + prefix).textContent = label;
-      document.getElementById('or-route-display-' + prefix).classList.toggle('text-muted', !value);
-      document.getElementById(prefix + '-or-route').dispatchEvent(new Event('change', { bubbles: true }));
-      refreshNoFallbacksVisibility(prefix);
-    },
-  );
+  _openPickerModal(prefix, 'or-route', _orRouteOptions, 'Select Provider Routing', function () {
+    refreshNoFallbacksVisibility(prefix);
+  });
 }
 
 function openQuantSelectModal(prefix) {
-  window.openOptionPicker(
-    _orQuantOptions,
-    'Select Quantization',
-    function (value, label) {
-      document.getElementById(prefix + '-or-quant').value = value;
-      document.getElementById('or-quant-display-' + prefix).textContent = label;
-      document.getElementById('or-quant-display-' + prefix).classList.toggle('text-muted', !value);
-      document.getElementById(prefix + '-or-quant').dispatchEvent(new Event('change', { bubbles: true }));
-    },
-  );
+  _openPickerModal(prefix, 'or-quant', _orQuantOptions, 'Select Quantization');
 }
 
 function openServiceTierSelectModal(prefix) {
-  window.openOptionPicker(
-    _orServiceTierOptions,
-    'Select Service Tier',
-    function (value, label) {
-      document.getElementById(prefix + '-or-service-tier').value = value;
-      document.getElementById('or-service-tier-display-' + prefix).textContent = label;
-      document.getElementById('or-service-tier-display-' + prefix).classList.toggle('text-muted', !value);
-      document.getElementById(prefix + '-or-service-tier').dispatchEvent(new Event('change', { bubbles: true }));
-    },
-  );
+  _openPickerModal(prefix, 'or-service-tier', _orServiceTierOptions, 'Select Service Tier');
 }
 
-function toggleNoFallbacks(prefix) {
-  const toggle = document.getElementById(prefix + '-or-no-fallbacks-toggle');
-  const input = document.getElementById(prefix + '-or-no-fallbacks');
-  if (!toggle || !input) return;
+function _syncToggle(toggleId, inputId) {
+  const toggle = document.getElementById(toggleId);
+  const input = document.getElementById(inputId);
+  if (!toggle || !input) return null;
   toggle.classList.toggle('active');
   var enabled = toggle.classList.contains('active');
   toggle.setAttribute('aria-checked', String(enabled));
   input.value = enabled ? 'true' : 'false';
   window.ModalController.refresh('modal-provider-create');
+  return enabled;
+}
+
+function toggleNoFallbacks(prefix) {
+  _syncToggle(prefix + '-or-no-fallbacks-toggle', prefix + '-or-no-fallbacks');
 }
 
 // Routable hosts come from NanoGPT's per-model provider discovery, so the list
@@ -279,16 +270,11 @@ function renderNgRoute(prefix) {
 
 function openNgRouteSelectModal(prefix) {
   if (_ngRoute.loading || !_ngRoute.options.length) return;
-  window.openOptionPicker(
+  _openPickerModal(
+    prefix,
+    'ng-route',
     [{ value: '', label: 'Auto (Any)' }].concat(_ngRoute.options),
     'Select Provider Routing',
-    function (value, label) {
-      document.getElementById(prefix + '-ng-route').value = value;
-      var display = document.getElementById('ng-route-display-' + prefix);
-      display.textContent = label;
-      display.classList.toggle('text-muted', !value);
-      document.getElementById(prefix + '-ng-route').dispatchEvent(new Event('change', { bubbles: true }));
-    },
   );
 }
 
@@ -385,16 +371,11 @@ function renderNgTier(prefix) {
 
 function openNgServiceTierSelectModal(prefix) {
   if (_ngTiers.loading || !_ngTiers.options.length) return;
-  window.openOptionPicker(
+  _openPickerModal(
+    prefix,
+    'ng-service-tier',
     [{ value: '', label: _ngTierLabel('') }].concat(_ngTiers.options),
     'Select Service Tier',
-    function (value, label) {
-      document.getElementById(prefix + '-ng-service-tier').value = value;
-      var display = document.getElementById('ng-service-tier-display-' + prefix);
-      display.textContent = label;
-      display.classList.toggle('text-muted', !value);
-      document.getElementById(prefix + '-ng-service-tier').dispatchEvent(new Event('change', { bubbles: true }));
-    },
   );
 }
 
@@ -680,14 +661,7 @@ function openRetryModal() {
 }
 
 function toggleRetryEnabled(prefix) {
-  var toggle = document.getElementById(prefix + '-retry-toggle');
-  var input = document.getElementById(prefix + '-retry-enabled');
-  if (!toggle || !input) return;
-  toggle.classList.toggle('active');
-  var enabled = toggle.classList.contains('active');
-  toggle.setAttribute('aria-checked', String(enabled));
-  input.value = enabled ? 'true' : 'false';
-  window.ModalController.refresh('modal-provider-create');
+  if (_syncToggle(prefix + '-retry-toggle', prefix + '-retry-enabled') === null) return;
   refreshRetryHint();
 }
 

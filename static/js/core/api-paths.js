@@ -162,14 +162,10 @@ window.api = {
 
   tools: '/api/tools',
   toolsReload: '/api/tools/reload',
-  itemize: '/api/itemize',
 
   extensions: '/api/extensions',
   extensionsReload: '/api/extensions/reload',
   extensionsConfig: '/api/extensions/config',
-  extension: function (name) {
-    return '/api/extensions/' + encodeURIComponent(name);
-  },
   extensionRun: function (name) {
     return '/api/extensions/' + encodeURIComponent(name) + '/run';
   },

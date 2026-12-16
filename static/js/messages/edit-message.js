@@ -339,5 +339,4 @@
     window.setupDropZone('#edit-msg-media', window.uploadMessageAttachmentFiles);
   }
 
-  window._buildEditBlocks = buildEditBlocks;
 })();

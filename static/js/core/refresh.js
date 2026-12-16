@@ -22,7 +22,7 @@
   var RESOURCES = [
     'chats', 'messages', 'characters', 'personas', 'presets', 'preset_blocks',
     'preset_variables', 'providers', 'themes', 'regex_scripts',
-    'extensions', 'tools', 'settings', 'backups',
+    'extensions', 'settings', 'backups',
     'secrets',
   ];
 

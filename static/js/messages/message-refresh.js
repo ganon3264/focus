@@ -201,10 +201,6 @@
   }
   window.syncChatPageSize = syncChatPageSize;
 
-  function initChatPageSize() {
-    if (_chatListScroll()) syncChatPageSize();
-  }
-
   window._refreshChatList = function (chatId, page, pageSize) {
     if (page == null) {
       page = parseInt(_chatListAttr('data-chat-page'), 10);

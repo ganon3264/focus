@@ -29,6 +29,32 @@
       }
     }
 
+    function insertEntityCards(ids) {
+      if (window.Refresh) {
+        Refresh.changed(resource);
+        return;
+      }
+      var g = document.getElementById(cfg.gridId);
+      if (!g) {
+        hxGet(cfg.modalEndpoint, {
+          target: '#' + cfg.modalBodyInnerId,
+          swap: 'innerHTML',
+        }).then(function () {
+          if (window[cfg.sortFn]) window[cfg.sortFn](listSortMode(cfg.gridId));
+        });
+        return;
+      }
+      var cid = StateManager.get(cfg.stateKey) || '';
+      var fetches = (ids || []).map(function (id) {
+        return hxGet(cfg.cardEndpoint + id +
+          '?current_' + cfg.stateKey + '=' + encodeURIComponent(cid),
+          { target: '#' + cfg.gridId, swap: 'beforeend' });
+      });
+      Promise.all(fetches).then(function () {
+        if (window[cfg.sortFn]) window[cfg.sortFn](listSortMode(cfg.gridId));
+      });
+    }
+
     // ----- promptDelete -----
     window[fnDelete] = function (id, name) {
       if (id instanceof Element) {
@@ -145,27 +171,7 @@
           if (!r.ok) return;
           closeModal('modal-trash', { discard: true });
           window.showSuccessToast(cfg.entity + ' restored');
-          if (window.Refresh) {
-            Refresh.changed(resource);
-            return;
-          }
-          var g = document.getElementById(cfg.gridId);
-          if (g) {
-            var cid = StateManager.get(cfg.stateKey) || '';
-            hxGet(cfg.cardEndpoint + id +
-              '?current_' + cfg.stateKey + '=' + encodeURIComponent(cid),
-              { target: '#' + cfg.gridId, swap: 'beforeend' })
-              .then(function () {
-                if (window[cfg.sortFn]) window[cfg.sortFn](listSortMode(cfg.gridId));
-              });
-          } else {
-            hxGet(cfg.modalEndpoint, {
-              target: '#' + cfg.modalBodyInnerId,
-              swap: 'innerHTML',
-            }).then(function () {
-              if (window[cfg.sortFn]) window[cfg.sortFn](listSortMode(cfg.gridId));
-            });
-          }
+          insertEntityCards([id]);
         });
       }
 
@@ -237,30 +243,7 @@
             // An import creates rows under every surface that counts them, so
             // it declares the resource like a delete does instead of patching
             // the grid by hand.
-            if (window.Refresh) {
-              Refresh.changed(resource);
-              return;
-            }
-            var g = document.getElementById(cfg.gridId);
-            var cid = StateManager.get(cfg.stateKey) || '';
-            if (g) {
-              var fetches = [];
-              (data.imported || []).forEach(function (entry) {
-                fetches.push(hxGet(cfg.cardEndpoint + entry.id +
-                  '?current_' + cfg.stateKey + '=' + encodeURIComponent(cid),
-                  { target: '#' + cfg.gridId, swap: 'beforeend' }));
-              });
-              Promise.all(fetches).then(function () {
-                if (window[cfg.sortFn]) window[cfg.sortFn](listSortMode(cfg.gridId));
-              });
-            } else {
-              hxGet(cfg.modalEndpoint, {
-                target: '#' + cfg.modalBodyInnerId,
-                swap: 'innerHTML',
-              }).then(function () {
-                if (window[cfg.sortFn]) window[cfg.sortFn](listSortMode(cfg.gridId));
-              });
-            }
+            insertEntityCards((data.imported || []).map(function (entry) { return entry.id; }));
           } else {
             r.text().then(function (t) {
               window.showErrorToast('Import failed: ' + t);

@@ -49,7 +49,6 @@
   --msg-rail-h: calc(var(--u) * 8);
   --msg-frame-pad: var(--gutter);
   --msg-screen-pad: var(--inset);
-  --msg-avatar-size: calc(var(--u) * 6);
   --msg-tint: var(--surface);
   --msg-surface: color-mix(in srgb, var(--surface) 92%, var(--msg-tint) 8%);
   --mat-hi: color-mix(in srgb, var(--msg-surface), white 14%);

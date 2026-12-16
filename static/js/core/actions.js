@@ -12,12 +12,16 @@
     return typeof window[name] === "function" ? window[name] : null;
   }
 
-  document.addEventListener("click", function (e) {
+  function _bindAction(e, skipForm) {
     var el = e.target.closest("[data-action]");
     if (!el) return;
-    if (el.tagName === 'FORM') return;
+    if (skipForm && el.tagName === 'FORM') return;
     var fn = _resolveAction(el.dataset.action);
     if (fn) fn(el, e);
+  }
+
+  document.addEventListener("click", function (e) {
+    _bindAction(e, true);
   });
 
   window.resolveFormFromEvent = function (e) {
@@ -25,18 +29,11 @@
   };
 
   document.addEventListener("submit", function (e) {
-    var el = e.target.closest("[data-action]");
-    if (!el) return;
-    var fn = _resolveAction(el.dataset.action);
-    if (fn) fn(el, e);
+    _bindAction(e, false);
   });
 
   document.addEventListener("change", function (e) {
-    var el = e.target.closest("[data-action]");
-    if (!el) return;
-    if (el.tagName === 'FORM') return;
-    var fn = _resolveAction(el.dataset.action);
-    if (fn) fn(el, e);
+    _bindAction(e, true);
   });
 
   document.addEventListener("keydown", function (e) {
@@ -50,11 +47,7 @@
   });
 
   document.addEventListener("input", function (e) {
-    var el = e.target.closest("[data-action]");
-    if (!el) return;
-    if (el.tagName === 'FORM') return;
-    var fn = _resolveAction(el.dataset.action);
-    if (fn) fn(el, e);
+    _bindAction(e, true);
   });
 })();
 

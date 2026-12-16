@@ -463,6 +463,19 @@ if (window.ModalController) window.ModalController.onOpen('modal-themes', reveal
     else if (mq.addListener) mq.addListener(handler);
   }
 
+  function loadCharTheme(id) {
+    hxFetch(api.characters(id))
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (c) {
+        window.THEME_STATE.char_theme_id = c && c.theme_id ? c.theme_id : null;
+        window.THEME_STATE.char_name = c && c.name ? c.name : null;
+        window.reapplyTheme();
+      })
+      .catch(function () {});
+  }
+
   if (window.StateManager) {
     StateManager.on('character-changed', function () {
       var id = StateManager.get('character_id');
@@ -472,31 +485,13 @@ if (window.ModalController) window.ModalController.onOpen('modal-themes', reveal
         window.reapplyTheme();
         return;
       }
-      hxFetch(api.characters(id))
-        .then(function (r) {
-          return r.json();
-        })
-        .then(function (c) {
-          window.THEME_STATE.char_theme_id = c && c.theme_id ? c.theme_id : null;
-          window.THEME_STATE.char_name = c && c.name ? c.name : null;
-          window.reapplyTheme();
-        })
-        .catch(function () {});
+      loadCharTheme(id);
     });
 
     document.addEventListener('character-edited', function (e) {
       var id = e.detail && e.detail.id;
       if (!id || id !== StateManager.get('character_id')) return;
-      hxFetch(api.characters(id))
-        .then(function (r) {
-          return r.json();
-        })
-        .then(function (c) {
-          window.THEME_STATE.char_theme_id = c && c.theme_id ? c.theme_id : null;
-          window.THEME_STATE.char_name = c && c.name ? c.name : null;
-          window.reapplyTheme();
-        })
-        .catch(function () {});
+      loadCharTheme(id);
     });
   }
 
