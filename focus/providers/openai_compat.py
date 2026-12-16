@@ -78,6 +78,19 @@ def _usage_int(value) -> int:
         return 0
 
 
+def apply_thinking_toggle(kwargs: dict) -> dict:
+    include_reasoning = kwargs.pop("include_reasoning", None)
+    kwargs.pop("reasoning_effort", None)
+    kwargs.pop("preserve_thinking", None)
+    extra_body = kwargs.get("extra_body", {})
+    if include_reasoning is True:
+        extra_body["thinking"] = {"type": "enabled"}
+    elif include_reasoning is False:
+        extra_body["thinking"] = {"type": "disabled"}
+    kwargs["extra_body"] = extra_body
+    return extra_body
+
+
 class OpenAICompatProvider(BaseProvider):
     type = "openai_compat"
     # Upstream field carrying the output token cap. o-series and some

@@ -3,7 +3,7 @@ from dataclasses import replace
 from ..core.logger import get_logger
 from .base import MODEL_FETCH_HTTP_TIMEOUT, models_from_payload, shared_client
 from .config import ProviderConfig
-from .openai_compat import OpenAICompatProvider
+from .openai_compat import OpenAICompatProvider, apply_thinking_toggle
 from .profile import ProviderProfile
 
 logger = get_logger("providers.deepseek")
@@ -37,17 +37,7 @@ class DeepseekProvider(OpenAICompatProvider):
         return models_from_payload(resp.json())
 
     async def stream_complete(self, messages: list[dict], **kwargs):
-        include_reasoning = kwargs.pop("include_reasoning", None)
-        kwargs.pop("reasoning_effort", None)
-        kwargs.pop("preserve_thinking", None)
-
-        extra_body = kwargs.get("extra_body", {})
-        if include_reasoning is False:
-            extra_body["thinking"] = {"type": "disabled"}
-        elif include_reasoning is True:
-            extra_body["thinking"] = {"type": "enabled"}
-
-        kwargs["extra_body"] = extra_body
+        extra_body = apply_thinking_toggle(kwargs)
 
         if messages and messages[-1].get("role") == "assistant":
             messages[-1]["prefix"] = True

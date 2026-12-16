@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 import focus.db.themes as db_themes
 from focus.core.database import get_db
 from focus.core.models import ThemeCreate, ThemeUpdate
+from focus.db.settings import upsert_setting
 
 router = APIRouter()
 
@@ -61,7 +62,7 @@ async def delete_theme(theme_id: str, _db=Depends(get_db)):
         raise HTTPException(409, "Built-in themes cannot be deleted")
     await db_themes.delete_theme(_db, theme_id)
     if await db_themes.get_setting(_db, db_themes.DARK_SLOT_KEY) == theme_id:
-        await db_themes.set_setting(_db, db_themes.DARK_SLOT_KEY, db_themes.BUILTIN_SLATE_ID)
+        await upsert_setting(_db, db_themes.DARK_SLOT_KEY, db_themes.BUILTIN_SLATE_ID)
     if await db_themes.get_setting(_db, db_themes.LIGHT_SLOT_KEY) == theme_id:
-        await db_themes.set_setting(_db, db_themes.LIGHT_SLOT_KEY, db_themes.BUILTIN_LIGHT_ID)
+        await upsert_setting(_db, db_themes.LIGHT_SLOT_KEY, db_themes.BUILTIN_LIGHT_ID)
     await _db.commit()

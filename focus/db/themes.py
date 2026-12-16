@@ -6,6 +6,7 @@ import uuid
 import aiosqlite
 
 from focus.core.clock import now_iso
+from focus.db.settings import upsert_setting
 
 BUILTIN_SLATE_ID = "builtin-slate"
 BUILTIN_MIDNIGHT_ID = "builtin-midnight"
@@ -256,11 +257,7 @@ async def get_setting(db: aiosqlite.Connection, key: str, default: str | None = 
     return row["value"] if row else default
 
 
-async def set_setting(db: aiosqlite.Connection, key: str, value: str) -> None:
-    await db.execute(
-        "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (key, value),
-    )
+set_setting = upsert_setting
 
 
 async def get_theme_state(db: aiosqlite.Connection) -> dict:

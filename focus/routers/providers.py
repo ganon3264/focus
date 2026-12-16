@@ -159,23 +159,17 @@ async def fetch_models(body: FetchModelsRequest, _db=Depends(get_db)):
         raise HTTPException(500, f"Failed to fetch models: {str(e)}")
 
 
-async def _fetch_or_endpoints(model: str) -> list:
-    """Fetch OpenRouter endpoints for a model. Returns list of endpoint dicts."""
-    resp = await shared_client().get(
-        f"https://openrouter.ai/api/v1/models/{model}/endpoints",
-        timeout=10,
-    )
-    if resp.status_code == 404:
-        return []
-    resp.raise_for_status()
-    return resp.json().get("data", {}).get("endpoints", [])
-
-
 @router.get("/openrouter/endpoints/{model:path}")
 async def get_openrouter_endpoints(model: str):
     try:
-        endpoints = await _fetch_or_endpoints(model)
-        return {"data": {"endpoints": endpoints}}
+        resp = await shared_client().get(
+            f"https://openrouter.ai/api/v1/models/{model}/endpoints",
+            timeout=10,
+        )
+        if resp.status_code == 404:
+            return {"data": {"endpoints": []}}
+        resp.raise_for_status()
+        return {"data": {"endpoints": resp.json().get("data", {}).get("endpoints", [])}}
     except Exception as e:
         logger.exception("Failed to fetch openrouter endpoints for model %s", model)
         raise HTTPException(500, f"Failed to fetch endpoints: {str(e)}")

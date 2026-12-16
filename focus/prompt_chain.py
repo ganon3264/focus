@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import re
 from typing import Any
 
@@ -8,8 +7,6 @@ from focus.core.macros import MACRO_MAX_PASSES, apply_macros, variable_group_nam
 from focus.core.media import load_media
 from focus.core.regex_scripts import apply_to_prompt_history
 from focus.core.tracked_fields import TRACKED_FIELDS
-
-logger = logging.getLogger("focus.prompt_chain")
 
 MEDIA_PATTERN = re.compile(r"\{\{media:(\d+)\}\}")
 

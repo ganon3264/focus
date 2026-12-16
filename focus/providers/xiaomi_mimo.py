@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from .base import MODEL_FETCH_HTTP_TIMEOUT, models_from_payload, shared_client
 from .config import ProviderConfig
-from .openai_compat import OpenAICompatProvider
+from .openai_compat import OpenAICompatProvider, apply_thinking_toggle
 from .profile import ProviderProfile
 
 MIMO_BASE_URL = "https://api.xiaomimimo.com/v1"
@@ -60,16 +60,7 @@ class XiaomiMiMoProvider(OpenAICompatProvider):
         return models_from_payload(resp.json())
 
     async def stream_complete(self, messages: list[dict], **kwargs):
-        include_reasoning = kwargs.pop("include_reasoning", None)
-        kwargs.pop("reasoning_effort", None)
-        kwargs.pop("preserve_thinking", None)
-
-        extra_body = kwargs.get("extra_body", {})
-        if include_reasoning is True:
-            extra_body["thinking"] = {"type": "enabled"}
-        elif include_reasoning is False:
-            extra_body["thinking"] = {"type": "disabled"}
-        kwargs["extra_body"] = extra_body
+        apply_thinking_toggle(kwargs)
 
         async for chunk in super().stream_complete(messages, **kwargs):
             yield chunk

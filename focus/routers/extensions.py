@@ -10,7 +10,7 @@ from pydantic import BaseModel
 import focus.db.extensions as ext_db
 from focus.core.database import get_db
 from focus.extensions.loader import find_extension, get_all_extensions, reload_extensions
-from focus.extensions.runner import apply_actions, build_envelope, run_extension
+from focus.extensions.runner import apply_actions, build_envelope, collect_secrets, run_extension
 
 router = APIRouter()
 
@@ -101,15 +101,6 @@ class TestRequest(BaseModel):
 _DEFAULT_TEST_TEXT = "Hello from the audio.cpp TTS test."
 
 
-async def _collect_secrets(db: Connection, names: list[str]) -> dict[str, str]:
-    if not names:
-        return {}
-    placeholders = ",".join("?" * len(names))
-    async with db.execute(f"SELECT name, value FROM secrets WHERE name IN ({placeholders})", names) as cur:
-        rows = await cur.fetchall()
-    return {row["name"]: row["value"] for row in rows}
-
-
 @router.post("/extensions/{name}/test")
 async def test_extension(name: str, body: TestRequest, db: Connection = Depends(get_db)):
     """Run an extension against a synthetic sample message.
@@ -131,7 +122,7 @@ async def test_extension(name: str, body: TestRequest, db: Connection = Depends(
     if body.config:
         config.update({k: v for k, v in body.config.items() if k in config})
 
-    secrets = await _collect_secrets(db, spec.secrets)
+    secrets = await collect_secrets(db, spec.secrets)
 
     envelope = {
         "extension": {"name": spec.name, "description": spec.description},

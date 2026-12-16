@@ -10,7 +10,7 @@ from starlette.background import BackgroundTask
 import focus.crud as crud
 import focus.db as db
 from focus.core.database import get_db
-from focus.core.media import asset_url, tool_image_url
+from focus.core.media import asset_url
 from focus.core.models import ChatCreate, MessageEdit
 from focus.core.paths import ATTACHMENTS_DIR
 from focus.core.retry import RetryConfig
@@ -44,13 +44,9 @@ async def create_chat(body: ChatCreate, _db=Depends(get_db)):
 @router.get("/")
 @router.get("")
 async def list_chats(_db=Depends(get_db)):
-    query = """
+    query = f"""
         SELECT c.*,
-               (SELECT mv.content
-                FROM messages m
-                JOIN message_variants mv ON m.id = mv.message_id AND m.active_index = mv.variant_index
-                WHERE m.chat_id = c.id
-                ORDER BY m.position DESC LIMIT 1) as last_message
+               {crud.LAST_MESSAGE_SQL}
         FROM chats c WHERE c.is_deleted = 0 ORDER BY c.updated_at DESC
     """
     async with _db.execute(query) as cur:
@@ -59,16 +55,12 @@ async def list_chats(_db=Depends(get_db)):
 
 @router.get("/trash")
 async def list_trashed_chats(_db=Depends(get_db)):
-    query = """
+    query = f"""
         SELECT c.*,
                ch.name as character_name,
                ch.image_path as character_image,
                p.name as persona_name,
-               (SELECT mv.content
-                FROM messages m
-                JOIN message_variants mv ON m.id = mv.message_id AND m.active_index = mv.variant_index
-                WHERE m.chat_id = c.id
-                ORDER BY m.position DESC LIMIT 1) as last_message
+               {crud.LAST_MESSAGE_SQL}
         FROM chats c
         LEFT JOIN characters ch ON ch.id = c.character_id
         LEFT JOIN personas p ON p.id = c.persona_id
@@ -176,23 +168,7 @@ async def get_message(chat_id: str, message_id: str, _db=Depends(get_db)):
     ) as cur:
         tool_calls_rows = await cur.fetchall()
 
-    tool_calls = []
-    for tc_row in tool_calls_rows:
-        tc = dict(tc_row)
-        tool_calls.append({
-            "id": tc["id"],
-            "type": "function",
-            "function": {
-                "name": tc["tool_name"],
-                "arguments": tc["arguments"],
-            },
-            "result": tc["result"],
-            "is_error": bool(tc["is_error"]),
-            "image_data": (
-                tool_image_url(tc['result_image_path']) if tc.get("result_image_path")
-                else None
-            ),
-        })
+    tool_calls = [crud.tool_call_payload(dict(tc_row)) for tc_row in tool_calls_rows]
 
     try:
         vm = json.loads(row["variant_meta"]) if row.get("variant_meta") else {}
@@ -485,20 +461,9 @@ async def _prepare_summary(_db, chat_id: str, body: SummarizeRequest) -> dict:
         raise HTTPException(404, "Chat not found")
     chat = dict(chat_row)
 
-    preset_blocks: list[dict] = []
-    preset_settings: str = "{}"
-    if chat.get("preset_id"):
-        async with _db.execute(
-            "SELECT * FROM preset_blocks WHERE preset_id = ? ORDER BY position, rowid",
-            (chat["preset_id"],),
-        ) as cur:
-            preset_blocks = [dict(r) for r in await cur.fetchall()]
-        async with _db.execute(
-            "SELECT settings_json FROM presets WHERE id = ?", (chat["preset_id"],)
-        ) as cur:
-            preset_row = await cur.fetchone()
-        if preset_row and preset_row["settings_json"]:
-            preset_settings = preset_row["settings_json"]
+    preset_blocks, preset_settings = await crud.get_preset_blocks_and_settings(
+        _db, chat.get("preset_id")
+    )
     cfg = summary_config(preset_blocks, preset_settings)
     if not cfg["active"]:
         raise HTTPException(400, "Summary is disabled for this preset")

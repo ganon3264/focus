@@ -540,20 +540,9 @@ async def get_prompt_context(
     macros = build_base_macros(char_data, persona)
     macros["_chat_id"] = chat_id
 
-    preset_blocks: list[dict] = []
-    preset_settings: str = "{}"
-    if chat["preset_id"]:
-        async with db.execute(
-            "SELECT * FROM preset_blocks WHERE preset_id = ? ORDER BY position, rowid",
-            (chat["preset_id"],),
-        ) as cur:
-            preset_blocks = [dict(r) for r in await cur.fetchall()]
-        async with db.execute(
-            "SELECT settings_json FROM presets WHERE id = ?", (chat["preset_id"],)
-        ) as cur:
-            preset_row = await cur.fetchone()
-        if preset_row and preset_row["settings_json"]:
-            preset_settings = preset_row["settings_json"]
+    preset_blocks, preset_settings = await crud.get_preset_blocks_and_settings(
+        db, chat["preset_id"]
+    )
 
     history, asst_msg_id, next_variant_index = await _get_history(
         db, chat_id, regenerate, up_to_position=up_to_position,

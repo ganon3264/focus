@@ -103,7 +103,7 @@ async def build_envelope(
     if config_overrides:
         config.update({k: v for k, v in config_overrides.items() if k in config})
 
-    secrets = await _collect_secrets(db, spec.secrets)
+    secrets = await collect_secrets(db, spec.secrets)
 
     target_out = {
         "message_id": target["id"],
@@ -143,7 +143,7 @@ async def build_envelope(
     return envelope, target, chat
 
 
-async def _collect_secrets(db: aiosqlite.Connection, names: list[str]) -> dict[str, str]:
+async def collect_secrets(db: aiosqlite.Connection, names: list[str]) -> dict[str, str]:
     if not names:
         return {}
     placeholders = ",".join("?" * len(names))

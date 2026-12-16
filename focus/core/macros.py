@@ -372,7 +372,7 @@ def _walk(
                     i = token_end
                     continue
                 i = token_end
-                out.append(_walk_unknown(chunk[j:token_end], warned, substitute))
+                out.append(_walk_unknown(chunk[j:token_end], substitute))
                 continue
 
             token_end = _token_end(chunk, j)
@@ -387,7 +387,7 @@ def _walk(
     return "".join(out)
 
 
-def _walk_unknown(token: str, warned: set[str], substitute: bool) -> str:
+def _walk_unknown(token: str, substitute: bool) -> str:
     """A `{{setvar::key}}` opener with no value: not an assignment, not a
     scoped block — leave it to the unknown-macro path."""
     return "" if substitute else token

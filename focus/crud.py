@@ -1,5 +1,4 @@
 import json
-import logging
 
 import aiosqlite
 
@@ -7,7 +6,30 @@ from focus.core import search
 from focus.core.card_parser import safe_load_card
 from focus.core.media import asset_url, tool_image_url
 
-logger = logging.getLogger("focus.crud")
+LAST_MESSAGE_SQL = (
+    "(SELECT mv.content "
+    "FROM messages m "
+    "JOIN message_variants mv ON m.id = mv.message_id AND m.active_index = mv.variant_index "
+    "WHERE m.chat_id = c.id "
+    "ORDER BY m.position DESC LIMIT 1) as last_message"
+)
+
+
+def tool_call_payload(tc: dict) -> dict:
+    return {
+        "id": tc["id"],
+        "type": "function",
+        "function": {
+            "name": tc["tool_name"],
+            "arguments": tc["arguments"],
+        },
+        "result": tc["result"],
+        "is_error": bool(tc["is_error"]),
+        "image_data": (
+            tool_image_url(tc["result_image_path"]) if tc.get("result_image_path") else None
+        ),
+    }
+
 
 async def _fetch_by_ids(db: aiosqlite.Connection, sql: str, ids: list, chunk_size: int = 900) -> list:
     rows = []
@@ -131,6 +153,27 @@ async def get_preset_blocks(db: aiosqlite.Connection, preset_id: str | None) -> 
     return await load_entity_blocks(db, "preset_blocks", "preset_id", preset_id)
 
 
+async def get_preset_blocks_and_settings(
+    db: aiosqlite.Connection, preset_id: str | None
+) -> tuple[list[dict], str]:
+    blocks: list[dict] = []
+    settings_json = "{}"
+    if not preset_id:
+        return blocks, settings_json
+    async with db.execute(
+        "SELECT * FROM preset_blocks WHERE preset_id = ? ORDER BY position, rowid",
+        (preset_id,),
+    ) as cur:
+        blocks = [dict(r) for r in await cur.fetchall()]
+    async with db.execute(
+        "SELECT settings_json FROM presets WHERE id = ?", (preset_id,)
+    ) as cur:
+        preset_row = await cur.fetchone()
+    if preset_row and preset_row["settings_json"]:
+        settings_json = preset_row["settings_json"]
+    return blocks, settings_json
+
+
 async def get_preset(db: aiosqlite.Connection, preset_id: str) -> dict | None:
     if not preset_id:
         return None
@@ -229,23 +272,7 @@ async def get_chat_messages(db: aiosqlite.Connection, chat_id: str) -> list[dict
         m["segments"] = render_message_segments(m["content"], m["variant_meta"], m.get("segments_json"))
         tcs = tool_calls_by_variant.get(m["variant_id"], [])
         if tcs:
-            m["tool_calls"] = [
-                {
-                    "id": tc["id"],
-                    "type": "function",
-                    "function": {
-                        "name": tc["tool_name"],
-                        "arguments": tc["arguments"],
-                    },
-                    "result": tc["result"],
-                    "is_error": bool(tc["is_error"]),
-                    "image_data": (
-                        tool_image_url(tc['result_image_path']) if tc.get("result_image_path")
-                        else None
-                    ),
-                }
-                for tc in tcs
-            ]
+            m["tool_calls"] = [tool_call_payload(tc) for tc in tcs]
 
     return messages
 
@@ -368,15 +395,11 @@ async def get_chats_sidebar(
 ) -> dict:
     """One page of sidebar chats plus pagination metadata (page is clamped)."""
     page_size = max(1, min(page_size, CHAT_PAGE_SIZE_MAX))
-    query_base = """
+    query_base = f"""
         SELECT c.*,
                p.name as persona_name,
                p.avatar_path as persona_avatar,
-               (SELECT mv.content
-                FROM messages m
-                JOIN message_variants mv ON m.id = mv.message_id AND m.active_index = mv.variant_index
-                WHERE m.chat_id = c.id
-                ORDER BY m.position DESC LIMIT 1) as last_message
+               {LAST_MESSAGE_SQL}
         FROM chats c
         LEFT JOIN personas p ON p.id = c.persona_id
     """

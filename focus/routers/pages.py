@@ -64,6 +64,21 @@ async def _apply_display_regex(db: aiosqlite.Connection, chat_id: str, messages:
         await apply_to_display_messages(messages, scripts)
 
 
+async def _chat_context(db: aiosqlite.Connection, chat_id: str):
+    char = None
+    persona = None
+    preset_blocks: list[dict] = []
+    async with db.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)) as cur:
+        chat_row = await cur.fetchone()
+    if chat_row:
+        chat = dict(chat_row)
+        char = await crud.get_character(db, chat.get("character_id"))
+        persona = await crud.get_persona(db, chat.get("persona_id"))
+        preset = await crud.get_preset(db, chat.get("preset_id"))
+        preset_blocks = preset["blocks"] if preset else []
+    return char, persona, preset_blocks
+
+
 templates = Jinja2Templates(directory="templates")
 if isinstance(templates.env.loader, FileSystemLoader):
     templates.env.loader.searchpath.append(str(Path("partials").resolve()))
@@ -319,18 +334,7 @@ async def message_list_partial(
     db: aiosqlite.Connection = Depends(get_db),
 ):
     messages = await crud.get_lineage_messages(db, chat_id)
-
-    char = None
-    persona = None
-    preset_blocks = []
-    async with db.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)) as cur:
-        chat_row = await cur.fetchone()
-    if chat_row:
-        chat = dict(chat_row)
-        char = await crud.get_character(db, chat.get("character_id"))
-        persona = await crud.get_persona(db, chat.get("persona_id"))
-        preset = await crud.get_preset(db, chat.get("preset_id"))
-        preset_blocks = preset["blocks"] if preset else []
+    char, persona, preset_blocks = await _chat_context(db, chat_id)
 
     _resolve_macros_for_display(messages, char, persona, preset_blocks)
     await _apply_display_regex(db, chat_id, messages)
@@ -380,20 +384,9 @@ async def single_message_partial(
     messages = await crud.get_chat_messages(db, chat_id)
     message = next((m for m in messages if m["id"] == message_id), None)
     if not message:
-        from fastapi import HTTPException
         raise HTTPException(404, "Message not found")
 
-    char = None
-    persona = None
-    preset_blocks = []
-    async with db.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)) as cur:
-        chat_row = await cur.fetchone()
-    if chat_row:
-        chat = dict(chat_row)
-        char = await crud.get_character(db, chat.get("character_id"))
-        persona = await crud.get_persona(db, chat.get("persona_id"))
-        preset = await crud.get_preset(db, chat.get("preset_id"))
-        preset_blocks = preset["blocks"] if preset else []
+    char, persona, preset_blocks = await _chat_context(db, chat_id)
 
     _resolve_macros_for_display([message], char, persona, preset_blocks)
     await _apply_display_regex(db, chat_id, [message])
@@ -476,8 +469,6 @@ async def regex_script_item_partial(
     open: bool = Query(False),
     db: aiosqlite.Connection = Depends(get_db),
 ):
-    from fastapi import HTTPException
-
     script = await regex_db.get_script(db, script_id)
     if not script:
         raise HTTPException(404, "Regex script not found")
@@ -710,7 +701,6 @@ async def prompt_arranger_block_partial(
     blocks = await crud.get_preset_blocks(db, preset_id)
     block = next((b for b in blocks if b["id"] == block_id), None)
     if not block:
-        from fastapi import HTTPException
         raise HTTPException(404, "Block not found")
 
     counts = await crud.get_counts(db, character_id or None, persona_id or None)
@@ -831,8 +821,6 @@ async def character_card_partial(
     current_character_id: str = "",
     db: aiosqlite.Connection = Depends(get_db),
 ):
-    from fastapi import HTTPException
-
     char = await crud.get_character(db, char_id)
     if not char:
         raise HTTPException(status_code=404)
@@ -858,8 +846,6 @@ async def character_greeting_partial(
     greeting_idx: int = Form(0),
     db: aiosqlite.Connection = Depends(get_db),
 ):
-    from fastapi import HTTPException
-
     if greetings_json is None:
         char = await crud.get_character(db, char_id)
         if not char:
@@ -920,8 +906,6 @@ async def char_block_partial(
     block_id: str,
     db: aiosqlite.Connection = Depends(get_db),
 ):
-    from fastapi import HTTPException
-
     async with db.execute(
         "SELECT * FROM char_blocks WHERE id = ? AND character_id = ?", (block_id, char_id)
     ) as cur:
@@ -944,8 +928,6 @@ async def persona_modal_card_partial(
     current_persona_id: str = "",
     db: aiosqlite.Connection = Depends(get_db),
 ):
-    from fastapi import HTTPException
-
     p = await crud.get_persona(db, persona_id)
     if not p:
         raise HTTPException(status_code=404)

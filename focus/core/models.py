@@ -34,15 +34,6 @@ class ProviderCreate(BaseModel):
     config: dict[str, Any] = Field(default_factory=dict)
 
 
-class ProviderOut(BaseModel):
-    id: str
-    name: str
-    type: str
-    base_url: str | None
-    model: str
-    created_at: str
-
-
 class CharBlockCreate(BaseModel):
     name: str
     content: str = ""
@@ -98,14 +89,6 @@ class BlockType(StrEnum):
     user_persona = "user_persona"
     summary = "summary"
     variable = "variable"
-
-
-SENTINEL_TYPES = {
-    BlockType.chat_history,
-    BlockType.char_description,
-    BlockType.char_personality,
-    BlockType.char_blocks,
-}
 
 
 class PresetUpdate(BaseModel):
