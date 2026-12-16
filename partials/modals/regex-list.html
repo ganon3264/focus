@@ -1,47 +1,30 @@
 {% from "macros.html" import icon_plus, empty_state %}
+{% macro regex_group(label, scope, scripts, empty_text, scope_id=none) %}
+<div class="regex-group">
+  <div class="rail">
+    <span>{{ label }}</span>
+    <span class="rail-actions flush">
+      <button
+        type="button"
+        class="btn create sm"
+        onclick="createRegexScript('{{ scope }}', {{ ("'" ~ scope_id ~ "'") if scope_id else 'null' }})"
+      >
+        {{ icon_plus(12) }} Add
+      </button>
+    </span>
+  </div>
+  <div class="regex-sortable" data-ui="regex-sortable" data-scope="{{ scope }}"{% if scope_id %} data-scope-id="{{ scope_id }}"{% endif %}>
+    {% for script in scripts %}{% include "modals/regex-item.html" %}{% endfor %}
+    {% if not scripts %}
+    {{ empty_state(empty_text) }}
+    {% endif %}
+  </div>
+</div>
+{% endmacro %}
 <div data-preset-id="{{ preset_id or '' }}">
-  <div class="regex-group">
-    <div class="rail">
-      <span>Global</span>
-      <span class="rail-actions flush">
-        <button
-          type="button"
-          class="btn create sm"
-          onclick="createRegexScript('global', null)"
-        >
-          {{ icon_plus(12) }} Add
-        </button>
-      </span>
-    </div>
-    <div class="regex-sortable" data-ui="regex-sortable" data-scope="global">
-      {% for script in global_scripts %}{% include "modals/regex-item.html" %}{% endfor %}
-      {% if not global_scripts %}
-      {{ empty_state('No global scripts.') }}
-      {% endif %}
-    </div>
-  </div>
-
+  {{ regex_group('Global', 'global', global_scripts, 'No global scripts.') }}
   {% if preset_id %}
-  <div class="regex-group">
-    <div class="rail">
-      <span>Preset — {{ preset_name }}</span>
-      <span class="rail-actions flush">
-        <button
-          type="button"
-          class="btn create sm"
-          onclick="createRegexScript('preset', '{{ preset_id }}')"
-        >
-          {{ icon_plus(12) }} Add
-        </button>
-      </span>
-    </div>
-    <div class="regex-sortable" data-ui="regex-sortable" data-scope="preset" data-scope-id="{{ preset_id }}">
-      {% for script in preset_scripts %}{% include "modals/regex-item.html" %}{% endfor %}
-      {% if not preset_scripts %}
-      {{ empty_state('No scripts for this preset.') }}
-      {% endif %}
-    </div>
-  </div>
+  {{ regex_group('Preset — ' ~ preset_name, 'preset', preset_scripts, 'No scripts for this preset.', scope_id=preset_id) }}
   {% else %}
   {{ empty_state('Select a preset to manage preset-scoped scripts.') }}
   {% endif %}

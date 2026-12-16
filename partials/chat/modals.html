@@ -141,7 +141,7 @@ content_style='height:85vh;', overlay_class='modal-bands-shell') %}
             ('chat_history', 'Chat History', ''),
             ('summary', 'Summary', ", 'Summary', window.SUMMARY_DEFAULT_TEMPLATE"),
           ] %}
-          <button type="button" class="btn sm justify-start" @click="open = false; addBlock($el.closest('[data-preset-id]').dataset.presetId, '{{ type }}', $el{{ suffix }})">{{ label }}</button>
+          <button type="button" class="btn sm justify-start" @click="open = false; addBlock($el.closest('[data-preset-id]').dataset.presetId, '{{ type }}'{{ suffix }})">{{ label }}</button>
           {% endfor %}
         </div>
       </div>

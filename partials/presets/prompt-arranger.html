@@ -174,6 +174,18 @@ dirty_label='summary settings') %}
   if (!window._arrangerScriptsLoaded) {
     window._arrangerScriptsLoaded = true;
 
+    const arrangerBlockRef = function (el) {
+      const item = el
+        ? el.matches('[data-ui="arranger-item"]')
+          ? el
+          : el.closest('[data-ui="arranger-item"]')
+        : null;
+      return {
+        presetId: item ? item.dataset.presetId : '',
+        blockId: item ? item.dataset.blockId : '',
+      };
+    };
+
     window.refreshSingleBlock = function (presetId, blockId) {
       var url = '/partials/prompt-arranger/' + presetId + '/block/' + blockId;
       var params = new URLSearchParams();
@@ -189,7 +201,7 @@ dirty_label='summary settings') %}
       });
     };
 
-    window.addBlock = function (pid, type, btn, nameOverride = null, contentOverride = '') {
+    window.addBlock = function (pid, type, nameOverride = null, contentOverride = '') {
       if (!pid) return;
       type = type || 'text';
       let name = nameOverride || type;
@@ -256,9 +268,7 @@ dirty_label='summary settings') %}
     };
 
     window.uploadBlockMedia = function (input) {
-      const item = input.closest('[data-ui="arranger-item"]');
-      const presetId = item ? item.dataset.presetId : '';
-      const blockId = item ? item.dataset.blockId : '';
+      const { presetId, blockId } = arrangerBlockRef(input);
       if (!presetId || !blockId || !input.files || !input.files[0]) return;
       const formData = new FormData();
       formData.append('file', input.files[0]);
@@ -273,9 +283,7 @@ dirty_label='summary settings') %}
     window.deleteBlockMedia = function (el) {
       const container = el.closest ? el.closest('[data-image-id]') : null;
       const imageId = container ? container.dataset.imageId : '';
-      const item = container ? container.closest('[data-ui="arranger-item"]') : null;
-      const presetId = item ? item.dataset.presetId : '';
-      const blockId = item ? item.dataset.blockId : '';
+      const { presetId, blockId } = arrangerBlockRef(container);
       if (!presetId || !blockId || !imageId) return;
       hxJson(api.presetBlockImage(presetId, blockId, imageId), 'DELETE').then(function () {
         refreshSingleBlock(presetId, blockId);
@@ -283,18 +291,14 @@ dirty_label='summary settings') %}
     };
 
     window.handleArrangerBlockUpdate = function (el, payload) {
-      const item = el.matches('[data-ui="arranger-item"]') ? el : el.closest('[data-ui="arranger-item"]');
-      const presetId = item ? item.dataset.presetId : '';
-      const blockId = item ? item.dataset.blockId : '';
+      const { presetId, blockId } = arrangerBlockRef(el);
       if (!presetId || !blockId) return;
       hxJson(api.presetBlock(presetId, blockId), 'PATCH', payload)
         .then(() => refreshSingleBlock(presetId, blockId));
     };
 
     window.handleArrangerBlockDelete = function (el) {
-      const item = el.matches('[data-ui="arranger-item"]') ? el : el.closest('[data-ui="arranger-item"]');
-      const presetId = item ? item.dataset.presetId : '';
-      const blockId = item ? item.dataset.blockId : '';
+      const { presetId, blockId } = arrangerBlockRef(el);
       if (!presetId || !blockId) return;
       window.customConfirm('Delete block?', function () {
         hxJson(api.presetBlock(presetId, blockId), 'DELETE').then((r) => {
@@ -303,8 +307,5 @@ dirty_label='summary settings') %}
       });
     };
 
-    window.promptDeleteBlock = function (btn) {
-      window.handleArrangerBlockDelete(btn);
-    };
   }
 </script>

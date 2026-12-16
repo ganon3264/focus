@@ -1,5 +1,20 @@
-{% from "macros.html" import role_select, custom_select, icon_plus, icon_close, icon_chevron_right,
-media_thumbnail, hint_tooltip, icon_sliders, in_chat_controls, toggle, verb_slot %}
+{% from "macros.html" import role_select, icon_plus, icon_close,
+media_thumbnail, icon_sliders, in_chat_controls, toggle, verb_slot %}
+{% set role_onchange = "handleArrangerBlockUpdate($el.closest('[data-ui=arranger-item]'), {role:$event.target.value})" %}
+{% macro block_preview(content, field, empty_text, extra_classes='', label='') %}
+<div
+  class="well preview-out{{ ' ' ~ extra_classes if extra_classes else '' }}"
+  role="button"
+  tabindex="0"
+  onclick="openBlockModal(this, '{{ field }}')"
+>{% if label %}<span class="row-label">{{ label }}</span> {% endif %}{% if content %}{{ content[:80] }}{% if content | length > 80 %}…{% endif %}{% else %}<span class="note">{{ empty_text }}</span>{% endif %}</div>
+{% endmacro %}
+{% set block_notes = {
+  'char_description': ('Character description is injected automatically', 'char_attachments'),
+  'char_personality': ('Character personality is injected automatically', 'char_attachments'),
+  'chat_history': ('Chat messages are inserted at this position', ''),
+  'user_persona': ('User persona description is injected automatically', 'persona_attachments'),
+} %}
 <div
   class="arranger-item{% if not block.enabled %} disabled{% endif %}"
   data-ui="arranger-item"
@@ -43,7 +58,7 @@ media_thumbnail, hint_tooltip, icon_sliders, in_chat_controls, toggle, verb_slot
         class="key sm danger"
         title="Delete"
         aria-label="Delete block"
-        onclick="promptDeleteBlock(this)"
+        onclick="handleArrangerBlockDelete(this)"
       >
         {{ icon_close(14) }}
       </button>
@@ -56,21 +71,11 @@ media_thumbnail, hint_tooltip, icon_sliders, in_chat_controls, toggle, verb_slot
   <div x-show="expanded" x-transition.opacity.duration.200ms class="arranger-expand" style="display: none">
     {% if block.block_type == 'text' %}
     <div class="arranger-body">
-      <div class="arranger-select">{{ role_select(block, 'role-' ~ block.id, "handleArrangerBlockUpdate($el.closest('[data-ui=arranger-item]'), {role:$event.target.value})") }}</div>
+      <div class="arranger-select">{{ role_select(block, 'role-' ~ block.id, role_onchange) }}</div>
       <div class="arranger-preview flex flex-col gap-1">
-        <div
-          class="well preview-out"
-          role="button"
-          tabindex="0"
-          onclick="openBlockModal(this, 'content')"
-        >{{ block.content[:80] }}{% if block.content | length > 80 %}…{% endif %}{% if not block.content %}<span class="note">Empty — click to edit</span>{% endif %}</div>
+        {{ block_preview(block.content, 'content', 'Empty — click to edit') }}
         {% if block.role == 'assistant' %}
-        <div
-          class="well preview-out reasoning-preview"
-          role="button"
-          tabindex="0"
-          onclick="openBlockModal(this, 'reasoning')"
-        >{% if block.reasoning %}<span class="row-label">reasoning</span> {{ block.reasoning[:80] }}{% if block.reasoning | length > 80 %}…{% endif %}{% else %}<span class="note">No reasoning — click to add</span>{% endif %}</div>
+        {{ block_preview(block.reasoning, 'reasoning', 'No reasoning — click to add', 'reasoning-preview', 'reasoning') }}
         {% endif %}
       </div>
     </div>
@@ -92,17 +97,12 @@ media_thumbnail, hint_tooltip, icon_sliders, in_chat_controls, toggle, verb_slot
 
     {% elif block.block_type == 'summary' %}
     <div class="arranger-body">
-      <div class="arranger-select">{{ role_select(block, 'role-' ~ block.id, "handleArrangerBlockUpdate($el.closest('[data-ui=arranger-item]'), {role:$event.target.value})") }}</div>
+      <div class="arranger-select">{{ role_select(block, 'role-' ~ block.id, role_onchange) }}</div>
       <div class="arranger-note arranger-preview flex flex-col gap-1">
         <span class="note">Injected only in chats that have been summarized. Edit to place
         <code>{{ '{{summary}}' }}</code>, <code>{{ '{{summary_messages}}' }}</code> and
         <code>{{ '{{summary_media}}' }}</code>.</span>
-        <div
-          class="well preview-out"
-          role="button"
-          tabindex="0"
-          onclick="openBlockModal(this, 'content')"
-        >{{ block.content[:80] }}{% if block.content | length > 80 %}…{% endif %}{% if not block.content %}<span class="note">Empty — click to edit</span>{% endif %}</div>
+        {{ block_preview(block.content, 'content', 'Empty — click to edit') }}
         <button
           type="button"
           class="btn sm self-start"
@@ -116,24 +116,16 @@ media_thumbnail, hint_tooltip, icon_sliders, in_chat_controls, toggle, verb_slot
     {% else %}
     <div class="arranger-body">
       {% if block.block_type != 'chat_history' %}
-      <div class="arranger-select">{{ role_select(block, 'role-' ~ block.id, "handleArrangerBlockUpdate($el.closest('[data-ui=arranger-item]'), {role:$event.target.value})") }}</div>
+      <div class="arranger-select">{{ role_select(block, 'role-' ~ block.id, role_onchange) }}</div>
       {% endif %}
       <div class="arranger-note flex flex-col gap-1">
-        {% if block.block_type == 'char_description' %}
-        <span class="note">Character description is injected automatically</span>
-        {% if counts and counts.char_attachments > 0 %}<span class="row-meta"
-          >attachments {{ counts.char_attachments }}</span
-        >{% endif %} {% endif %} {% if block.block_type == 'char_personality' %}
-        <span class="note">Character personality is injected automatically</span>
-        {% if counts and counts.char_attachments > 0 %}<span class="row-meta"
-          >attachments {{ counts.char_attachments }}</span
-        >{% endif %} {% endif %} {% if block.block_type == 'chat_history' %}<span class="note"
-          >Chat messages are inserted at this position</span
-        >{% endif %} {% if block.block_type == 'user_persona' %}
-        <span class="note">User persona description is injected automatically</span>
-        {% if counts and counts.persona_attachments > 0 %}<span class="row-meta"
-          >attachments {{ counts.persona_attachments }}</span
-        >{% endif %} {% endif %}
+        {% if block.block_type in block_notes %}
+        {% set note_text, media_key = block_notes[block.block_type] %}
+        <span class="note">{{ note_text }}</span>
+        {% if media_key and counts and counts[media_key] > 0 %}
+        <span class="row-meta">attachments {{ counts[media_key] }}</span>
+        {% endif %}
+        {% endif %}
       </div>
     </div>
 

@@ -2,7 +2,7 @@
    "Character Blocks" sentinel sits. The list follows the prompt arranger's
    anatomy (grip drags, title group expands, trailing keys toggle/delete), and
    every edit saves immediately — this modal has no Save verb by design. #}
-{% from "macros.html" import role_select, custom_select, icon_plus, icon_close, expand_key, media_thumbnail, hint_tooltip, toggle %}
+{% from "macros.html" import role_select, icon_plus, icon_close, expand_key, media_thumbnail, toggle %}
 <div
   class="arranger-item{% if not block.enabled %} disabled{% endif %}"
   data-ui="char-block"
