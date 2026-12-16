@@ -258,8 +258,11 @@ def extract_setvars(text: str, macros: dict[str, str]) -> str:
 # `{{#if}}` is ST's whitespace-preserving flag (and coincidentally what
 # Handlebars authors write); it parses as the same block.
 _IF_OPEN = re.compile(r"\{\{\s*(?P<flag>#)?\s*if\s+", re.IGNORECASE)
-_IF_CLOSE = re.compile(r"\{\{\s*/\s*if\s*\}\}", re.IGNORECASE)
-_IF_ELSE = re.compile(r"\{\{\s*else\s*\}\}", re.IGNORECASE)
+_IF_TOKEN = re.compile(
+    r"\{\{\s*(?:(?P<close>/\s*if)\s*\}\}|(?P<else>else)\s*\}\}|(?P<open>#?\s*if)\s+)",
+    re.IGNORECASE,
+)
+MAX_IF_DEPTH = 64
 # ST's falsy list, verbatim: a flag stored as "0"/"off"/"no" must not
 # read as true the way a non-empty string would.
 _FALSY = {"", "false", "0", "off", "no"}
@@ -288,30 +291,34 @@ def _token_end(text: str, start: int) -> int | None:
     return None
 
 
-def _scan_if_block(text: str, start: int) -> tuple | None:
-    """Span of the ``{{/if}}`` matching an opener whose token ends at *start*.
+def _if_spans(text: str) -> dict[int, tuple | None]:
+    """Pair every ``{{if}}`` opener in *text* with its ``{{else}}``/``{{/if}}``.
 
-    Returns ``(else_span, close_start, close_end)`` where *else_span* is the
-    top-level ``{{else}}`` (or ``None``), or ``None`` without a closing tag.
+    One linear pass: each opener maps to ``(else_span, close_start, close_end)``
+    or ``None`` when no closing tag exists.
     """
-    depth = 0
-    else_span = None
-    i = start
+    spans: dict[int, tuple | None] = {}
+    stack: list[list] = []
+    pos = 0
     while True:
-        found = [m for m in (_IF_OPEN.search(text, i), _IF_CLOSE.search(text, i), _IF_ELSE.search(text, i)) if m]
-        if not found:
-            return None
-        m = min(found, key=lambda x: x.start())
-        if m.re is _IF_OPEN:
-            depth += 1
-        elif m.re is _IF_CLOSE:
-            if depth:
-                depth -= 1
-            else:
-                return else_span, m.start(), m.end()
-        elif depth == 0 and else_span is None:
-            else_span = (m.start(), m.end())
-        i = m.end()
+        m = _IF_TOKEN.search(text, pos)
+        if m is None:
+            break
+        pos = m.end()
+        if m.group("open") is not None:
+            stack.append([m.start(), None])
+            token_end = _token_end(text, m.start())
+            if token_end is not None:
+                pos = max(pos, token_end)
+        elif m.group("else") is not None:
+            if stack and stack[-1][1] is None:
+                stack[-1][1] = (m.start(), m.end())
+        elif stack:
+            start, else_span = stack.pop()
+            spans[start] = (else_span, m.start(), m.end())
+    for start, _else_span in stack:
+        spans[start] = None
+    return spans
 
 
 def _eval_condition(cond: str, macros: dict, chat_id: str | None) -> bool:
@@ -335,7 +342,7 @@ def _eval_condition(cond: str, macros: dict, chat_id: str | None) -> bool:
     elif key in macros:
         value = str(macros[key])
     else:
-        value = "" if token else cond
+        value = ""
     truthy = value.strip().lower() not in _FALSY
     return not truthy if negate else truthy
 
@@ -355,75 +362,88 @@ def _walk(
     *substitute* off, plain ``{{…}}`` tokens are left verbatim (conditions only).
     """
     out: list[str] = []
-    i = 0
-    while i < len(text):
-        j = text.find("{{", i)
-        if j < 0:
-            out.append(text[i:])
-            break
-        out.append(text[i:j])
-
-        m_if = _IF_OPEN.match(text, j)
-        if m_if:
-            token_end = _token_end(text, j)
-            if token_end is None:
-                out.append(text[j:])
+    work: list[tuple[str, int, int, dict | None]] = [(text, 0, 0, None)]
+    while work:
+        chunk, i, depth, spans = work.pop()
+        if spans is None:
+            spans = _if_spans(chunk)
+        while i < len(chunk):
+            j = chunk.find("{{", i)
+            if j < 0:
+                out.append(chunk[i:])
                 break
-            found = _scan_if_block(text, token_end)
-            if found is None:
-                if "unclosed" not in warned:
-                    warned.add("unclosed")
-                    logger.warning("Unclosed '{{if}}' stripped from prompt")
-                i = token_end
+            out.append(chunk[i:j])
+
+            m_if = _IF_OPEN.match(chunk, j)
+            if m_if:
+                token_end = _token_end(chunk, j)
+                if token_end is None:
+                    out.append(chunk[j:])
+                    break
+                found = spans.get(j)
+                if found is None:
+                    if "unclosed" not in warned:
+                        warned.add("unclosed")
+                        logger.warning("Unclosed '{{if}}' stripped from prompt")
+                    i = token_end
+                    continue
+                if depth >= MAX_IF_DEPTH:
+                    if "if-depth" not in warned:
+                        warned.add("if-depth")
+                        logger.warning("Nested '{{if}}' exceeds max depth; opener stripped")
+                    i = token_end
+                    continue
+                else_span, close_start, close_end = found
+                body_end = else_span[0] if else_span else close_start
+                alt_start = else_span[1] if else_span else close_start
+                cond = chunk[m_if.end() : token_end - 2]
+                if _eval_condition(cond, macros, chat_id):
+                    branch = chunk[token_end:body_end]
+                else:
+                    branch = chunk[alt_start:close_start]
+                if not m_if.group("flag"):
+                    branch = _scoped_value(branch)
+                if close_end < len(chunk):
+                    work.append((chunk, close_end, depth, spans))
+                if branch:
+                    work.append((branch, 0, depth + 1, None))
+                i = len(chunk)
+                break
+
+            m_scoped = _SCOPED_SETVAR.match(chunk, j)
+            if m_scoped:
+                key = m_scoped.group("key").strip()
+                if key:
+                    body = m_scoped.group("body")
+                    macros[key] = body if m_scoped.group("flag") else _scoped_value(body)
+                i = m_scoped.end()
                 continue
-            else_span, close_start, close_end = found
-            body_end = else_span[0] if else_span else close_start
-            alt_start = else_span[1] if else_span else close_start
-            cond = text[m_if.end() : token_end - 2]
-            if _eval_condition(cond, macros, chat_id):
-                branch = text[token_end:body_end]
+
+            m_inline = _INLINE_SETVAR_OPEN.match(chunk, j)
+            if m_inline:
+                token_end = _token_end(chunk, j)
+                if token_end is None:
+                    out.append(chunk[j:])
+                    break
+                inner = chunk[m_inline.end() : token_end - 2]
+                if "::" in inner:
+                    key, value = inner.split("::", 1)
+                    macros[key.strip()] = value.strip()
+                    i = token_end
+                    continue
+                i = token_end
+                out.append(_walk_unknown(chunk[j:token_end], warned, substitute))
+                continue
+
+            token_end = _token_end(chunk, j)
+            if token_end is None:
+                out.append(chunk[j:])
+                break
+            if substitute:
+                out.append(_resolve_token(chunk[j:token_end], macros, chat_id, warned))
             else:
-                branch = text[alt_start:close_start]
-            if not m_if.group("flag"):
-                branch = _scoped_value(branch)
-            out.append(_walk(branch, macros, chat_id, warned, substitute))
-            i = close_end
-            continue
-
-        m_scoped = _SCOPED_SETVAR.match(text, j)
-        if m_scoped:
-            key = m_scoped.group("key").strip()
-            if key:
-                body = m_scoped.group("body")
-                macros[key] = body if m_scoped.group("flag") else _scoped_value(body)
-            i = m_scoped.end()
-            continue
-
-        m_inline = _INLINE_SETVAR_OPEN.match(text, j)
-        if m_inline:
-            token_end = _token_end(text, j)
-            if token_end is None:
-                out.append(text[j:])
-                break
-            inner = text[m_inline.end() : token_end - 2]
-            if "::" in inner:
-                key, value = inner.split("::", 1)
-                macros[key.strip()] = value.strip()
-                i = token_end
-                continue
+                out.append(chunk[j:token_end])
             i = token_end
-            out.append(_walk_unknown(text[j:token_end], warned, substitute))
-            continue
-
-        token_end = _token_end(text, j)
-        if token_end is None:
-            out.append(text[j:])
-            break
-        if substitute:
-            out.append(_resolve_token(text[j:token_end], macros, chat_id, warned))
-        else:
-            out.append(text[j:token_end])
-        i = token_end
     return "".join(out)
 
 

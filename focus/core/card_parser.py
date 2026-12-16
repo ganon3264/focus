@@ -19,6 +19,7 @@ logger = logging.getLogger("focus.card_parser")
 
 _CHARA_KEYWORDS = {"chara", "Chara"}
 _CCV3_KEYWORD = "ccv3"
+_MAX_ITXT_BYTES = 16 * 1024 * 1024
 
 def _iter_chunks(data: bytes):
     """Yield (chunk_type, chunk_data) for every chunk in a PNG."""
@@ -44,6 +45,23 @@ def _parse_text_chunk(cdata: bytes) -> tuple[str, str] | None:
     )
 
 
+def _decompress_capped(data: bytes, limit: int = _MAX_ITXT_BYTES) -> bytes | None:
+    try:
+        decompressor = zlib.decompressobj()
+        out = decompressor.decompress(data, limit + 1)
+        if len(out) > limit or decompressor.unconsumed_tail:
+            logger.warning("iTXt chunk exceeds %d byte decompression cap, skipping", limit)
+            return None
+        out += decompressor.flush()
+    except zlib.error as e:
+        logger.debug("zlib decompress failed for iTXt chunk: %s", e)
+        return None
+    if len(out) > limit:
+        logger.warning("iTXt chunk exceeds %d byte decompression cap, skipping", limit)
+        return None
+    return out
+
+
 def _parse_itxt_chunk(cdata: bytes) -> tuple[str, str] | None:
     """Parse an iTXt chunk → (keyword, text) or None."""
     null = cdata.find(b"\x00")
@@ -60,10 +78,8 @@ def _parse_itxt_chunk(cdata: bytes) -> tuple[str, str] | None:
     n = rest.find(b"\x00")
     text_bytes = rest[n + 1 :]
     if compression_flag:
-        try:
-            text_bytes = zlib.decompress(text_bytes)
-        except zlib.error as e:
-            logger.debug("zlib decompress failed for iTXt chunk: %s", e)
+        text_bytes = _decompress_capped(text_bytes)
+        if text_bytes is None:
             return None
     return keyword, text_bytes.decode("utf-8", errors="ignore")
 
@@ -223,7 +239,9 @@ def normalise_card(card_json: dict) -> dict:
     preserved as pass-through.  Unknown key-value pairs inside ``extensions``
     are never destroyed.
     """
-    src = card_json.get("data", card_json)
+    src = card_json.get("data")
+    if not isinstance(src, dict):
+        src = card_json
 
     return {
         # Core V1 fields with safe defaults (empty string per spec)
@@ -257,6 +275,15 @@ def normalise_card(card_json: dict) -> dict:
     }
 
 
+def _card_log_name(row, log_name: str | None) -> str:
+    if log_name is not None:
+        return log_name
+    try:
+        return f"{row['id']} ({row['name']})"
+    except (KeyError, IndexError, TypeError):
+        return "?"
+
+
 def safe_load_card(row, *, log_name: str | None = None) -> dict | None:
     """Parse and normalise the `card_json` field from a DB row or dict.
 
@@ -272,12 +299,15 @@ def safe_load_card(row, *, log_name: str | None = None) -> dict | None:
     if not raw:
         return None
     try:
-        return normalise_card(json.loads(raw))
+        parsed = json.loads(raw)
     except (json.JSONDecodeError, TypeError, ValueError) as e:
-        if log_name is None:
-            try:
-                log_name = f"{row['id']} ({row['name']})"
-            except (KeyError, IndexError, TypeError):
-                log_name = "?"
-        logger.warning("Corrupted card_json for %s: %s", log_name, e)
+        logger.warning("Corrupted card_json for %s: %s", _card_log_name(row, log_name), e)
+        return None
+    if not isinstance(parsed, dict):
+        logger.warning("Corrupted card_json for %s: expected a JSON object", _card_log_name(row, log_name))
+        return None
+    try:
+        return normalise_card(parsed)
+    except (AttributeError, TypeError, ValueError) as e:
+        logger.warning("Corrupted card_json for %s: %s", _card_log_name(row, log_name), e)
         return None

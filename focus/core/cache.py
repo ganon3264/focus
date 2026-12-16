@@ -21,13 +21,23 @@ class TTLCache:
     def __init__(self, ttl: int = DEFAULT_CACHE_TTL):
         self._data: dict[str, object] = {}
         self._times: dict[str, float] = {}
-        self._lock = asyncio.Lock()
+        self._loop = None
+        self._lock: asyncio.Lock | None = None
         self._inflight: dict[str, asyncio.Task] = {}
+        self._generation: dict[str, int] = {}
         self._ttl = ttl
+
+    def _get_lock(self) -> asyncio.Lock:
+        loop = asyncio.get_running_loop()
+        if self._loop is not loop:
+            self._loop = loop
+            self._lock = asyncio.Lock()
+            self._inflight = {}
+        return self._lock
 
     async def get(self, key: str):
         """Return cached value if fresh, else None."""
-        async with self._lock:
+        async with self._get_lock():
             ts = self._times.get(key, 0.0)
             if key in self._data and time.monotonic() - ts < self._ttl:
                 return self._data[key]
@@ -35,7 +45,7 @@ class TTLCache:
 
     async def set(self, key: str, value):
         """Store value with current timestamp."""
-        async with self._lock:
+        async with self._get_lock():
             self._data[key] = value
             self._times[key] = time.monotonic()
 
@@ -49,7 +59,7 @@ class TTLCache:
 
     async def refresh(self, key: str, factory):
         """Fetch a fresh value even if the cached entry is still fresh."""
-        task = await self._start_fetch(key, factory, background=False)
+        task = await self._start_fetch(key, factory, background=False, replace=True)
         return await asyncio.shield(task)
 
     async def get_stale_while_refresh(self, key: str, factory, *, swallow_errors: bool = False):
@@ -65,7 +75,7 @@ class TTLCache:
         cached = await self.get(key)
         if cached is not None:
             return cached
-        async with self._lock:
+        async with self._get_lock():
             stale = self._data.get(key)
         if stale is None:
             try:
@@ -74,31 +84,34 @@ class TTLCache:
             except Exception as e:
                 if not swallow_errors:
                     raise
-                logger.warning("Background refresh of %r failed: %s", key, e)
+                logger.warning("Initial fetch for %r failed: %s", key, e)
                 return None
         await self._start_fetch(key, factory, background=True)
         return stale
 
-    async def _start_fetch(self, key: str, factory, *, background: bool) -> asyncio.Task:
-        async with self._lock:
+    async def _start_fetch(self, key: str, factory, *, background: bool, replace: bool = False) -> asyncio.Task:
+        async with self._get_lock():
             task = self._inflight.get(key)
-            if task is None:
-                task = asyncio.create_task(self._run_fetch(key, factory))
-                self._inflight[key] = task
+            if task is not None and not replace:
+                return task
+            generation = self._generation.get(key, 0) + 1
+            self._generation[key] = generation
+            task = asyncio.create_task(self._run_fetch(key, factory, generation))
+            self._inflight[key] = task
 
-                def _finished(done, task_key=key, is_background=background):
-                    if self._inflight.get(task_key) is done:
-                        self._inflight.pop(task_key, None)
-                    if not done.cancelled():
-                        exc = done.exception()
-                        if exc is not None and is_background:
-                            logger.warning("Background refresh of %r failed: %s", task_key, exc)
+            def _finished(done, task_key=key, is_background=background):
+                if self._inflight.get(task_key) is done:
+                    self._inflight.pop(task_key, None)
+                if not done.cancelled():
+                    exc = done.exception()
+                    if exc is not None and is_background:
+                        logger.warning("Background refresh of %r failed: %s", task_key, exc)
 
-                task.add_done_callback(_finished)
+            task.add_done_callback(_finished)
             return task
 
-    async def _run_fetch(self, key: str, factory):
+    async def _run_fetch(self, key: str, factory, generation: int):
         value = await factory()
-        if value is not None:
+        if value is not None and self._generation.get(key) == generation:
             await self.set(key, value)
         return value

@@ -59,9 +59,9 @@ def filter_unsupported_modalities(messages: list[dict], supported_modalities: li
         if not new_parts:
             continue
         if len(new_parts) == 1 and new_parts[0].get("type") == "text":
-            filtered.append({"role": msg["role"], "content": new_parts[0].get("text", "")})
+            filtered.append({**msg, "content": new_parts[0].get("text", "")})
         else:
-            filtered.append({"role": msg["role"], "content": new_parts})
+            filtered.append({**msg, "content": new_parts})
 
     return filtered
 

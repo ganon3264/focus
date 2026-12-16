@@ -2,16 +2,56 @@ from __future__ import annotations
 
 import asyncio
 import html
+import logging
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 
 from focus.core.message_render import escape_html
+
+logger = logging.getLogger("focus.regex_scripts")
 
 # Bound worst-case work: a pathological pattern must not hang a generation or
 # a page render. Python's re has no cancellation, so each text goes through a
 # worker thread with a wall-clock cap; on timeout the original text is kept.
 REGEX_TIMEOUT = 3.0
 MAX_INPUT_LENGTH = 500_000
+
+_REGEX_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="focus-regex")
+
+
+class _BatchBudget:
+    """Caps total wait time across one regex pass over a message list."""
+
+    def __init__(self, total: float = REGEX_TIMEOUT * 2):
+        self._deadline = time.monotonic() + total
+        self._warned = False
+
+    def timeout(self) -> float | None:
+        remaining = self._deadline - time.monotonic()
+        if remaining <= 0:
+            if not self._warned:
+                self._warned = True
+                logger.warning("Regex script time budget exhausted; remaining texts left untouched")
+            return None
+        return min(REGEX_TIMEOUT, remaining)
+
+
+async def _run_blocking(fn, *args, budget: _BatchBudget | None = None):
+    timeout = budget.timeout() if budget is not None else REGEX_TIMEOUT
+    if timeout is None:
+        return None
+    loop = asyncio.get_running_loop()
+    try:
+        return await asyncio.wait_for(
+            loop.run_in_executor(_REGEX_EXECUTOR, fn, *args), timeout=timeout
+        )
+    except TimeoutError:
+        logger.warning("Regex script timed out after %.1fs", timeout)
+    except Exception:
+        logger.warning("Regex script failed; leaving text unchanged", exc_info=True)
+    return None
 
 _FLAG_MAP = {"i": re.IGNORECASE, "m": re.MULTILINE, "s": re.DOTALL}
 
@@ -67,7 +107,7 @@ def _apply_sync(text: str, compiled: list[dict]) -> str:
     return text
 
 
-async def apply_text(text: str | None, scripts: list[dict]) -> str | None:
+async def apply_text(text: str | None, scripts: list[dict], *, budget: _BatchBudget | None = None) -> str | None:
     if not text or not scripts:
         return text
     compiled = _compiled(scripts)
@@ -75,25 +115,21 @@ async def apply_text(text: str | None, scripts: list[dict]) -> str | None:
         return text
     if len(text) > MAX_INPUT_LENGTH:
         text = text[:MAX_INPUT_LENGTH]
-    try:
-        return await asyncio.wait_for(
-            asyncio.to_thread(_apply_sync, text, compiled), timeout=REGEX_TIMEOUT
-        )
-    except Exception:
-        return text
+    result = await _run_blocking(_apply_sync, text, compiled, budget=budget)
+    return text if result is None else result
 
 
-async def apply_content(content, scripts: list[dict]):
+async def apply_content(content, scripts: list[dict], *, budget: _BatchBudget | None = None):
     """Apply scripts to a wire-content value (str or multimodal part list)."""
     if not scripts:
         return content
     if isinstance(content, str):
-        return await apply_text(content, scripts)
+        return await apply_text(content, scripts, budget=budget)
     if isinstance(content, list):
         parts = []
         for part in content:
             if isinstance(part, dict) and part.get("type") == "text":
-                part = {**part, "text": await apply_text(part.get("text"), scripts)}
+                part = {**part, "text": await apply_text(part.get("text"), scripts, budget=budget)}
             parts.append(part)
         return parts
     return content
@@ -130,6 +166,7 @@ async def apply_to_prompt_history(history: list[dict], scripts: list[dict]) -> N
     scripts = [s for s in scripts if s.get("apply_prompt")]
     if not scripts:
         return
+    budget = _BatchBudget()
     for index, depth in _real_depths(history).items():
         entry = history[index]
         windowed = [s for s in scripts if in_window(s, depth)]
@@ -138,11 +175,11 @@ async def apply_to_prompt_history(history: list[dict], scripts: list[dict]) -> N
         placement = "user" if entry.get("role") == "user" else "ai"
         content_scripts = for_placement(windowed, placement)
         if content_scripts:
-            entry["content"] = await apply_content(entry.get("content"), content_scripts)
+            entry["content"] = await apply_content(entry.get("content"), content_scripts, budget=budget)
         if entry.get("role") == "assistant" and entry.get("reasoning"):
             reasoning_scripts = for_placement(windowed, "reasoning")
             if reasoning_scripts:
-                entry["reasoning"] = await apply_text(entry["reasoning"], reasoning_scripts)
+                entry["reasoning"] = await apply_text(entry["reasoning"], reasoning_scripts, budget=budget)
 
 
 def _split_sync(text: str, compiled: list[dict]) -> list[dict]:
@@ -219,6 +256,7 @@ async def apply_to_display_messages(messages: list[dict], scripts: list[dict]) -
     scripts = [s for s in scripts if s.get("apply_display")]
     if not scripts:
         return
+    budget = _BatchBudget()
     for index, depth in _real_depths(messages).items():
         message = messages[index]
         windowed = [s for s in scripts if in_window(s, depth)]
@@ -246,12 +284,8 @@ async def apply_to_display_messages(messages: list[dict], scripts: list[dict]) -
                         continue
                     if len(text) > MAX_INPUT_LENGTH:
                         text = text[:MAX_INPUT_LENGTH]
-                    try:
-                        parts = await asyncio.wait_for(
-                            asyncio.to_thread(_split_sync, text, compiled),
-                            timeout=REGEX_TIMEOUT,
-                        )
-                    except Exception:
+                    parts = await _run_blocking(_split_sync, text, compiled, budget=budget)
+                    if parts is None:
                         parts = [{"kind": "text", "text": text}]
                     new_segments.extend(_parts_to_segments(parts))
                 segments = new_segments
@@ -261,7 +295,7 @@ async def apply_to_display_messages(messages: list[dict], scripts: list[dict]) -
             for segment in segments:
                 if segment.get("type") == "reasoning" and segment.get("html"):
                     raw = html.unescape(segment["html"])
-                    segment["html"] = escape_html(await apply_text(raw, reasoning_scripts))
+                    segment["html"] = escape_html(await apply_text(raw, reasoning_scripts, budget=budget))
 
 
 def preview_transform(
