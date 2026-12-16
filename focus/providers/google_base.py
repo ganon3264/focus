@@ -34,6 +34,40 @@ class GoogleProviderBase(BaseProvider):
         super().__init__("", api_key, model, params, config=config)
         self._pending_thought_signatures: dict[str, bytes] = {}
 
+    _BUDGET_MODEL_TAGS = ("gemini-2.5",)
+    _EFFORT_ALIASES = {
+        "minimal": "MINIMAL",
+        "min": "MINIMAL",
+        "low": "LOW",
+        "medium": "MEDIUM",
+        "med": "MEDIUM",
+        "high": "HIGH",
+        "max": "HIGH",
+        "xhigh": "HIGH",
+    }
+    _THINKING_BUDGETS = {"MINIMAL": 512, "LOW": 2048, "MEDIUM": 8192, "HIGH": 16384}
+
+    @staticmethod
+    def _parse_tool_arguments(raw) -> dict:
+        if isinstance(raw, dict):
+            return raw
+        if not isinstance(raw, str) or not raw.strip():
+            return {}
+        try:
+            parsed = json.loads(raw)
+        except (TypeError, ValueError):
+            return {"_raw": raw}
+        return parsed if isinstance(parsed, dict) else {"_raw": raw}
+
+    @staticmethod
+    def _append_user_parts(contents: list[types.Content], parts: list[types.Part]) -> None:
+        if not parts:
+            return
+        if contents and contents[-1].role == "user":
+            contents[-1].parts.extend(parts)
+            return
+        contents.append(types.Content(role="user", parts=parts))
+
     @staticmethod
     def _extract_text(content):
         if isinstance(content, str):
@@ -124,7 +158,7 @@ class GoogleProviderBase(BaseProvider):
                 else:
                     system_instruction += "\n\n" + extracted
             elif role == "user":
-                contents.append(types.Content(role="user", parts=self._build_parts(content)))
+                self._append_user_parts(contents, self._build_parts(content))
             elif role == "assistant":
                 reasoning = msg.get("reasoning") if merged.get("send_reasoning_history", True) else None
                 thought_sig = (
@@ -136,9 +170,10 @@ class GoogleProviderBase(BaseProvider):
                 tool_calls = msg.get("tool_calls")
                 if tool_calls:
                     for tc in tool_calls:
-                        fc_id = tc["id"]
-                        fc_name = tc["function"]["name"]
-                        fc_args = json.loads(tc["function"]["arguments"]) if isinstance(tc["function"]["arguments"], str) else tc["function"]["arguments"]
+                        fn = tc.get("function") or {}
+                        fc_id = tc.get("id") or ""
+                        fc_name = fn.get("name") or ""
+                        fc_args = self._parse_tool_arguments(fn.get("arguments"))
                         part_kwargs = {
                             "function_call": types.FunctionCall(
                                 id=fc_id, name=fc_name, args=fc_args,
@@ -154,14 +189,13 @@ class GoogleProviderBase(BaseProvider):
                 tool_call_id = msg.get("tool_call_id", "")
                 fc_name = pending_fc_names.get(tool_call_id, "")
                 result_text = self._extract_text(content)
-                parts = [
+                self._append_user_parts(contents, [
                     types.Part(function_response=types.FunctionResponse(
                         id=tool_call_id or None,
                         name=fc_name,
                         response={"result": result_text},
                     ))
-                ]
-                contents.append(types.Content(role="user", parts=parts))
+                ])
         return system_instruction, contents
 
     def _inject_pending_signatures(self, messages: list[dict]) -> None:
@@ -349,16 +383,42 @@ class GoogleProviderBase(BaseProvider):
     def _build_config(self, merged: dict, system_instruction: str | None, **kwargs) -> types.GenerateContentConfig:
         raise NotImplementedError
 
-    @staticmethod
-    def _apply_thinking_config(config: dict, model: str, include_reasoning: bool | None, reasoning_effort: str | None):
-        if isinstance(include_reasoning, str):
-            include_reasoning = include_reasoning.lower() in ("true", "1", "yes")
+    @classmethod
+    def _coerce_reasoning_flag(cls, value) -> bool | None:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in ("true", "1", "yes", "on"):
+                return True
+            if normalized in ("false", "0", "no", "off"):
+                return False
+        return None
+
+    @classmethod
+    def _normalize_reasoning_effort(cls, reasoning_effort) -> str | None:
+        if not isinstance(reasoning_effort, str):
+            return None
+        return cls._EFFORT_ALIASES.get(reasoning_effort.strip().lower())
+
+    @classmethod
+    def _apply_thinking_config(cls, config: dict, model: str, include_reasoning: bool | None, reasoning_effort: str | None):
+        include_reasoning = cls._coerce_reasoning_flag(include_reasoning)
+        model_name = (model or "").lower()
+        uses_budget = any(tag in model_name for tag in cls._BUDGET_MODEL_TAGS)
         if include_reasoning is False:
-            config["thinking_config"] = types.ThinkingConfig(include_thoughts=False, thinking_level="minimal")
+            if uses_budget:
+                budget = 128 if "pro" in model_name else 0
+                config["thinking_config"] = types.ThinkingConfig(include_thoughts=False, thinking_budget=budget)
+            else:
+                config["thinking_config"] = types.ThinkingConfig(include_thoughts=False, thinking_level="MINIMAL")
             return
-        if include_reasoning is True or include_reasoning is None:
-            config.pop("temperature", None)
-            kwargs = {"include_thoughts": True}
-            if reasoning_effort:
-                kwargs["thinking_level"] = reasoning_effort
-            config["thinking_config"] = types.ThinkingConfig(**kwargs)
+        config.pop("temperature", None)
+        kwargs = {"include_thoughts": True}
+        effort = cls._normalize_reasoning_effort(reasoning_effort)
+        if effort:
+            if uses_budget:
+                kwargs["thinking_budget"] = cls._THINKING_BUDGETS[effort]
+            else:
+                kwargs["thinking_level"] = effort
+        config["thinking_config"] = types.ThinkingConfig(**kwargs)

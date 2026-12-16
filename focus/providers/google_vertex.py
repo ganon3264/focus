@@ -1,6 +1,7 @@
 import json
 
 import google.auth
+import httpx
 from google import genai
 from google.genai import types
 from google.oauth2 import service_account
@@ -61,7 +62,7 @@ class GoogleVertexProvider(GoogleProviderBase):
             http_options=types.HttpOptions(
                 async_client_args={
                     "timeout": GOOGLE_VERTEX_HTTP_TIMEOUT,
-                    "retries": GOOGLE_VERTEX_HTTP_RETRIES,
+                    "transport": httpx.AsyncHTTPTransport(retries=GOOGLE_VERTEX_HTTP_RETRIES),
                 }
             ),
         )

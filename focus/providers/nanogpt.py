@@ -15,7 +15,7 @@ most of the wire format is the inherited one. Four things need mapping:
 
 import time
 from dataclasses import replace
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from ..core.cache import TTLCache
 from ..core.logger import get_logger
@@ -102,6 +102,12 @@ class NanoGPTProvider(OpenAICompatProvider):
         tiers = entry.get("supported_service_tiers") if entry else None
         return tiers if isinstance(tiers, list) else None
 
+    def _api_origin(self) -> str:
+        parts = urlsplit(self.base_url or "")
+        if parts.scheme and parts.netloc:
+            return f"{parts.scheme}://{parts.netloc}"
+        return NANOGPT_API_ORIGIN
+
     async def provider_discovery(self, model: str) -> dict:
         """Routing metadata for *model*, cached per model id.
 
@@ -110,15 +116,17 @@ class NanoGPTProvider(OpenAICompatProvider):
         that reports ``supportsProviderSelection``. It is public, so an empty
         key is enough — the catalogue is identical for every caller.
         """
+        origin = self._api_origin()
+
         async def _fetch():
-            url = f"{NANOGPT_API_ORIGIN}/api/models/{quote(model, safe='')}/providers"
+            url = f"{origin}/api/models/{quote(model, safe='')}/providers"
             resp = await shared_client().get(
                 url, timeout=MODEL_FETCH_HTTP_TIMEOUT, headers=self._build_headers()
             )
             resp.raise_for_status()
             return resp.json()
 
-        return await _providers_cache.get_or_refresh(model, _fetch)
+        return await _providers_cache.get_or_refresh((origin, model), _fetch)
 
     async def model_routes(self, model: str) -> dict:
         """Pinnable hosts for *model*, plus whether a pin means anything here.

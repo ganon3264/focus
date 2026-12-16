@@ -4,7 +4,7 @@ from google import genai
 from google.genai import types
 
 from ..core.logger import get_logger
-from .base import DEFAULT_TEMPERATURE
+from .base import DEFAULT_TEMPERATURE, DEFAULT_TOP_P
 from .config import ProviderConfig
 from .google_base import AI_STUDIO_SAFETY_OFF, GoogleProviderBase
 
@@ -36,7 +36,7 @@ class GoogleAIStudioProvider(GoogleProviderBase):
 
         config_kwargs = {
             "temperature": merged.get("temperature", DEFAULT_TEMPERATURE),
-            "top_p": merged.get("top_p", DEFAULT_TEMPERATURE),
+            "top_p": merged.get("top_p", DEFAULT_TOP_P),
             "top_k": merged.get("top_k", 0),
             "system_instruction": system_instruction,
             "safety_settings": AI_STUDIO_SAFETY_OFF,

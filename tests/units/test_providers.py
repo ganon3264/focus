@@ -179,17 +179,6 @@ class TestOpenAICompatProvider:
         events = await _collect(provider)
         assert {"type": "meta", "field": "reasoning", "value": "extra-thought"} in events
 
-    async def test_o_model_uses_max_completion_tokens(self):
-        provider, client = _provider_with_fake_client(
-            OpenAICompatProvider, [_chunk(content="x")],
-            base_url="http://x", api_key="k", model="o1-mini", params={},
-        )
-        await _collect(provider)
-        req = client.request
-        assert req["max_completion_tokens"] == DEFAULT_MAX_TOKENS
-        assert "max_tokens" not in req
-        assert "temperature" not in req
-
     async def test_unknown_sampler_kwargs_move_to_extra_body(self):
         provider, client = self._make([_chunk(content="x")], params={"seed": 42})
         await _collect(provider, top_p=0.9, rep_pen=1.2, no_repeat_ngram_size=3)

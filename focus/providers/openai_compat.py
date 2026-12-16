@@ -130,9 +130,7 @@ class OpenAICompatProvider(BaseProvider):
         max_tokens = merged.pop("max_tokens", DEFAULT_MAX_TOKENS)
         temperature = merged.pop("temperature", DEFAULT_TEMPERATURE)
         merged.pop("preserve_thinking", None)  # handled upstream in stream.py
-
-        # Handle o1/o3 reasoning model quirks
-        is_o_model = self.model.startswith("o1") or self.model.startswith("o3")
+        merged.pop("include_reasoning", None)
 
         standard_kwargs = {
             "frequency_penalty",
@@ -183,12 +181,8 @@ class OpenAICompatProvider(BaseProvider):
         if stream_requested and self._include_stream_options:
             request_params["stream_options"] = {"include_usage": True}
 
-        if is_o_model:
-            request_params["max_completion_tokens"] = max_tokens
-            request_params.pop("temperature", None)
-        else:
-            request_params[self.max_tokens_param] = max_tokens
-            request_params["temperature"] = temperature
+        request_params[self.max_tokens_param] = max_tokens
+        request_params["temperature"] = temperature
 
         if logger.isEnabledFor(logging.DEBUG):
             dump = copy.deepcopy(request_params)
