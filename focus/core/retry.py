@@ -260,3 +260,32 @@ def delay_for(attempt: int, cfg: RetryConfig, retry_after: float | None = None) 
     if retry_after is not None:
         return max(jittered, retry_after)
     return jittered
+
+
+@dataclass(frozen=True)
+class RetryPlan:
+    classification: Classification
+    retry: bool
+    delay: float
+
+
+def plan_retry(
+    exc: Exception,
+    attempt: int,
+    cfg: RetryConfig | None,
+    waited_total: float,
+    *,
+    blocked: bool = False,
+) -> RetryPlan:
+    """Single decision point shared by buffered and streaming retry loops."""
+    cls = classify(exc)
+    if blocked or cfg is None:
+        return RetryPlan(cls, False, 0.0)
+    delay = delay_for(attempt, cfg, cls.retry_after)
+    allowed = (
+        is_retryable(cfg, cls)
+        and attempt < cfg.max_retries
+        and delay <= cfg.hard_cap
+        and waited_total + delay <= cfg.total_budget
+    )
+    return RetryPlan(cls, allowed, delay)

@@ -18,7 +18,7 @@ from focus.core.database import DB_PATH, get_db, open_db
 from focus.core.logger import get_logger
 from focus.core.media import set_image_format
 from focus.core.models import ItemizerRequest, StreamRequest
-from focus.core.retry import RetryConfig, classify, delay_for, is_retryable
+from focus.core.retry import RetryConfig, plan_retry
 from focus.core.segments import build_segments
 from focus.core.tracked_fields import TRACKED_FIELDS, build_full_meta, get_field, merge_delta
 from focus.db.chats import (
@@ -270,6 +270,19 @@ def _error_reason(e: Exception) -> str:
     return _format_error(e)
 
 
+def _retry_event(plan, attempt: int, retry_config: RetryConfig, exc: Exception) -> dict:
+    cls = plan.classification
+    return {
+        "type": "retry",
+        "attempt": attempt + 1,
+        "max": retry_config.max_retries,
+        "delay": round(plan.delay, 2),
+        "kind": cls.kind,
+        "status": cls.status,
+        "reason": _error_reason(exc),
+    }
+
+
 async def _sleep_or_stop(delay: float, stop_event: asyncio.Event | None) -> bool:
     """Sleep for *delay*, returning True if a stop was requested instead."""
     if stop_event is None:
@@ -325,31 +338,18 @@ async def buffered_completion_with_retry(
             )
             text, stopped = await _await_or_stop(pending, stop_event)
         except Exception as e:
-            cls = classify(e)
-            can_retry = is_retryable(retry_config, cls) and attempt < retry_config.max_retries
-            delay = delay_for(attempt, retry_config, cls.retry_after)
-            if (
-                can_retry
-                and delay <= retry_config.hard_cap
-                and waited_total + delay <= retry_config.total_budget
-            ):
+            plan = plan_retry(e, attempt, retry_config, waited_total)
+            if plan.retry:
                 logger.warning(
                     "Buffered completion attempt %d/%d failed (%s); retrying in %.1fs: %s",
-                    attempt + 1, retry_config.max_retries, cls.kind, delay, _format_error(e),
+                    attempt + 1, retry_config.max_retries, plan.classification.kind, plan.delay,
+                    _format_error(e),
                 )
-                yield {
-                    "type": "retry",
-                    "attempt": attempt + 1,
-                    "max": retry_config.max_retries,
-                    "delay": round(delay, 2),
-                    "kind": cls.kind,
-                    "status": cls.status,
-                    "reason": _error_reason(e),
-                }
-                if await _sleep_or_stop(delay, stop_event):
+                yield _retry_event(plan, attempt, retry_config, e)
+                if await _sleep_or_stop(plan.delay, stop_event):
                     yield {"type": "error", "error": "Stopped", "stopped": True}
                     return
-                waited_total += delay
+                waited_total += plan.delay
                 attempt += 1
                 continue
             logger.exception("Buffered completion failed")
@@ -543,36 +543,20 @@ async def _run_generation(
                         break
                 stream_finished = True
             except Exception as e:
-                cls = classify(e)
-                can_retry = (
-                    not attempt_emitted
-                    and retry_config is not None
-                    and is_retryable(retry_config, cls)
-                    and attempt < retry_config.max_retries
+                plan = plan_retry(
+                    e, attempt, retry_config, waited_total, blocked=attempt_emitted,
                 )
-                delay = delay_for(attempt, retry_config, cls.retry_after) if retry_config else 0.0
-                if (
-                    can_retry
-                    and delay <= retry_config.hard_cap
-                    and waited_total + delay <= retry_config.total_budget
-                ):
+                if plan.retry:
                     logger.warning(
                         "Provider error for chat_id=%s (attempt %d/%d, %s); retrying in %.1fs: %s",
-                        chat_id, attempt + 1, retry_config.max_retries, cls.kind, delay, _format_error(e),
+                        chat_id, attempt + 1, retry_config.max_retries, plan.classification.kind,
+                        plan.delay, _format_error(e),
                     )
-                    yield {
-                        "type": "retry",
-                        "attempt": attempt + 1,
-                        "max": retry_config.max_retries,
-                        "delay": round(delay, 2),
-                        "kind": cls.kind,
-                        "status": cls.status,
-                        "reason": _error_reason(e),
-                    }
-                    if await _sleep_or_stop(delay, stop_event):
+                    yield _retry_event(plan, attempt, retry_config, e)
+                    if await _sleep_or_stop(plan.delay, stop_event):
                         yield _stop_terminal_event(active_gen)
                         return
-                    waited_total += delay
+                    waited_total += plan.delay
                     attempt += 1
                     continue
                 logger.exception("Completion failed for chat_id=%s", chat_id)
