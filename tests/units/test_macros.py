@@ -4,7 +4,6 @@ from focus.core.macros import (
     MACRO_DEFINITIONS,
     apply_macros,
     build_base_macros,
-    extract_setvars,
     variable_group_name,
 )
 
@@ -74,108 +73,6 @@ class TestBuildBaseMacros:
         assert "weekday" in macros
         assert ":" in macros["time"]
         assert "-" in macros["date"]
-
-
-class TestExtractSetvars:
-    def test_extract_key_value(self):
-        macros = {}
-        result = extract_setvars("before {{setvar::key::value}} after", macros)
-        assert result == "before  after"
-        assert macros["key"] == "value"
-
-    def test_var_alias(self):
-        macros = {}
-        result = extract_setvars("{{var::k::v}}", macros)
-        assert result == ""
-        assert macros["k"] == "v"
-
-    def test_case_insensitivity(self):
-        macros = {}
-        result = extract_setvars("{{SETVAR::key::val}}", macros)
-        assert result == ""
-        assert macros["key"] == "val"
-
-    def test_multiple_setvars(self):
-        macros = {}
-        result = extract_setvars("a={{var::a::1}} b={{setvar::b::2}}", macros)
-        assert result == "a= b="
-        assert macros["a"] == "1"
-        assert macros["b"] == "2"
-
-    def test_value_with_nested_macro(self):
-        macros = {}
-        text = "{{setvar::pov::only for {{user}}'s body. Never {{user}}'s thoughts.}}"
-        result = extract_setvars(text, macros)
-        assert result == ""
-        assert macros["pov"] == "only for {{user}}'s body. Never {{user}}'s thoughts."
-
-    def test_empty_text(self):
-        macros = {}
-        result = extract_setvars("", macros)
-        assert result == ""
-        assert macros == {}
-
-    def test_scoped_multiline_trimmed_and_dedented(self):
-        macros = {}
-        result = extract_setvars(
-            "a\n{{ setvar backstory }}\n    line one\n    line two\n{{ /setvar }}\nb",
-            macros,
-        )
-        assert result == "a\n\nb"
-        assert macros["backstory"] == "line one\nline two"
-
-    def test_scoped_preserve_flag_keeps_whitespace(self):
-        macros = {}
-        extract_setvars("{{ # setvar code }}\n  a\n    b\n{{ /setvar }}", macros)
-        assert macros["code"] == "\n  a\n    b\n"
-
-    def test_scoped_var_alias(self):
-        macros = {}
-        extract_setvars("{{ var k }}v{{ /var }}", macros)
-        assert macros["k"] == "v"
-
-    def test_scoped_key_is_trimmed(self):
-        macros = {}
-        extract_setvars("{{ setvar  spaced  }}v{{ /setvar }}", macros)
-        assert macros["spaced"] == "v"
-
-    def test_scoped_sillytavern_colon_form(self):
-        """ST spells the scoped form `{{setvar::key}}...{{/setvar}}`."""
-        macros = {}
-        result = extract_setvars(
-            "a {{setvar::backstory}}\n    one\n    two\n{{/setvar}} b", macros
-        )
-        assert result == "a  b"
-        assert macros["backstory"] == "one\ntwo"
-
-    def test_scoped_colon_form_does_not_eat_inline_value(self):
-        macros = {}
-        result = extract_setvars("{{setvar::k::v}}", macros)
-        assert result == ""
-        assert macros["k"] == "v"
-
-    def test_colon_in_key_never_opens_a_scope(self):
-        # `{{setvar::a::b}}` stays an inline assignment; the stray closer is
-        # left for the unknown-macro pass rather than swallowing the body.
-        macros = {}
-        text = "{{setvar::a::b}}x{{/setvar}}"
-        assert extract_setvars(text, macros) == "x{{/setvar}}"
-        assert macros["a"] == "b"
-
-    def test_scoped_malformed_without_closing_tag_left_alone(self):
-        macros = {}
-        text = "{{ setvar x }}no close"
-        assert extract_setvars(text, macros) == text
-        assert macros == {}
-
-    def test_nested_macro_resolves_after_declaration(self):
-        text = (
-            "{{setvar::pov::only for {{user}}'s body. Never {{user}}'s thoughts.}}"
-            "{{getvar::pov}}"
-        )
-        assert apply_macros(text, {"user": "Shou"}) == (
-            "only for Shou's body. Never Shou's thoughts."
-        )
 
 
 class TestConditionals:

@@ -195,66 +195,6 @@ _SCOPED_SETVAR = re.compile(
 _INLINE_SETVAR_OPEN = re.compile(r"\{\{\s*(?:setvar|var)::", re.IGNORECASE)
 
 
-def _extract_inline_setvars(text: str, macros: dict[str, str]) -> str:
-    """Extract ``{{setvar::key::value}}`` while respecting nested macros.
-
-    Scans for the closing ``}}`` by brace depth so a value containing macros
-    such as ``{{user}}`` is not truncated at their closing braces.
-    """
-    result: list[str] = []
-    i = 0
-    while True:
-        m = _INLINE_SETVAR_OPEN.search(text, i)
-        if not m:
-            result.append(text[i:])
-            break
-        j = m.end()
-        depth = 1
-        end = None
-        while j < len(text):
-            if text[j : j + 2] == "{{":
-                depth += 1
-                j += 2
-            elif text[j : j + 2] == "}}":
-                depth -= 1
-                j += 2
-                if depth == 0:
-                    end = j
-                    break
-            else:
-                j += 1
-        if end is None:
-            result.append(text[i:])
-            break
-        inner = text[m.end() : end - 2]
-        if "::" in inner:
-            key, val = inner.split("::", 1)
-            macros[key.strip()] = val.strip()
-            result.append(text[i : m.start()])
-        else:
-            result.append(text[i:end])
-        i = end
-    return "".join(result)
-
-
-def extract_setvars(text: str, macros: dict[str, str]) -> str:
-    """
-    Extracts ``{{setvar::key::value}}`` / ``{{var::key::value}}`` and the
-    scoped ``{{setvar key}}...{{/setvar}}`` form, updates the macros dict, and
-    removes the declaration from the text.
-    """
-
-    def scoped_repl(match):
-        key = match.group("key").strip()
-        if key:
-            body = match.group("body")
-            macros[key] = body if match.group("flag") else _scoped_value(body)
-        return ""
-
-    text = _SCOPED_SETVAR.sub(scoped_repl, text)
-    return _extract_inline_setvars(text, macros)
-
-
 # `{{#if}}` is ST's whitespace-preserving flag (and coincidentally what
 # Handlebars authors write); it parses as the same block.
 _IF_OPEN = re.compile(r"\{\{\s*(?P<flag>#)?\s*if\s+", re.IGNORECASE)
