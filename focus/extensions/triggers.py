@@ -13,6 +13,8 @@ from focus.extensions.runner import apply_actions, build_envelope, run_extension
 
 logger = logging.getLogger("focus.extensions.triggers")
 
+_background_tasks: set[asyncio.Task] = set()
+
 
 async def _db_path(db: aiosqlite.Connection) -> str:
     """Resolve the backing database file from a (possibly overridden) connection."""
@@ -65,7 +67,9 @@ async def schedule_trigger(db: aiosqlite.Connection, chat_id: str, event: str, m
     Never blocks the caller — spawns a background task on its own connection.
     """
     path = await _db_path(db)
-    asyncio.get_running_loop().create_task(_run_trigger(path, chat_id, event, message_id))
+    task = asyncio.get_running_loop().create_task(_run_trigger(path, chat_id, event, message_id))
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
 
 
 async def run_trigger_sync(db: aiosqlite.Connection, chat_id: str, event: str, message_id: str) -> list[dict]:

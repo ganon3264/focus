@@ -32,7 +32,8 @@ def execute_shell(command: str, timeout_s: int = 10) -> str:
     if result.stderr:
         output += f"\n[stderr]\n{result.stderr}"
     if result.returncode != 0:
-        output = output or f"(exit code {result.returncode})"
+        note = f"(exit code {result.returncode})"
+        output = f"{output}\n{note}" if output else note
     return output
 
 
@@ -97,7 +98,10 @@ def _read_image_local(path: str) -> dict:
     p = Path(path)
     if not p.exists():
         raise FileNotFoundError(f"File not found: {path}")
-    data = p.read_bytes()
+    with p.open("rb") as f:
+        data = f.read(_MAX_URL_FETCH_BYTES + 1)
+    if len(data) > _MAX_URL_FETCH_BYTES:
+        raise RuntimeError("Image file too large")
     mime = _mime_for(path)
     b64 = base64.b64encode(data).decode("ascii")
     return {"image": {"base64": b64, "mime": mime, "path": path}}

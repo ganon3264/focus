@@ -363,13 +363,16 @@ async def edit_message_create_variant(
     )
 
     for att_id in (attachment_ids or []):
-        async with db.execute("SELECT * FROM message_attachments WHERE id = ?", (att_id,)) as cur:
+        async with db.execute(
+            "SELECT * FROM message_attachments WHERE id = ? AND chat_id = ?", (att_id, chat_id)
+        ) as cur:
             att = await cur.fetchone()
         if att:
-            if att["variant_id"] is None:
+            if att["variant_id"] is None and att["message_id"] is None:
                 await db.execute(
-                    "UPDATE message_attachments SET message_id = ?, variant_id = ? WHERE id = ?",
-                    (message_id, new_variant_id, att["id"]),
+                    "UPDATE message_attachments SET message_id = ?, variant_id = ?"
+                    " WHERE id = ? AND chat_id = ? AND message_id IS NULL AND variant_id IS NULL",
+                    (message_id, new_variant_id, att["id"], chat_id),
                 )
             else:
                 await db.execute(
@@ -559,8 +562,10 @@ async def bind_attachments_to_message(
         return
     placeholders = ",".join("?" * len(attachment_ids))
     await db.execute(
-        f"UPDATE message_attachments SET message_id = ?, variant_id = ? WHERE id IN ({placeholders})",
-        [message_id, variant_id] + attachment_ids,
+        f"UPDATE message_attachments SET message_id = ?, variant_id = ?"
+        f" WHERE id IN ({placeholders}) AND chat_id = ?"
+        f" AND message_id IS NULL AND variant_id IS NULL",
+        [message_id, variant_id] + attachment_ids + [chat_id],
     )
 
 
@@ -629,6 +634,57 @@ async def rollback_assistant(
         return
     async with _db_conn(db) as conn:
         await conn.execute("DELETE FROM messages WHERE id = ?", (asst_msg_id,))
+        await conn.commit()
+
+
+async def discard_variant(
+    chat_id: str,
+    message_id: str,
+    variant_id: str,
+    *,
+    restore_active_index: int | None = None,
+    db: aiosqlite.Connection | None = None,
+) -> None:
+    async with _db_conn(db) as conn:
+        await conn.execute(
+            "DELETE FROM tool_calls WHERE chat_id = ? AND message_id = ? AND variant_id = ?",
+            (chat_id, message_id, variant_id),
+        )
+        await conn.execute(
+            "DELETE FROM message_attachments WHERE chat_id = ? AND variant_id = ?",
+            (chat_id, variant_id),
+        )
+        await conn.execute(
+            "DELETE FROM generation_usage WHERE chat_id = ? AND variant_id = ?",
+            (chat_id, variant_id),
+        )
+        await conn.execute(
+            "DELETE FROM message_variants WHERE id = ? AND message_id = ?",
+            (variant_id, message_id),
+        )
+        if restore_active_index is not None:
+            await conn.execute(
+                "UPDATE messages SET active_index = ? WHERE id = ? AND chat_id = ?",
+                (restore_active_index, message_id, chat_id),
+            )
+        await conn.commit()
+
+
+async def restore_variant(
+    variant_id: str,
+    *,
+    content: str,
+    model_name: str | None,
+    variant_meta: str | None,
+    segments_json: str | None,
+    db: aiosqlite.Connection | None = None,
+) -> None:
+    async with _db_conn(db) as conn:
+        await conn.execute(
+            "UPDATE message_variants SET content = ?, model_name = ?, variant_meta = ?, segments_json = ?"
+            " WHERE id = ?",
+            (content, model_name, variant_meta, segments_json, variant_id),
+        )
         await conn.commit()
 
 

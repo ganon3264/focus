@@ -90,10 +90,9 @@ async def build_envelope(
 
     char_card = (char or {}).get("card")
     raw_content = target.get("content", "")
-    if char_card:
-        content = apply_macros(raw_content, build_base_macros(char_card, persona))
-    else:
-        content = raw_content
+    macros = build_base_macros(char_card or {}, persona)
+    macros["_chat_id"] = chat_id
+    content = apply_macros(raw_content, macros)
 
     active_provider = await crud.get_active_provider(db)
 
@@ -113,7 +112,7 @@ async def build_envelope(
         "position": target["position"],
         "content": content,
         "raw_content": raw_content,
-        "segments": target.get("segments") or render_message_segments(content, target.get("variant_meta")),
+        "segments": target.get("segments") or render_message_segments(raw_content, target.get("variant_meta")),
         "reasoning": target.get("reasoning"),
         "attachments": target.get("attachments", []),
         "tool_calls": target.get("tool_calls", []),

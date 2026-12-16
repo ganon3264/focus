@@ -21,7 +21,13 @@ from focus.core.models import ItemizerRequest, StreamRequest
 from focus.core.retry import RetryConfig, classify, delay_for, is_retryable
 from focus.core.segments import build_segments
 from focus.core.tracked_fields import TRACKED_FIELDS, build_full_meta, get_field, merge_delta
-from focus.db.chats import rollback_assistant, save_usage, upsert_variant
+from focus.db.chats import (
+    discard_variant,
+    restore_variant,
+    rollback_assistant,
+    save_usage,
+    upsert_variant,
+)
 from focus.db.providers import resolve_active_api_key
 from focus.extensions.triggers import run_trigger_sync, schedule_trigger
 from focus.providers import create_provider
@@ -170,6 +176,20 @@ class _GenCtx:
     max_tool_iterations: int = DEFAULT_MAX_TOOL_ITERATIONS
     retry_config: RetryConfig = field(default_factory=RetryConfig)
     active_gen: _ActiveGeneration | None = None
+    prior_variant: dict | None = None
+
+    async def snapshot_prior_variant(self) -> None:
+        if self.prior_variant is not None or not self.prompt.asst_msg_id or self.db is None:
+            return
+        async with self.db.execute(
+            "SELECT mv.id, mv.variant_index, mv.content, mv.model_name, mv.variant_meta, mv.segments_json"
+            " FROM messages m JOIN message_variants mv"
+            " ON mv.message_id = m.id AND mv.variant_index = m.active_index"
+            " WHERE m.id = ? AND m.chat_id = ?",
+            (self.prompt.asst_msg_id, self.body.chat_id),
+        ) as cur:
+            row = await cur.fetchone()
+        self.prior_variant = dict(row) if row else None
 
     async def resolve_variant_id(self) -> str:
         """Return the existing variant id for continue (update in-place),
@@ -371,6 +391,9 @@ async def _await_or_stop(awaitable, stop_event: asyncio.Event | None):
         return None, True
     finally:
         stop_task.cancel()
+        if not task.done():
+            task.cancel()
+        await asyncio.gather(task, stop_task, return_exceptions=True)
 
 
 def _stop_terminal_event(active: _ActiveGeneration | None) -> dict:
@@ -490,12 +513,13 @@ async def _run_generation(
                     if stop_event and stop_event.is_set():
                         yield _stop_terminal_event(active_gen)
                         return
-                    attempt_emitted = True
                     if event["type"] == "token":
+                        attempt_emitted = True
                         gen_had_content = True
                         iter_collected.append(event["text"])
                         yield {"type": "token", "text": event["text"]}
                     elif event["type"] == "meta":
+                        attempt_emitted = True
                         gen_had_content = True
                         name = event["field"]
                         cfg = TRACKED_FIELDS.get(name)
@@ -508,6 +532,7 @@ async def _run_generation(
                     elif event["type"] == "usage":
                         yield {"type": "usage", "usage": event["usage"]}
                     elif event["type"] == "tool_calls":
+                        attempt_emitted = True
                         any_tool_calls = True
                         tool_calls_list = event["calls"]
                         break
@@ -797,13 +822,20 @@ async def _checkpoint_variant(ctx: _GenCtx, acc: _GenAccumulator) -> None:
     """
     vm = json.dumps(acc.full_variant_meta()) if acc.full_variant_meta() else None
     segments = acc.build_segments(snapshot=True)
-    await upsert_variant(
-        ctx.body.chat_id, ctx.prompt.asst_msg_id, ctx.prompt.next_variant_index,
-        acc.full_text(), ctx.body.regenerate, ctx.prov_dict.get("model", ""),
-        variant_id=acc.variant_id, variant_meta=vm,
-        segments_json=json.dumps(segments) if segments else None,
-        db=ctx.db,
-    )
+    try:
+        await upsert_variant(
+            ctx.body.chat_id, ctx.prompt.asst_msg_id, ctx.prompt.next_variant_index,
+            acc.full_text(), ctx.body.regenerate, ctx.prov_dict.get("model", ""),
+            variant_id=acc.variant_id, variant_meta=vm,
+            segments_json=json.dumps(segments) if segments else None,
+            db=ctx.db,
+        )
+    except _SaveFailedError:
+        raise
+    except Exception:
+        logger.exception(
+            "Mid-stream checkpoint failed for message_id=%s", ctx.prompt.asst_msg_id,
+        )
 
 
 async def _maybe_checkpoint(ctx: _GenCtx, acc: _GenAccumulator) -> None:
@@ -813,6 +845,33 @@ async def _maybe_checkpoint(ctx: _GenCtx, acc: _GenAccumulator) -> None:
         return
     acc.last_checkpoint = now
     await _checkpoint_variant(ctx, acc)
+
+
+async def _discard_on_supersede(ctx: _GenCtx, acc: _GenAccumulator) -> None:
+    prior = ctx.prior_variant
+    if ctx.db is None or not ctx.prompt.asst_msg_id:
+        acc.finalized = True
+        return
+    if prior is not None and prior["id"] == acc.variant_id:
+        await restore_variant(
+            acc.variant_id,
+            content=prior["content"],
+            model_name=prior["model_name"],
+            variant_meta=prior["variant_meta"],
+            segments_json=prior["segments_json"],
+            db=ctx.db,
+        )
+    else:
+        await discard_variant(
+            ctx.body.chat_id,
+            ctx.prompt.asst_msg_id,
+            acc.variant_id,
+            restore_active_index=prior["variant_index"] if prior is not None else None,
+            db=ctx.db,
+        )
+        if prior is None:
+            await rollback_assistant(ctx.prompt.asst_msg_id, db=ctx.db)
+    acc.finalized = True
 
 
 async def _handle_event(
@@ -871,13 +930,7 @@ async def _handle_event(
         return event
 
     if t == "superseded":
-        # A newer generation owns this conversation now. Discard partial work so
-        # it cannot clobber the new run; an empty fresh-send slot is still
-        # rolled back so it doesn't strand an invisible assistant row.
-        if acc.has_content or acc.tool_groups:
-            acc.finalized = True
-        else:
-            await _finalize_gen(ctx, acc)
+        await _discard_on_supersede(ctx, acc)
         return None
 
     if t == "usage":
@@ -946,9 +999,9 @@ async def _stream_generate(ctx: _GenCtx) -> AsyncIterator[str]:
     )
     ctx.active_gen = active
 
-    yield f"data: {json.dumps({'type': 'start', 'message_id': ctx.prompt.asst_msg_id, 'user_message_id': None if ctx.body.regenerate else ctx.prompt.user_msg_id})}\n\n"
-
     try:
+        await ctx.snapshot_prior_variant()
+        yield f"data: {json.dumps({'type': 'start', 'message_id': ctx.prompt.asst_msg_id, 'user_message_id': None if ctx.body.regenerate else ctx.prompt.user_msg_id})}\n\n"
         async for event in _run_generation_with_prefill(ctx, variant_id):
             payload = await _handle_event(acc, event, ctx)
             if event["type"] == "done":
@@ -996,9 +1049,9 @@ async def _non_stream_generate(ctx: _GenCtx) -> AsyncIterator[str]:
     )
     ctx.active_gen = active
 
-    yield f"data: {json.dumps({'type': 'start', 'message_id': ctx.prompt.asst_msg_id, 'user_message_id': None if ctx.body.regenerate else ctx.prompt.user_msg_id})}\n\n"
-
     try:
+        await ctx.snapshot_prior_variant()
+        yield f"data: {json.dumps({'type': 'start', 'message_id': ctx.prompt.asst_msg_id, 'user_message_id': None if ctx.body.regenerate else ctx.prompt.user_msg_id})}\n\n"
         async for event in _run_generation_with_prefill(ctx, variant_id):
             payload = await _handle_event(acc, event, ctx)
             if event["type"] == "retry":

@@ -91,13 +91,60 @@ def _merge_consecutive(messages: list[dict]) -> list[dict]:
             return [{"type": "text", "text": content}] if content else []
         return list(content)
 
+    def join_text(a: str, b: str) -> str:
+        if not a or not b or a.endswith("\n") or b.startswith("\n"):
+            return a + b
+        return a + "\n" + b
+
     def merge_content(a, b):
         all_text = isinstance(a, str) and isinstance(b, str)
         if all_text:
-            if not a or not b or a.endswith("\n") or b.startswith("\n"):
-                return a + b
-            return a + "\n" + b
+            return join_text(a, b)
         return to_parts(a) + to_parts(b)
+
+    def merge_details(a, b):
+        if not isinstance(a, list) or not isinstance(b, list):
+            return b
+        out: list = []
+        by_key: dict = {}
+        accumulate = TRACKED_FIELDS["reasoning_details"].get("accumulate_keys", ("text",))
+        for item in [*a, *b]:
+            if not isinstance(item, dict):
+                out.append(item)
+                continue
+            key = item.get("id") if item.get("id") is not None else item.get("index")
+            if key is not None and key in by_key:
+                target = by_key[key]
+                for acc_key in accumulate:
+                    if item.get(acc_key):
+                        target[acc_key] = (target.get(acc_key) or "") + item[acc_key]
+                for k, v in item.items():
+                    if k in accumulate:
+                        continue
+                    if v:
+                        target[k] = v
+                continue
+            copy = dict(item)
+            if key is not None:
+                by_key[key] = copy
+            out.append(copy)
+        return out
+
+    def merge_meta(prev, value, key):
+        cfg = TRACKED_FIELDS.get(key)
+        if cfg:
+            if cfg["merge"] == "append":
+                if isinstance(prev, str) and isinstance(value, str):
+                    return join_text(prev, value)
+                if isinstance(prev, list) and isinstance(value, list):
+                    return prev + value
+                return value
+            if key == "reasoning_details":
+                return merge_details(prev, value)
+            return value
+        if key in ("_pinned", "_greeting", "internal"):
+            return bool(prev) or bool(value)
+        return value
 
     result = [dict(messages[0])]
     for msg in messages[1:]:
@@ -115,12 +162,23 @@ def _merge_consecutive(messages: list[dict]) -> list[dict]:
             if msg.get("internal") or last.get("internal"):
                 result.append(dict(msg))
                 continue
+            if (
+                msg.get("thought_signature")
+                and last.get("thought_signature")
+                and msg["thought_signature"] != last["thought_signature"]
+            ):
+                result.append(dict(msg))
+                continue
             merged_extra = {}
             for k, v in last.items():
                 if k not in ("role", "content"):
                     merged_extra[k] = v
             for k, v in msg.items():
-                if k not in ("role", "content"):
+                if k in ("role", "content"):
+                    continue
+                if k in merged_extra:
+                    merged_extra[k] = merge_meta(merged_extra[k], v, k)
+                else:
                     merged_extra[k] = v
             result[-1] = {
                 "role": last["role"],
@@ -292,8 +350,14 @@ async def assemble_prompt(
 
     summary_injected = False
 
-    in_chat_blocks = [b for b in active if b.get("injection_depth") is not None]
-    active = [b for b in active if b.get("injection_depth") is None]
+    in_chat_blocks = [
+        b for b in active
+        if b.get("injection_depth") is not None and b["block_type"] == "text"
+    ]
+    active = [
+        b for b in active
+        if not (b.get("injection_depth") is not None and b["block_type"] == "text")
+    ]
 
     # Two-pass variable resolution (order-independent, handles chains)
     variables = [b for b in active if b["block_type"] == "variable"]
@@ -430,8 +494,7 @@ async def assemble_prompt(
 
         by_depth: dict[int, list] = defaultdict(list)
         for block in in_chat_blocks:
-            if block["block_type"] == "text":
-                by_depth[block["injection_depth"]].append(block)
+            by_depth[block["injection_depth"]].append(block)
 
         for depth in sorted(by_depth.keys(), reverse=True):
             blocks = sorted(by_depth[depth], key=lambda b: b.get("injection_order", 0))

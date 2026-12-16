@@ -3,6 +3,7 @@ import base64
 import html
 import json
 import logging
+import weakref
 from dataclasses import dataclass
 from io import BytesIO
 from typing import Any
@@ -14,7 +15,7 @@ from PIL import Image
 import focus.crud as crud
 import focus.db.regex_scripts as regex_db
 from focus.core.card_parser import safe_load_card
-from focus.core.macros import build_base_macros
+from focus.core.macros import apply_macros, build_base_macros
 from focus.core.media import tool_image_data_url
 from focus.core.models import StreamRequest
 from focus.core.summary import (
@@ -29,7 +30,13 @@ from focus.db.chats import (
     create_message_with_variant,
     get_chat_summary_chain,
 )
-from focus.prompt_chain import assemble_prompt, build_content, merge_text_parts, section_token
+from focus.prompt_chain import (
+    assemble_prompt,
+    build_content,
+    merge_text_parts,
+    section_token,
+    strip_section_tokens,
+)
 from focus.providers.quirks import apply_request_quirks
 
 
@@ -43,7 +50,7 @@ class PromptCtx:
 
 logger = logging.getLogger("focus.routers.stream_utils")
 
-_chat_locks: dict[str, asyncio.Lock] = {}
+_chat_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
 _chat_locks_creation_lock = asyncio.Lock()
 
 
@@ -90,6 +97,8 @@ def _transcript_text(messages: list[dict], media: list[dict]) -> str:
     """
     lines: list[str] = []
     for msg in messages:
+        if msg.get("internal"):
+            continue
         role = msg.get("role")
         if role not in ("user", "assistant"):
             continue
@@ -117,7 +126,7 @@ def _transcript_text(messages: list[dict], media: list[dict]) -> str:
 
 
 async def _summary_sections(
-    db: aiosqlite.Connection, chat: dict, keep: int
+    db: aiosqlite.Connection, chat: dict, keep: int, macros: dict[str, str] | None = None
 ) -> dict[str, list[dict]]:
     """Prebuilt content arrays for the summary macros.
 
@@ -172,6 +181,8 @@ async def _summary_sections(
     async def _parts(text: str, media: list[dict]) -> list[dict]:
         if not text:
             return []
+        if macros is not None:
+            text = strip_section_tokens(apply_macros(text, macros))
         built = await build_content(text, media)
         if isinstance(built, list):
             return built
@@ -519,7 +530,9 @@ async def get_prompt_context(
             if row:
                 persona = dict(row)
     if not persona:
-        async with db.execute("SELECT * FROM personas ORDER BY created_at LIMIT 1") as cur:
+        async with db.execute(
+            "SELECT * FROM personas WHERE is_deleted = 0 ORDER BY created_at LIMIT 1"
+        ) as cur:
             row = await cur.fetchone()
             if row:
                 persona = dict(row)
@@ -568,9 +581,10 @@ async def get_prompt_context(
     if not regenerate:
         if persist:
             async with _chat_locks_creation_lock:
-                if chat_id not in _chat_locks:
-                    _chat_locks[chat_id] = asyncio.Lock()
-            lock = _chat_locks[chat_id]
+                lock = _chat_locks.get(chat_id)
+                if lock is None:
+                    lock = asyncio.Lock()
+                    _chat_locks[chat_id] = lock
             async with lock:
                 async with db.execute("SELECT MAX(position) FROM messages WHERE chat_id = ?", (chat_id,)) as cur:
                     pos_row = await cur.fetchone()
@@ -593,8 +607,9 @@ async def get_prompt_context(
 
                         placeholders = ",".join("?" * len(attachment_ids))
                         async with db.execute(
-                            f"SELECT * FROM message_attachments WHERE id IN ({placeholders}) ORDER BY created_at",
-                            attachment_ids,
+                            f"SELECT * FROM message_attachments WHERE id IN ({placeholders})"
+                            " AND chat_id = ? AND message_id = ? AND variant_id = ? ORDER BY created_at",
+                            [*attachment_ids, chat_id, user_msg_id, user_variant_id],
                         ) as cur:
                             new_attachments = [dict(r) for r in await cur.fetchall()]
                         logger.debug(
@@ -625,8 +640,9 @@ async def get_prompt_context(
                 if attachment_ids:
                     placeholders = ",".join("?" * len(attachment_ids))
                     async with db.execute(
-                        f"SELECT * FROM message_attachments WHERE id IN ({placeholders}) ORDER BY created_at",
-                        attachment_ids,
+                        f"SELECT * FROM message_attachments WHERE id IN ({placeholders})"
+                        " AND chat_id = ? AND message_id IS NULL AND variant_id IS NULL ORDER BY created_at",
+                        [*attachment_ids, chat_id],
                     ) as cur:
                         new_attachments = [dict(r) for r in await cur.fetchall()]
                 history.append({"role": "user", "content": await build_content(user_message, new_attachments)})
@@ -658,7 +674,7 @@ async def get_prompt_context(
     cfg = summary_config(preset_blocks, preset_settings)
     sections: dict[str, list[dict]] = {}
     if cfg["active"] and chat.get("summary_id"):
-        sections = await _summary_sections(db, chat, cfg["keep"])
+        sections = await _summary_sections(db, chat, cfg["keep"], macros)
 
     for name in SUMMARY_MACROS:
         macros[name] = section_token(name)

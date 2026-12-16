@@ -67,9 +67,17 @@ async def build_tool_result(call_id: str, tool_name: str, output: Any, multimoda
 
     if isinstance(output, dict) and "image" in output:
         if not multimodal:
+            img = output.get("image")
+            meta = []
+            if isinstance(img, dict):
+                if img.get("mime"):
+                    meta.append(str(img["mime"]))
+                if img.get("path"):
+                    meta.append(str(img["path"]))
+            suffix = f" ({', '.join(meta)})" if meta else ""
             return ToolResult(
                 call_id=call_id,
-                content=truncate(str(output)),
+                content=f"Tool returned an image{suffix}. Image output is disabled for this model.",
             )
         img = output["image"]
         if not isinstance(img, dict) or not img.get("base64"):
