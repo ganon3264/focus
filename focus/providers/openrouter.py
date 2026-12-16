@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from ..core.logger import get_logger
-from .base import MODEL_FETCH_HTTP_TIMEOUT, shared_client
+from .base import MODEL_FETCH_HTTP_TIMEOUT, models_from_payload, shared_client
 from .config import ProviderConfig
 from .openai_compat import OpenAICompatProvider
 from .profile import OPENROUTER_CACHE_BREAKPOINT_MODELS, ProviderProfile
@@ -48,12 +48,7 @@ class OpenRouterProvider(OpenAICompatProvider):
             timeout=MODEL_FETCH_HTTP_TIMEOUT,
         )
         resp.raise_for_status()
-        data = resp.json()
-        if isinstance(data, dict) and "data" in data and isinstance(data["data"], list):
-            return data["data"]
-        if isinstance(data, list):
-            return data
-        return []
+        return models_from_payload(resp.json())
 
     async def supported_modalities(self, model: str) -> list[str] | None:
         entry = await self.model_entry(model)

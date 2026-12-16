@@ -19,7 +19,7 @@ from urllib.parse import quote, urlsplit
 
 from ..core.cache import TTLCache
 from ..core.logger import get_logger
-from .base import MODEL_CACHE_TTL, MODEL_FETCH_HTTP_TIMEOUT, shared_client
+from .base import MODEL_CACHE_TTL, MODEL_FETCH_HTTP_TIMEOUT, models_from_payload, shared_client
 from .config import ProviderConfig
 from .openai_compat import OpenAICompatProvider
 from .profile import NANOGPT_CACHE_BREAKPOINT_MODELS, ProviderProfile
@@ -79,11 +79,7 @@ class NanoGPTProvider(OpenAICompatProvider):
         elapsed = time.monotonic() - started
         if elapsed > 1.0:
             logger.warning("NanoGPT catalogue fetch took %.1fs", elapsed)
-        if isinstance(data, dict) and isinstance(data.get("data"), list):
-            return data["data"]
-        if isinstance(data, list):
-            return data
-        return []
+        return models_from_payload(data)
 
     async def supported_modalities(self, model: str) -> list[str] | None:
         entry = await self.model_entry(model)

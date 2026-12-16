@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from ..core.logger import get_logger
-from .base import MODEL_FETCH_HTTP_TIMEOUT, shared_client
+from .base import MODEL_FETCH_HTTP_TIMEOUT, models_from_payload, shared_client
 from .config import ProviderConfig
 from .openai_compat import OpenAICompatProvider
 from .profile import ProviderProfile
@@ -34,12 +34,7 @@ class DeepseekProvider(OpenAICompatProvider):
         headers = self._build_headers()
         resp = await shared_client().get(MODELS_URL, timeout=MODEL_FETCH_HTTP_TIMEOUT, headers=headers)
         resp.raise_for_status()
-        data = resp.json()
-        if isinstance(data, dict) and "data" in data and isinstance(data["data"], list):
-            return data["data"]
-        if isinstance(data, list):
-            return data
-        return []
+        return models_from_payload(resp.json())
 
     async def stream_complete(self, messages: list[dict], **kwargs):
         include_reasoning = kwargs.pop("include_reasoning", None)

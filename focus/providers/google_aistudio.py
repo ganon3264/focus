@@ -22,14 +22,6 @@ class GoogleAIStudioProvider(GoogleProviderBase):
     def from_row(cls, row: dict, params: dict, config: ProviderConfig) -> "GoogleAIStudioProvider":
         return cls(api_key=row["api_key"] or "", model=row["model"], params=params, config=config)
 
-    async def fetch_models(self) -> list[dict]:
-        aistudio_models = await self.client.aio.models.list()
-        models = []
-        async for m in aistudio_models:
-            model_id = m.name.split("/")[-1] if "/" in m.name else m.name
-            models.append({"id": model_id, "name": model_id})
-        return models
-
     def _build_config(self, merged: dict, system_instruction: str | None, **kwargs) -> types.GenerateContentConfig:
         include_reasoning = merged.get("include_reasoning", None)
         reasoning_effort = merged.get("reasoning_effort", None)

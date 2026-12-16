@@ -47,6 +47,14 @@ class GoogleProviderBase(BaseProvider):
     }
     _THINKING_BUDGETS = {"MINIMAL": 512, "LOW": 2048, "MEDIUM": 8192, "HIGH": 16384}
 
+    async def fetch_models(self) -> list[dict]:
+        listed = await self.client.aio.models.list()
+        models = []
+        async for m in listed:
+            model_id = m.name.split("/")[-1] if "/" in m.name else m.name
+            models.append({"id": model_id, "name": model_id})
+        return models
+
     @staticmethod
     def _parse_tool_arguments(raw) -> dict:
         if isinstance(raw, dict):

@@ -70,14 +70,6 @@ class GoogleVertexProvider(GoogleProviderBase):
     def _catalogue_key(self):
         return (type(self).__name__, self.project_id, self.region, hash(self.api_key))
 
-    async def fetch_models(self) -> list[dict]:
-        vertex_models = await self.client.aio.models.list()
-        models = []
-        async for m in vertex_models:
-            model_id = m.name.split("/")[-1] if "/" in m.name else m.name
-            models.append({"id": model_id, "name": model_id})
-        return models
-
     def _build_config(self, merged: dict, system_instruction: str | None, **kwargs) -> types.GenerateContentConfig:
         max_tokens = merged.pop("max_tokens", DEFAULT_MAX_TOKENS)
         temperature = merged.pop("temperature", DEFAULT_TEMPERATURE)

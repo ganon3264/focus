@@ -33,6 +33,14 @@ async def close_shared_client() -> None:
     await HTTP_CLIENT.aclose()
 
 
+def models_from_payload(data) -> list[dict]:
+    if isinstance(data, dict) and isinstance(data.get("data"), list):
+        return data["data"]
+    if isinstance(data, list):
+        return data
+    return []
+
+
 def sdk_dump(obj) -> object:
     """Best-effort plain-data view of an upstream SDK object for debug logs."""
     dump = getattr(obj, "model_dump", None)
@@ -120,12 +128,7 @@ class BaseProvider(ABC):
             headers.update(extra())
         resp = await shared_client().get(url, timeout=MODEL_FETCH_HTTP_TIMEOUT, headers=headers)
         resp.raise_for_status()
-        data = resp.json()
-        if isinstance(data, dict) and "data" in data and isinstance(data["data"], list):
-            return data["data"]
-        if isinstance(data, list):
-            return data
-        return []
+        return models_from_payload(resp.json())
 
     def _catalogue_key(self):
         if self.shared_catalogue:

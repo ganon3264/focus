@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from .base import MODEL_FETCH_HTTP_TIMEOUT, shared_client
+from .base import MODEL_FETCH_HTTP_TIMEOUT, models_from_payload, shared_client
 from .config import ProviderConfig
 from .openai_compat import OpenAICompatProvider
 from .profile import ProviderProfile
@@ -57,12 +57,7 @@ class XiaomiMiMoProvider(OpenAICompatProvider):
             f"{self.base_url}/models", timeout=MODEL_FETCH_HTTP_TIMEOUT, headers=headers
         )
         resp.raise_for_status()
-        data = resp.json()
-        if isinstance(data, dict) and isinstance(data.get("data"), list):
-            return data["data"]
-        if isinstance(data, list):
-            return data
-        return []
+        return models_from_payload(resp.json())
 
     async def stream_complete(self, messages: list[dict], **kwargs):
         include_reasoning = kwargs.pop("include_reasoning", None)
