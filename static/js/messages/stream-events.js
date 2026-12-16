@@ -82,18 +82,33 @@
     return length < 4000 ? 0 : Math.min(120, Math.floor(length / 400));
   }
 
+  function renderSegment(seg) {
+    if (seg.type === 'reasoning') {
+      var rc = seg.el.querySelector('[data-ui~="reasoning-content"]');
+      if (!rc) return false;
+      rc.innerHTML = window.renderMessage(seg.content);
+      rc.classList.add('processed');
+      return true;
+    }
+    if (seg.type === 'text') {
+      window.preserveOpenStates(seg.el, function () { return window.renderMessage(seg.content); });
+      return true;
+    }
+    return false;
+  }
+
   function flushRenders(state) {
     _rafId = null;
     var firstRendered = null;
     var now = Date.now();
     for (var i = 0; i < state.segments.length; i++) {
       var seg = state.segments[i];
-      if (seg.type === 'text' && seg.dirty) {
+      if ((seg.type === 'text' || seg.type === 'reasoning') && seg.dirty) {
         if (now - (seg.renderedAt || 0) < renderInterval(seg.content.length)) continue;
-        window.preserveOpenStates(seg.el, function () { return window.renderMessage(seg.content); });
+        renderSegment(seg);
         seg.renderedAt = now;
         seg.dirty = false;
-        if (!firstRendered) firstRendered = seg.el;
+        if (seg.type === 'text' && !firstRendered) firstRendered = seg.el;
       }
     }
     if (firstRendered && window._updateReasoningButton) window._updateReasoningButton(firstRendered);
@@ -215,9 +230,9 @@
       var idx = (rcCount === 0 && !hasPrecedingContent) ? 0 : rcCount + 1;
       return window.segmentBuilders.reasoning(idx);
     });
-    seg.text = (seg.text || '') + (data.text || '');
-    var rc = seg.el.querySelector('[data-ui~="reasoning-content"]');
-    if (rc) rc.textContent = seg.text;
+    seg.content = (seg.content || '') + (data.text || '');
+    seg.dirty = true;
+    scheduleFlush(state);
     if (window._updateReasoningButton) window._updateReasoningButton(state.asstDiv);
     // The preference decides the opening state once, when the block appears;
     // from then on the reader's own fold is theirs (it is not re-opened on the
@@ -319,10 +334,10 @@
     var firstRendered = null;
     for (var si = 0; si < state.segments.length; si++) {
       var seg = state.segments[si];
-      if (seg.type === 'text' && seg.dirty) {
-        window.preserveOpenStates(seg.el, function () { return window.renderMessage(seg.content); });
+      if ((seg.type === 'text' || seg.type === 'reasoning') && seg.dirty) {
+        renderSegment(seg);
         seg.dirty = false;
-        if (!firstRendered) firstRendered = seg.el;
+        if (seg.type === 'text' && !firstRendered) firstRendered = seg.el;
       }
     }
     if (window._updateReasoningButton) {

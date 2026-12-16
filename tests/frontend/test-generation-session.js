@@ -386,6 +386,22 @@ test('the reasoning preference opens the live block once, not on every token', f
   assertEqual(opened.length, 1, 'a folded preference never opens it');
 });
 
+test('streamed reasoning goes through the markdown renderer like text', function () {
+  var env = makeEnv();
+  var asst = newAssistant('streaming-message');
+  env.messageList.appendChild(asst);
+  env.sandbox.renderMessage = function (t) { return '<p>' + t + '</p>'; };
+  var state = new env.sandbox.StreamState('chat-1', asst, false, null, null);
+  env.sandbox.dispatchStreamEvent(state, { type: 'reasoning', text: '**thin' });
+  return new Promise(function (res) { setTimeout(res, 20); }).then(function () {
+    var rc = asst.querySelector('[data-ui~="reasoning-content"]');
+    assertEqual(rc.innerHTML, '<p>**thin</p>', 'reasoning is rendered as markdown while streaming');
+    env.sandbox.dispatchStreamEvent(state, { type: 'reasoning', text: 'king**' });
+    env.sandbox.finalizeStreamRender(state);
+    assertEqual(rc.innerHTML, '<p>**thinking**</p>', 'final render includes the last buffered reasoning token');
+  });
+});
+
 test('switching provider cancels the running generation', function () {
   var env = makeEnv();
   var asst = newAssistant('streaming-message');

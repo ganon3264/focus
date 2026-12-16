@@ -231,8 +231,6 @@
     var el = tpl(index > 0 ? 'tpl-reasoning-block' : 'tpl-reasoning-first');
     if (!el) return null;
     if (index > 0) el.setAttribute('data-think-id', String(index));
-    var content = el.querySelector('[data-ui~="reasoning-content"]');
-    if (content) content.style.whiteSpace = 'pre-wrap';
     return el;
   }
 
