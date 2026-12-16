@@ -1,5 +1,4 @@
 import json
-import logging
 import shutil
 from pathlib import Path
 
@@ -17,10 +16,10 @@ from focus.core.models import (
     CharBlockUpdate,
 )
 from focus.core.paths import BLOCKS_DIR, CHARACTERS_DIR
-from focus.core.uploads import read_upload, validate_suffix
+from focus.core.uploads import read_upload, write_avatar
+from focus.db.media import remove_block_image, save_uploaded_image
 
 router = APIRouter()
-logger = logging.getLogger("focus.routers.characters")
 
 
 @router.post("/import", status_code=201)
@@ -33,7 +32,7 @@ async def import_character(
 
     for file in files:
         try:
-            entry = await db.import_character(_db, await read_upload(file), file.filename)
+            entry = await db.import_character(_db, await read_upload(file))
         except ValueError as e:
             errors.append({"filename": file.filename, "error": str(e)})
             continue
@@ -100,17 +99,9 @@ async def upload_avatar(
     if not row:
         raise HTTPException(404, "Character not found")
 
-    suffix = validate_suffix(file.filename, images_only=True)
-    data = await read_upload(file)
     old_path = row["image_path"]
 
-    char_dir = CHARACTERS_DIR / char_id
-    char_dir.mkdir(parents=True, exist_ok=True)
-    avatar_path = str(char_dir / f"avatar{suffix}")
-    try:
-        Path(avatar_path).write_bytes(data)
-    except OSError as e:
-        raise HTTPException(500, f"Failed to save avatar: {e}")
+    avatar_path = await write_avatar(CHARACTERS_DIR / char_id, file)
 
     await db.update_character_avatar(_db, char_id, avatar_path)
     await _db.commit()
@@ -187,24 +178,9 @@ async def add_char_image(
     _db=Depends(get_db),
 ):
     await crud.verify_entity_exists(_db, "characters", char_id)
-    data = await read_upload(file)
-    try:
-        result = await db.upload_block_image(
-            _db,
-            char_id,
-            "char",
-            data,
-            file.filename,
-            file.content_type,
-            str(BLOCKS_DIR),
-            images_only=False,
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(500, f"Failed to save image: {str(e)}")
-    await _db.commit()
-    return result
+    return await save_uploaded_image(
+        _db, char_id, "char", file, str(BLOCKS_DIR), images_only=False
+    )
 
 
 @router.delete("/{char_id}/images/{image_id}", status_code=204)
@@ -213,10 +189,7 @@ async def delete_char_image(
     image_id: str,
     _db=Depends(get_db),
 ):
-    image_path = await db.delete_block_image(_db, image_id, char_id)
-    await _db.commit()
-    if image_path:
-        Path(image_path).unlink(missing_ok=True)
+    await remove_block_image(_db, image_id, char_id)
 
 
 @router.get("/{char_id}/blocks")
@@ -285,24 +258,14 @@ async def add_char_block_image(
     _db=Depends(get_db),
 ):
     await crud.verify_entity_exists(_db, "char_blocks", block_id, "character_id", char_id)
-    data = await read_upload(file)
-    try:
-        result = await db.upload_block_image(
-            _db,
-            block_id,
-            "character",
-            data,
-            file.filename,
-            file.content_type,
-            str(CHARACTERS_DIR / char_id / "blocks"),
-            images_only=True,
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(500, f"Failed to save image: {str(e)}")
-    await _db.commit()
-    return result
+    return await save_uploaded_image(
+        _db,
+        block_id,
+        "character",
+        file,
+        str(CHARACTERS_DIR / char_id / "blocks"),
+        images_only=True,
+    )
 
 
 @router.delete("/{char_id}/blocks/{block_id}/images/{image_id}", status_code=204)
@@ -312,7 +275,4 @@ async def delete_char_block_image(
     image_id: str,
     _db=Depends(get_db),
 ):
-    image_path = await db.delete_block_image(_db, image_id, block_id)
-    await _db.commit()
-    if image_path:
-        Path(image_path).unlink(missing_ok=True)
+    await remove_block_image(_db, image_id, block_id)

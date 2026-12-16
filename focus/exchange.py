@@ -9,7 +9,7 @@ import aiosqlite
 
 from focus.core.clock import now_iso
 from focus.core.models import ExportRequest
-from focus.core.paths import ASSETS_DIR, TOOLS_DIR
+from focus.core.paths import ASSETS_DIR, TOOLS_DIR, asset_relative_path
 from focus.db.chats import get_chat_summary_chain
 from focus.db.themes import BUILTIN_THEMES
 from focus.exchange_remap import PATH_FIELDS, build_id_map, collect_fk_columns, remap_database, remap_path
@@ -107,23 +107,6 @@ def _strip_provider_key_material(providers: list[dict]) -> None:
             changed = True
         if changed:
             row["config_json"] = json.dumps(config)
-
-
-def _asset_entry_name(path_str: str) -> str | None:
-    """Map a stored file path to an ASSETS_DIR-relative archive entry name.
-
-    Stored paths are cwd-relative (``assets/...``) except tool images, which
-    are ASSETS_DIR-relative (``tool/...``).
-    """
-    candidates = [Path(path_str)]
-    if not candidates[0].is_absolute():
-        candidates.append(ASSETS_DIR / path_str)
-    for cand in candidates:
-        try:
-            return str(cand.resolve().relative_to(ASSETS_DIR.resolve()))
-        except ValueError:
-            continue
-    return None
 
 
 async def _resolve_entity_ids(
@@ -389,10 +372,11 @@ async def export_data(db: aiosqlite.Connection, req: ExportRequest, progress=Non
                     if not src2.exists():
                         continue
                     src = src2
-                entry = _asset_entry_name(new_path)
-                if entry is None:
+                rel = asset_relative_path(new_path)
+                if rel is None:
                     logger.warning("Skipping file outside assets dir: %s", old_path)
                     continue
+                entry = str(rel)
                 if entry in seen_entries:
                     logger.warning("Duplicate archive entry, skipping: %s", entry)
                     continue

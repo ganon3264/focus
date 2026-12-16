@@ -41,3 +41,15 @@ async def read_upload(file: UploadFile) -> bytes:
             raise HTTPException(413, f"File too large. Maximum is {MAX_UPLOAD_SIZE} bytes.")
         chunks.append(chunk)
     return b"".join(chunks)
+
+
+async def write_avatar(dir_path: Path, file: UploadFile) -> str:
+    suffix = validate_suffix(file.filename, images_only=True)
+    data = await read_upload(file)
+    dir_path.mkdir(parents=True, exist_ok=True)
+    avatar_path = str(dir_path / f"avatar{suffix}")
+    try:
+        Path(avatar_path).write_bytes(data)
+    except OSError as e:
+        raise HTTPException(500, f"Failed to save avatar: {e}")
+    return avatar_path

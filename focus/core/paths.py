@@ -26,3 +26,15 @@ TOOL_ASSETS_DIR = ASSETS_DIR / "tool"
 
 TOOLS_DIR = Path("tools")
 EXTENSIONS_DIR = Path("extensions")
+
+
+def asset_relative_path(path_str: str) -> Path | None:
+    candidates = [Path(path_str)]
+    if not candidates[0].is_absolute():
+        candidates.append(ASSETS_DIR / path_str)
+    for cand in candidates:
+        try:
+            return cand.resolve().relative_to(ASSETS_DIR.resolve())
+        except ValueError:
+            continue
+    return None

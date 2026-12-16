@@ -8,7 +8,8 @@ import focus.crud as crud
 import focus.db as db
 from focus.core.database import get_db
 from focus.core.paths import BLOCKS_DIR, PERSONAS_DIR
-from focus.core.uploads import read_upload, validate_suffix
+from focus.core.uploads import write_avatar
+from focus.db.media import remove_block_image, save_uploaded_image
 
 router = APIRouter()
 
@@ -86,17 +87,9 @@ async def upload_avatar(
     if not row:
         raise HTTPException(404, "Persona not found")
 
-    suffix = validate_suffix(file.filename, images_only=True)
-    data = await read_upload(file)
     old_path = row["avatar_path"]
 
-    persona_dir = PERSONAS_DIR / persona_id
-    persona_dir.mkdir(parents=True, exist_ok=True)
-    avatar_path = str(persona_dir / f"avatar{suffix}")
-    try:
-        Path(avatar_path).write_bytes(data)
-    except OSError as e:
-        raise HTTPException(500, f"Failed to save avatar: {e}")
+    avatar_path = await write_avatar(PERSONAS_DIR / persona_id, file)
 
     await db.update_persona_avatar(_db, persona_id, avatar_path)
     await _db.commit()
@@ -139,24 +132,9 @@ async def add_persona_image(
     _db=Depends(get_db),
 ):
     await crud.verify_entity_exists(_db, "personas", persona_id)
-    data = await read_upload(file)
-    try:
-        result = await db.upload_block_image(
-            _db,
-            persona_id,
-            "persona",
-            data,
-            file.filename,
-            file.content_type,
-            str(BLOCKS_DIR),
-            images_only=False,
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(500, f"Failed to save image: {str(e)}")
-    await _db.commit()
-    return result
+    return await save_uploaded_image(
+        _db, persona_id, "persona", file, str(BLOCKS_DIR), images_only=False
+    )
 
 
 @router.delete("/{persona_id}/images/{image_id}", status_code=204)
@@ -165,7 +143,4 @@ async def delete_persona_image(
     image_id: str,
     _db=Depends(get_db),
 ):
-    image_path = await db.delete_block_image(_db, image_id, persona_id)
-    await _db.commit()
-    if image_path:
-        Path(image_path).unlink(missing_ok=True)
+    await remove_block_image(_db, image_id, persona_id)

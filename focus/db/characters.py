@@ -23,9 +23,7 @@ def _image_avatar_suffix(data: bytes) -> str | None:
         return None
 
 
-async def import_character(
-    db: aiosqlite.Connection, file_data: bytes, filename: str
-) -> dict:
+async def import_character(db: aiosqlite.Connection, file_data: bytes) -> dict:
     raw_json = parse_card_bytes(file_data)
     warnings = validate_card_warnings(raw_json)
     card = normalise_card(raw_json)

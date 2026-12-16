@@ -11,25 +11,8 @@ from focus.core.paths import (
     COMPRESSED_DIR,
     PERSONAS_DIR,
     PRESETS_DIR,
+    asset_relative_path,
 )
-
-
-def _asset_relative(path_str: str) -> str | None:
-    """Normalize a stored file path to ASSETS_DIR-relative form.
-
-    DB rows store cwd-relative paths (``assets/...`` for attachments, avatars,
-    blocks) or ASSETS_DIR-relative paths (``tool/...`` for tool images).
-    Returns ``None`` for paths that resolve outside ASSETS_DIR.
-    """
-    candidates = [Path(path_str)]
-    if not candidates[0].is_absolute():
-        candidates.append(ASSETS_DIR / path_str)
-    for cand in candidates:
-        try:
-            return cand.resolve().relative_to(ASSETS_DIR.resolve()).as_posix()
-        except ValueError:
-            continue
-    return None
 
 
 async def clean_database(db: aiosqlite.Connection, progress=None) -> dict:
@@ -116,9 +99,9 @@ async def clean_orphaned_assets(db: aiosqlite.Connection, progress=None) -> dict
     def _known_add(path_str: str | None) -> None:
         if not path_str:
             return
-        rel = _asset_relative(path_str)
+        rel = asset_relative_path(path_str)
         if rel:
-            known.add(rel)
+            known.add(rel.as_posix())
 
     async with db.execute("SELECT image_path FROM characters WHERE image_path IS NOT NULL") as cur:
         async for row in cur:

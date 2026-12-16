@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
@@ -10,6 +9,7 @@ from focus.core.models import PresetBlockBulkUpdate, PresetBlockCreate, PresetUp
 from focus.core.paths import PRESETS_DIR
 from focus.core.summary import summary_config
 from focus.core.uploads import read_upload
+from focus.db.media import remove_block_image, save_uploaded_image
 
 router = APIRouter()
 
@@ -187,24 +187,14 @@ async def add_block_image(
     _db=Depends(get_db),
 ):
     await crud.verify_entity_exists(_db, "preset_blocks", block_id, "preset_id", preset_id)
-    data = await read_upload(file)
-    try:
-        result = await db.upload_block_image(
-            _db,
-            block_id,
-            "preset",
-            data,
-            file.filename,
-            file.content_type,
-            str(PRESETS_DIR / preset_id / "blocks"),
-            images_only=True,
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(500, f"Failed to save image: {str(e)}")
-    await _db.commit()
-    return result
+    return await save_uploaded_image(
+        _db,
+        block_id,
+        "preset",
+        file,
+        str(PRESETS_DIR / preset_id / "blocks"),
+        images_only=True,
+    )
 
 
 @router.delete("/{preset_id}/blocks/{block_id}/images/{image_id}", status_code=204)
@@ -214,7 +204,4 @@ async def delete_block_image(
     image_id: str,
     _db=Depends(get_db),
 ):
-    image_path = await db.delete_block_image(_db, image_id, block_id)
-    await _db.commit()
-    if image_path:
-        Path(image_path).unlink(missing_ok=True)
+    await remove_block_image(_db, image_id, block_id)
