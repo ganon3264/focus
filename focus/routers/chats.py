@@ -17,6 +17,7 @@ from focus.core.retry import RetryConfig
 from focus.core.sse import sse_event
 from focus.core.summary import summary_config
 from focus.core.uploads import read_upload
+from focus.exchange_sanitize import sanitize_segments_json
 from focus.extensions.triggers import schedule_trigger
 
 logger = logging.getLogger("focus.routers.chats")
@@ -118,6 +119,9 @@ async def update_chat(chat_id: str, body: dict, _db=Depends(get_db)):
 
 @router.put("/{chat_id}/tool-states")
 async def update_chat_tool_states(chat_id: str, body: dict[str, bool], _db=Depends(get_db)):
+    async with _db.execute("SELECT id FROM chats WHERE id = ?", (chat_id,)) as cur:
+        if not await cur.fetchone():
+            raise HTTPException(404, "Chat not found")
     await db.update_chat_tool_states(_db, chat_id, body)
     await _db.commit()
     return {"ok": True}
@@ -251,8 +255,12 @@ async def edit_message(
     Edit a message. Creates a new variant and sets it as active.
     Previous variants are preserved (swipeable).
     """
+    segments = body.segments
+    if segments is not None:
+        cleaned = sanitize_segments_json(json.dumps(segments))
+        segments = json.loads(cleaned) if cleaned else []
     result = await db.edit_message_create_variant(
-        _db, chat_id, message_id, body.content, body.reasoning, body.attachment_ids, body.segments,
+        _db, chat_id, message_id, body.content, body.reasoning, body.attachment_ids, segments,
     )
     await _db.commit()
     # Fire-and-forget: auto-run extensions subscribed to the edit event.

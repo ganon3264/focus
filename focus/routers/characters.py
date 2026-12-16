@@ -17,7 +17,7 @@ from focus.core.models import (
     CharBlockUpdate,
 )
 from focus.core.paths import BLOCKS_DIR, CHARACTERS_DIR
-from focus.core.uploads import read_upload
+from focus.core.uploads import read_upload, validate_suffix
 
 router = APIRouter()
 logger = logging.getLogger("focus.routers.characters")
@@ -100,20 +100,22 @@ async def upload_avatar(
     if not row:
         raise HTTPException(404, "Character not found")
 
-    if row["image_path"]:
-        Path(row["image_path"]).unlink(missing_ok=True)
+    suffix = validate_suffix(file.filename, images_only=True)
+    data = await read_upload(file)
+    old_path = row["image_path"]
 
-    suffix = Path(file.filename).suffix.lower() or ".png"
     char_dir = CHARACTERS_DIR / char_id
     char_dir.mkdir(parents=True, exist_ok=True)
     avatar_path = str(char_dir / f"avatar{suffix}")
     try:
-        Path(avatar_path).write_bytes(await read_upload(file))
+        Path(avatar_path).write_bytes(data)
     except OSError as e:
         raise HTTPException(500, f"Failed to save avatar: {e}")
 
     await db.update_character_avatar(_db, char_id, avatar_path)
     await _db.commit()
+    if old_path and Path(old_path).resolve() != Path(avatar_path).resolve():
+        Path(old_path).unlink(missing_ok=True)
     return {"avatar_path": avatar_path}
 
 
@@ -162,14 +164,13 @@ async def delete_character(
 ):
     if hard:
         avatar_path = await db.hard_delete_character(_db, char_id)
+        await _db.commit()
         if avatar_path:
             Path(avatar_path).unlink(missing_ok=True)
         shutil.rmtree(CHARACTERS_DIR / char_id, ignore_errors=True)
     else:
-        avatar_path = await db.delete_character(_db, char_id, delete_chats)
-        if avatar_path:
-            Path(avatar_path).unlink(missing_ok=True)
-    await _db.commit()
+        await db.delete_character(_db, char_id, delete_chats)
+        await _db.commit()
 
 
 @router.post("/{char_id}/restore", status_code=200)
@@ -186,19 +187,24 @@ async def add_char_image(
     _db=Depends(get_db),
 ):
     await crud.verify_entity_exists(_db, "characters", char_id)
+    data = await read_upload(file)
     try:
-        return await db.upload_block_image(
+        result = await db.upload_block_image(
             _db,
             char_id,
             "char",
-            await read_upload(file),
+            data,
             file.filename,
             file.content_type,
             str(BLOCKS_DIR),
             images_only=False,
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(500, f"Failed to save image: {str(e)}")
+    await _db.commit()
+    return result
 
 
 @router.delete("/{char_id}/images/{image_id}", status_code=204)
@@ -207,7 +213,10 @@ async def delete_char_image(
     image_id: str,
     _db=Depends(get_db),
 ):
-    await db.delete_block_image(_db, image_id, char_id)
+    image_path = await db.delete_block_image(_db, image_id, char_id)
+    await _db.commit()
+    if image_path:
+        Path(image_path).unlink(missing_ok=True)
 
 
 @router.get("/{char_id}/blocks")
@@ -276,19 +285,24 @@ async def add_char_block_image(
     _db=Depends(get_db),
 ):
     await crud.verify_entity_exists(_db, "char_blocks", block_id, "character_id", char_id)
+    data = await read_upload(file)
     try:
-        return await db.upload_block_image(
+        result = await db.upload_block_image(
             _db,
             block_id,
             "character",
-            await read_upload(file),
+            data,
             file.filename,
             file.content_type,
             str(CHARACTERS_DIR / char_id / "blocks"),
             images_only=True,
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(500, f"Failed to save image: {str(e)}")
+    await _db.commit()
+    return result
 
 
 @router.delete("/{char_id}/blocks/{block_id}/images/{image_id}", status_code=204)
@@ -298,4 +312,7 @@ async def delete_char_block_image(
     image_id: str,
     _db=Depends(get_db),
 ):
-    await db.delete_block_image(_db, image_id, block_id)
+    image_path = await db.delete_block_image(_db, image_id, block_id)
+    await _db.commit()
+    if image_path:
+        Path(image_path).unlink(missing_ok=True)

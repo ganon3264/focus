@@ -13,12 +13,13 @@ from pathlib import Path
 from PIL import Image
 
 from focus.core.paths import ASSETS_DIR, COMPRESSED_DIR, TOOL_ASSETS_DIR
-from focus.core.uploads import SUFFIX_MIME_MAP
+from focus.core.uploads import SUFFIX_MIME_MAP_IMAGES_ONLY
 
 logger = logging.getLogger("focus.media")
 
 MAX_IMAGE_B64 = int(3.5 * 1024 * 1024)
 MAX_IMAGE_DIMENSION = 2048
+MAX_TOOL_IMAGE_BYTES = 10 * 1024 * 1024
 
 image_format_var = contextvars.ContextVar("image_format", default="webp")
 
@@ -114,7 +115,7 @@ def compress_image(data: bytes, target_format: str) -> bytes:
     return buf.getvalue()
 
 
-_MIME_SUFFIX = {v: k for k, v in SUFFIX_MIME_MAP.items()}
+_IMAGE_MIME_SUFFIX = {v: k for k, v in SUFFIX_MIME_MAP_IMAGES_ONLY.items()}
 
 
 def persist_tool_image(data_url: str) -> str | None:
@@ -122,16 +123,30 @@ def persist_tool_image(data_url: str) -> str | None:
     and return the ASSETS_DIR-relative path (e.g. ``tool/<uuid>.png``).
 
     The original bytes are kept verbatim — conversion happens on read via
-    ``get_compressed_image``. Returns ``None`` if *data_url* is not a ``data:``
-    URL.
+    ``get_compressed_image``. Returns ``None`` if *data_url* is missing,
+    malformed, not an image, or oversized.
     """
-    if not data_url.startswith("data:"):
+    if not isinstance(data_url, str) or not data_url.startswith("data:"):
         return None
-    header, b64_data = data_url.split(",", 1)
-    raw = base64.b64decode(b64_data)
-
-    source_mime = header.split(";")[0].split(":")[1] if ":" in header else ""
-    suffix = _MIME_SUFFIX.get(source_mime, ".png")
+    header, sep, b64_data = data_url.partition(",")
+    if not sep:
+        return None
+    parts = header[len("data:"):].split(";")
+    source_mime = parts[0].strip().lower()
+    if "base64" not in {part.strip().lower() for part in parts[1:]}:
+        return None
+    suffix = _IMAGE_MIME_SUFFIX.get(source_mime)
+    if suffix is None:
+        return None
+    b64_data = "".join(b64_data.split())
+    if len(b64_data) > (MAX_TOOL_IMAGE_BYTES + 2) // 3 * 4:
+        return None
+    try:
+        raw = base64.b64decode(b64_data, validate=True)
+    except ValueError:
+        return None
+    if not raw or len(raw) > MAX_TOOL_IMAGE_BYTES:
+        return None
 
     file_name = f"{uuid.uuid4()}{suffix}"
     rel_path = f"tool/{file_name}"
@@ -166,21 +181,43 @@ def asset_url(stored: str) -> str:
     return "/assets/" + (match.group(1) if match else posix.lstrip("/"))
 
 
-def _resolve_orig(rel_path: str) -> Path:
-    """Resolve a stored path: DB rows use cwd-relative ``assets/...`` paths
-    (attachments, avatars, blocks) or ASSETS_DIR-relative ``tool/...`` paths."""
+def _resolve_orig(rel_path: str) -> Path | None:
+    """Resolve a stored path inside ASSETS_DIR: DB rows use cwd-relative
+    ``assets/...`` paths (attachments, avatars, blocks) or ASSETS_DIR-relative
+    ``tool/...`` paths. Paths escaping ASSETS_DIR are rejected."""
     p = Path(rel_path)
-    if p.exists():
-        return p
-    return ASSETS_DIR / rel_path
+    candidates: list[Path] = [p]
+    if not p.is_absolute():
+        if rel_path.startswith("assets/"):
+            candidates.append(ASSETS_DIR / rel_path[len("assets/"):])
+        candidates.append(ASSETS_DIR / rel_path)
+    assets_root = ASSETS_DIR.resolve()
+    fallback: Path | None = None
+    for cand in candidates:
+        try:
+            resolved = cand.resolve()
+        except (OSError, RuntimeError):
+            continue
+        if not resolved.is_relative_to(assets_root):
+            continue
+        if resolved.exists():
+            return resolved
+        if fallback is None:
+            fallback = resolved
+    return fallback
 
 
 def _compressed_path_for(rel_path: str, target_format: str) -> Path:
     """Map an original asset to its compressed cache file, mirroring the
     ASSETS_DIR-relative path under COMPRESSED_DIR with the target ext."""
-    try:
-        mirror = _resolve_orig(rel_path).resolve().relative_to(ASSETS_DIR.resolve())
-    except ValueError:
+    orig = _resolve_orig(rel_path)
+    mirror = None
+    if orig is not None:
+        try:
+            mirror = orig.relative_to(ASSETS_DIR.resolve())
+        except ValueError:
+            mirror = None
+    if mirror is None:
         digest = hashlib.sha1(rel_path.encode("utf-8")).hexdigest()[:16]
         mirror = Path(digest)
     return COMPRESSED_DIR / mirror.with_suffix(f".{ext_for(target_format)}")
@@ -196,8 +233,8 @@ def get_compressed_image(rel_path: str, target_format: str) -> tuple[bytes, str]
     in place). Returns ``None`` if the original is missing.
     """
     orig = _resolve_orig(rel_path)
-    if not orig.exists():
-        logger.warning("Image not found: %s", orig)
+    if orig is None or not orig.exists():
+        logger.warning("Image not found: %s", rel_path)
         return None
 
     out_mime = mime_for(target_format)
@@ -257,7 +294,8 @@ async def load_media(media_row: dict) -> dict | None:
     if not path:
         logger.warning("load_media: no path in media_row %r", media_row.get("id"))
         return None
-    if not Path(path).exists():
+    orig = _resolve_orig(path)
+    if orig is None or not orig.exists():
         logger.warning("load_media: file not found %s", path)
         return None
 
@@ -265,7 +303,7 @@ async def load_media(media_row: dict) -> dict | None:
 
     if mime.startswith("audio/"):
         try:
-            data = Path(path).read_bytes()
+            data = orig.read_bytes()
         except OSError as e:
             logger.warning("load_media: cannot read %s: %s", path, e)
             return None
@@ -276,7 +314,7 @@ async def load_media(media_row: dict) -> dict | None:
         }
 
     try:
-        result = await get_compressed_image_async(path)
+        result = await get_compressed_image_async(str(orig))
     except OSError as e:
         logger.warning("load_media: compression failed for %s: %s", path, e)
         return None

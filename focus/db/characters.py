@@ -2,13 +2,25 @@ from __future__ import annotations
 
 import json
 import uuid
+from io import BytesIO
 from pathlib import Path
 
 import aiosqlite
+from PIL import Image
 
 from focus.core.card_parser import normalise_card, parse_card_bytes, validate_card_warnings
 from focus.core.clock import now_iso
 from focus.core.paths import CHARACTERS_DIR
+
+_AVATAR_SUFFIXES = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp", "GIF": ".gif"}
+
+
+def _image_avatar_suffix(data: bytes) -> str | None:
+    try:
+        with Image.open(BytesIO(data)) as img:
+            return _AVATAR_SUFFIXES.get(img.format or "")
+    except Exception:
+        return None
 
 
 async def import_character(
@@ -19,15 +31,36 @@ async def import_character(
     card = normalise_card(raw_json)
     char_id = str(uuid.uuid4())
     now = now_iso()
-    char_dir = CHARACTERS_DIR / char_id
-    char_dir.mkdir(parents=True, exist_ok=True)
-    avatar_path = str(char_dir / "avatar.png")
-    Path(avatar_path).write_bytes(file_data)
 
-    await db.execute(
-        "INSERT INTO characters (id, name, image_path, card_json, created_at) VALUES (?, ?, ?, ?, ?)",
-        (char_id, card["name"], avatar_path, json.dumps(raw_json), now),
-    )
+    avatar_path: str | None = None
+    suffix = _image_avatar_suffix(file_data)
+    if suffix:
+        char_dir = CHARACTERS_DIR / char_id
+        char_dir.mkdir(parents=True, exist_ok=True)
+        avatar_path = str(char_dir / f"avatar{suffix}")
+        try:
+            Path(avatar_path).write_bytes(file_data)
+        except OSError:
+            Path(avatar_path).unlink(missing_ok=True)
+            try:
+                char_dir.rmdir()
+            except OSError:
+                pass
+            raise
+
+    try:
+        await db.execute(
+            "INSERT INTO characters (id, name, image_path, card_json, created_at) VALUES (?, ?, ?, ?, ?)",
+            (char_id, card["name"], avatar_path, json.dumps(raw_json), now),
+        )
+    except Exception:
+        if avatar_path:
+            Path(avatar_path).unlink(missing_ok=True)
+            try:
+                (CHARACTERS_DIR / char_id).rmdir()
+            except OSError:
+                pass
+        raise
 
     entry: dict = {"id": char_id, "name": card["name"]}
     if warnings:

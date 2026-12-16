@@ -4,6 +4,7 @@ import uuid
 from pathlib import Path
 
 import aiosqlite
+from fastapi import HTTPException
 
 from focus.core.clock import now_iso
 from focus.core.uploads import SUFFIX_MIME_MAP, SUFFIX_MIME_MAP_IMAGES_ONLY
@@ -33,9 +34,9 @@ async def upload_block_image(
     suffix = Path(filename).suffix.lower() if filename else ".png"
     suffix = suffix or ".png"
     mime_map = SUFFIX_MIME_MAP_IMAGES_ONLY if images_only else SUFFIX_MIME_MAP
-    mime = mime_map.get(suffix, "image/png" if images_only else "application/octet-stream")
-    if not images_only and mime == "application/octet-stream" and content_type:
-        mime = content_type
+    if suffix not in mime_map:
+        raise HTTPException(400, f"Unsupported file type: {suffix}")
+    mime = mime_map[suffix]
 
     blocks_dir = Path(storage_dir)
     blocks_dir.mkdir(parents=True, exist_ok=True)
@@ -45,11 +46,14 @@ async def upload_block_image(
     except OSError as e:
         raise OSError(f"Failed to write uploaded file to {image_path}: {e}")
 
-    await db.execute(
-        "INSERT INTO block_images (id, block_id, block_source, image_path, mime_type, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (image_id, block_id, block_source, image_path, mime, next_pos, now_iso()),
-    )
-    await db.commit()
+    try:
+        await db.execute(
+            "INSERT INTO block_images (id, block_id, block_source, image_path, mime_type, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (image_id, block_id, block_source, image_path, mime, next_pos, now_iso()),
+        )
+    except Exception:
+        Path(image_path).unlink(missing_ok=True)
+        raise
     return {"id": image_id, "position": next_pos, "image_path": image_path, "mime_type": mime}
 
 
@@ -57,14 +61,12 @@ async def delete_block_image(
     db: aiosqlite.Connection,
     image_id: str,
     block_id: str,
-) -> None:
+) -> str:
     async with db.execute(
         "SELECT image_path FROM block_images WHERE id = ? AND block_id = ?", (image_id, block_id)
     ) as cur:
         row = await cur.fetchone()
     if not row:
-        from fastapi import HTTPException
         raise HTTPException(404, "Image not found")
-    Path(row["image_path"]).unlink(missing_ok=True)
     await db.execute("DELETE FROM block_images WHERE id = ?", (image_id,))
-    await db.commit()
+    return row["image_path"]

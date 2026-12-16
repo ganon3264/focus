@@ -23,7 +23,7 @@ from focus.tools.external import ExternalToolConfig
 
 logger = logging.getLogger("focus.exchange")
 FOCUS_VERSION = "0.3.0"
-FOCUS_VERSION_PARTS = tuple(int(p) for p in FOCUS_VERSION.split("."))
+LEGACY_FORMAT_BOUNDARY = (0, 2, 0)
 
 
 def _version_tuple(version) -> tuple[int, ...]:
@@ -76,6 +76,37 @@ INSERT_ORDER = [
     "tool_calls",
     "settings",
 ]
+
+
+def _strip_provider_key_material(providers: list[dict]) -> None:
+    for row in providers:
+        key = row.get("api_key")
+        if isinstance(key, str) and key and not key.startswith("SECRET:"):
+            row["api_key"] = None
+        raw_config = row.get("config_json")
+        if not raw_config:
+            continue
+        try:
+            config = json.loads(raw_config)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(config, dict):
+            continue
+        changed = False
+        if isinstance(config.get("api_keys"), list):
+            kept = [
+                ref for ref in config["api_keys"]
+                if isinstance(ref, str) and ref.startswith("SECRET:")
+            ]
+            if kept != config["api_keys"]:
+                config["api_keys"] = kept
+                changed = True
+        active = config.get("active_key")
+        if isinstance(active, str) and active and not active.startswith("SECRET:"):
+            config.pop("active_key", None)
+            changed = True
+        if changed:
+            row["config_json"] = json.dumps(config)
 
 
 def _asset_entry_name(path_str: str) -> str | None:
@@ -293,6 +324,9 @@ async def export_data(db: aiosqlite.Connection, req: ExportRequest, progress=Non
         "settings": await _query_table_all(db, "settings"),
     }
 
+    if req.include_providers and not req.include_secrets:
+        _strip_provider_key_material(database["providers"])
+
     # Archives must be self-contained and collision-free: rewrite every id,
     # foreign key, and asset path to fresh values so import can restore
     # verbatim (see import_data).
@@ -386,6 +420,7 @@ async def _query_table_all(db: aiosqlite.Connection, table: str) -> list[dict]:
 async def import_data(db: aiosqlite.Connection, zip_bytes: bytes) -> dict:
     total_bytes = 0
     created: list[Path] = []
+    tool_originals: dict[Path, bytes | None] = {}
     extracted_dests: set[Path] = set()
 
     def read_entry(zf: ZipFile, name: str) -> bytes:
@@ -440,7 +475,7 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes) -> dict:
     # to re-id them. Newer archives are self-contained (ids, foreign keys and
     # asset paths were rewritten at export time) and are restored verbatim.
     # Compare as version tuples: "0.10.0" must not count as older than "0.2.0".
-    legacy = _version_tuple(manifest.get("version", "0.1.0")) < FOCUS_VERSION_PARTS
+    legacy = _version_tuple(manifest.get("version", "0.1.0")) < LEGACY_FORMAT_BOUNDARY
 
     if legacy:
         id_map = build_id_map(database)
@@ -494,7 +529,8 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes) -> dict:
                     except Exception as e:
                         raise ValueError(f"Invalid tool config in archive: {name!r}: {e}")
                     dest.parent.mkdir(parents=True, exist_ok=True)
-                    created.append(dest)
+                    if dest not in tool_originals:
+                        tool_originals[dest] = dest.read_bytes() if dest.exists() else None
                     dest.write_bytes(data)
                     continue
                 if legacy:
@@ -574,6 +610,21 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes) -> dict:
             schema_rows = await cols.fetchall()
             valid_columns = {row[1] for row in schema_rows}
             required = {row[1] for row in schema_rows if row[3] and row[4] is None}
+            defaults: dict[str, object] = {}
+            for row in schema_rows:
+                dflt = row[4]
+                if dflt is None:
+                    continue
+                text = str(dflt)
+                if text.upper() == "NULL":
+                    defaults[row[1]] = None
+                elif len(text) >= 2 and text[0] == "'" and text[-1] == "'":
+                    defaults[row[1]] = text[1:-1].replace("''", "'")
+                else:
+                    try:
+                        defaults[row[1]] = int(text)
+                    except ValueError:
+                        defaults[row[1]] = text
 
             filtered: list[dict] = []
             for row in rows:
@@ -587,13 +638,16 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes) -> dict:
                     frow["segments_json"] = sanitize_segments_json(frow.get("segments_json"))
                 filtered.append(frow)
 
-            columns = list(filtered[0].keys())
+            columns = list(dict.fromkeys(key for row in filtered for key in row))
             placeholders = ",".join("?" * len(columns))
             colnames = ",".join(columns)
             sql = f"INSERT INTO {table} ({colnames}) VALUES ({placeholders})"
             try:
                 for row in filtered:
-                    await db.execute(sql, [row.get(c) for c in columns])
+                    await db.execute(
+                        sql,
+                        [row[c] if c in row else defaults.get(c) for c in columns],
+                    )
             except sqlite3.IntegrityError as e:
                 raise ValueError(f"Archive conflicts with existing data: {e}")
             counts[table] = len(filtered)
@@ -610,7 +664,35 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes) -> dict:
                 except OSError:
                     break
                 parent = parent.parent
+        for dest, original in tool_originals.items():
+            if original is None:
+                dest.unlink(missing_ok=True)
+                parent = dest.parent
+                while parent not in (assets_abs, tools_abs):
+                    try:
+                        parent.rmdir()
+                    except OSError:
+                        break
+                    parent = parent.parent
+                continue
+            try:
+                dest.write_bytes(original)
+            except OSError as e:
+                logger.warning("Failed to restore tool config %s: %s", dest, e)
         raise
+
+    try:
+        from focus.tools.builtin import reload_tools
+
+        reload_tools()
+    except Exception as e:
+        logger.warning("Failed to reload tools after import: %s", e)
+    try:
+        from focus.extensions.loader import reload_extensions
+
+        reload_extensions()
+    except Exception as e:
+        logger.warning("Failed to reload extensions after import: %s", e)
 
     summary = {
         "imported": counts,

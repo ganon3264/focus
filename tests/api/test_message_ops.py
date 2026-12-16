@@ -539,11 +539,6 @@ class TestPersonaMedia:
         assert (await client.delete(f"/api/personas/{p['id']}?hard=true")).status_code == 204
         assert not Path(avatar_path).exists()
 
-    async def test_delete_default_persona_blocked(self, client):
-        p = await create_persona(client, "User")
-        resp = await client.delete(f"/api/personas/{p['id']}")
-        assert resp.status_code == 400
-
     async def test_delete_persona_not_found(self, client):
         assert (await client.delete("/api/personas/nope")).status_code == 404
 

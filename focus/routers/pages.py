@@ -237,7 +237,7 @@ async def chat_redirect(request: Request, character_id: str = Query(None), db: a
 
 @router.get("/chat/{chat_id}", response_class=HTMLResponse)
 async def chat_page(request: Request, chat_id: str, db: aiosqlite.Connection = Depends(get_db)):
-    async with db.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)) as cur:
+    async with db.execute("SELECT * FROM chats WHERE id = ? AND is_deleted = 0", (chat_id,)) as cur:
         chat = await cur.fetchone()
     if not chat:
         return RedirectResponse(url="/chat")

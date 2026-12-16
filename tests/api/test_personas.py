@@ -49,6 +49,14 @@ class TestPersonas:
         resp = await client.get(f"/api/personas/{p['id']}")
         assert resp.status_code == 404
 
+    async def test_user_persona_is_deletable(self, client):
+        personas = (await client.get("/api/personas/")).json()
+        seeded = next(p for p in personas if p["name"] == "User")
+        assert (await client.delete(f"/api/personas/{seeded['id']}")).status_code == 204
+
+        named_user = await create_persona(client, "User")
+        assert (await client.delete(f"/api/personas/{named_user['id']}")).status_code == 204
+
     async def test_get_not_found(self, client):
         resp = await client.get("/api/personas/nope")
         assert resp.status_code == 404

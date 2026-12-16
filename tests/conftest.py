@@ -57,6 +57,10 @@ async def client(tmp_test_dir):
         db.row_factory = aiosqlite.Row
         await db.executescript(SCHEMA)
         await seed_builtin_themes(db)
+        await db.execute(
+            "INSERT INTO personas (id, name, description, avatar_path, created_at) "
+            "VALUES ('default-persona', 'User', '', NULL, '2000-01-01T00:00:00+00:00')"
+        )
         await db.commit()
 
     from focus.core.database import get_db

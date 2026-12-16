@@ -76,6 +76,12 @@ class ChatExtensionStates(BaseModel):
 
 @router.put("/chats/{chat_id}/extensions")
 async def set_chat_extensions(chat_id: str, body: ChatExtensionStates, db: Connection = Depends(get_db)):
+    async with db.execute("SELECT id FROM chats WHERE id = ?", (chat_id,)) as cur:
+        if not await cur.fetchone():
+            raise HTTPException(404, "Chat not found")
+    unknown = [name for name in body.states if find_extension(name) is None]
+    if unknown:
+        raise HTTPException(400, f"Unknown extension(s): {', '.join(sorted(unknown))}")
     await ext_db.set_chat_states(db, chat_id, body.states)
     await db.commit()
     return {"ok": True}

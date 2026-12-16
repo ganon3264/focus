@@ -161,7 +161,9 @@ async def get_persona(db: aiosqlite.Connection, persona_id: str = None) -> dict 
         async with db.execute("SELECT * FROM personas WHERE id = ?", (persona_id,)) as cur:
             row = await cur.fetchone()
     else:
-        async with db.execute("SELECT * FROM personas ORDER BY created_at LIMIT 1") as cur:
+        async with db.execute(
+            "SELECT * FROM personas WHERE is_deleted = 0 ORDER BY created_at LIMIT 1"
+        ) as cur:
             row = await cur.fetchone()
     return dict(row) if row else None
 

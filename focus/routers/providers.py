@@ -28,22 +28,45 @@ async def create_provider(body: ProviderCreate, _db=Depends(get_db)):
     return {"id": provider_id}
 
 
+def _mask_provider(d: dict) -> dict:
+    ak = d.get("api_key") or ""
+    if ak and not ak.startswith("SECRET:"):
+        d["api_key"] = "__HIDDEN__"
+    elif not ak:
+        d["api_key"] = ""
+    raw_config = d.get("config_json")
+    if raw_config:
+        try:
+            config = json.loads(raw_config)
+        except (TypeError, ValueError):
+            config = None
+        if isinstance(config, dict):
+            changed = False
+            if isinstance(config.get("api_keys"), list):
+                masked = [
+                    "__HIDDEN__" if isinstance(ref, str) and ref and not ref.startswith("SECRET:")
+                    else ref
+                    for ref in config["api_keys"]
+                ]
+                if masked != config["api_keys"]:
+                    config["api_keys"] = masked
+                    changed = True
+            active = config.get("active_key")
+            if isinstance(active, str) and active and not active.startswith("SECRET:"):
+                config["active_key"] = "__HIDDEN__"
+                changed = True
+            if changed:
+                d["config_json"] = json.dumps(config)
+    return d
+
+
 @router.get("/")
 @router.get("")
 async def list_providers(_db=Depends(get_db)):
     async with _db.execute(
         "SELECT id, name, type, base_url, api_key, model, params_json, config_json, created_at FROM providers ORDER BY name"
     ) as cur:
-        out = []
-        for r in await cur.fetchall():
-            d = dict(r)
-            ak = d.get("api_key") or ""
-            if ak and not ak.startswith("SECRET:"):
-                d["api_key"] = "__HIDDEN__"
-            elif not ak:
-                d["api_key"] = ""
-            out.append(d)
-        return out
+        return [_mask_provider(dict(r)) for r in await cur.fetchall()]
 
 
 _balance_cache = TTLCache(ttl=60)
@@ -239,13 +262,7 @@ async def get_provider(provider_id: str, _db=Depends(get_db)):
         row = await cur.fetchone()
     if not row:
         raise HTTPException(404, "Provider not found")
-    d = dict(row)
-    ak = d.get("api_key") or ""
-    if ak and not ak.startswith("SECRET:"):
-        d["api_key"] = "__HIDDEN__"
-    elif not ak:
-        d["api_key"] = ""
-    return d
+    return _mask_provider(dict(row))
 
 
 @router.post("/{provider_id}/active-key")

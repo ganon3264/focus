@@ -63,6 +63,12 @@ async def update_provider(db: aiosqlite.Connection, provider_id: str, updates: d
 
 async def delete_provider(db: aiosqlite.Connection, provider_id: str) -> None:
     await db.execute("DELETE FROM providers WHERE id = ?", (provider_id,))
+    async with db.execute("SELECT value FROM settings WHERE key = 'active_provider_id'") as cur:
+        row = await cur.fetchone()
+    if row and row[0] == provider_id:
+        await db.execute(
+            "DELETE FROM settings WHERE key IN ('active_provider_id', 'active_provider_type')"
+        )
 
 
 async def upsert_secret(db: aiosqlite.Connection, name: str, value: str) -> None:

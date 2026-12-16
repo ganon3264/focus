@@ -394,16 +394,6 @@ async def init_db():
                 except Exception:
                     pass
 
-        cols = await db.execute("PRAGMA table_info(settings)")
-        col_names = {row[1] for row in await cols.fetchall()}
-        if "key" not in col_names:
-            await db.execute("""
-                CREATE TABLE settings (
-                    key   TEXT PRIMARY KEY,
-                    value TEXT NOT NULL
-                )
-            """)
-
         cols = await db.execute("PRAGMA table_info(personas)")
         col_names = {row[1] for row in await cols.fetchall()}
         if "is_deleted" not in col_names:
@@ -446,19 +436,6 @@ async def init_db():
             await db.execute("ALTER TABLE tool_calls ADD COLUMN result_image_path TEXT")
         if "provider_call_id" not in col_names:
             await db.execute("ALTER TABLE tool_calls ADD COLUMN provider_call_id TEXT")
-
-        cols = await db.execute("PRAGMA table_info(themes)")
-        col_names = {row[1] for row in await cols.fetchall()}
-        if "id" not in col_names:
-            await db.execute("""
-                CREATE TABLE themes (
-                    id          TEXT PRIMARY KEY,
-                    name        TEXT NOT NULL,
-                    colors_json TEXT NOT NULL,
-                    is_system   INTEGER NOT NULL DEFAULT 0,
-                    created_at  TEXT NOT NULL
-                )
-            """)
 
         cols = await db.execute("PRAGMA table_info(characters)")
         col_names = {row[1] for row in await cols.fetchall()}
@@ -537,18 +514,6 @@ async def init_db():
         await seed_builtin_themes(db)
         await migrate_builtin_themes(db)
         await delete_legacy_theme_setting(db)
-
-        cols = await db.execute("PRAGMA table_info(chat_tool_states)")
-        col_names = {row[1] for row in await cols.fetchall()}
-        if "chat_id" not in col_names:
-            await db.execute("""
-                CREATE TABLE IF NOT EXISTS chat_tool_states (
-                    chat_id   TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
-                    tool_name TEXT NOT NULL,
-                    enabled   INTEGER NOT NULL DEFAULT 1,
-                    PRIMARY KEY (chat_id, tool_name)
-                )
-            """)
 
         from focus.db.chats import delete_stranded_assistant_messages
 

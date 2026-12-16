@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
@@ -186,19 +187,24 @@ async def add_block_image(
     _db=Depends(get_db),
 ):
     await crud.verify_entity_exists(_db, "preset_blocks", block_id, "preset_id", preset_id)
+    data = await read_upload(file)
     try:
-        return await db.upload_block_image(
+        result = await db.upload_block_image(
             _db,
             block_id,
             "preset",
-            await read_upload(file),
+            data,
             file.filename,
             file.content_type,
             str(PRESETS_DIR / preset_id / "blocks"),
             images_only=True,
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(500, f"Failed to save image: {str(e)}")
+    await _db.commit()
+    return result
 
 
 @router.delete("/{preset_id}/blocks/{block_id}/images/{image_id}", status_code=204)
@@ -208,4 +214,7 @@ async def delete_block_image(
     image_id: str,
     _db=Depends(get_db),
 ):
-    await db.delete_block_image(_db, image_id, block_id)
+    image_path = await db.delete_block_image(_db, image_id, block_id)
+    await _db.commit()
+    if image_path:
+        Path(image_path).unlink(missing_ok=True)
