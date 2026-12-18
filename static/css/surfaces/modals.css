@@ -920,6 +920,14 @@
   min-width: 0;
 }
 
+/* align titles in arranger, why are they 1px off without this???*/*
+.arranger-title-group > input.arranger-input {
+  height: auto;
+  min-height: 0;
+  line-height: inherit;
+  padding-top: calc(var(--u) / 2);
+}
+
 .arranger-select {
   flex: 0 0 calc(var(--u) * 30);
   min-width: 0;
