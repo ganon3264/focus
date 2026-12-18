@@ -19,6 +19,10 @@ Companions — read the one that owns the area instead of re-deriving it here:
     ./test.sh --cov=focus --cov-report=term-missing  # optional coverage report
     node tests/frontend/test-x.js       # one JS test; helpers.js has the DOM mocks
 
+Agent venv: `.venv` belongs to the user and is not shared — never delete or rebuild
+it. Use `.venv-agent` with `UV_PROJECT_ENVIRONMENT=/workspace/.venv-agent` for any
+`uv run`/`uv sync`/pytest/server command, or call `.venv-agent/bin/python` directly.
+
 `static/tailwind.css` is generated and gitignored — rebuild after any CSS or template
 change. `tests/frontend/grid-audit.js` is Playwright against a running server, so it
 is not part of `./test.sh`.
