@@ -203,13 +203,13 @@
     var i = 0;
     var plainStart = 0;
 
-    function push(cls, raw) {
-      if (!raw) return;
-      tokens.push({ cls: cls, text: raw });
+    function push(cls, start, end) {
+      if (end <= start) return;
+      tokens.push({ cls: cls, text: text.slice(start, end), start: start, end: end });
     }
 
     function flushPlain(until) {
-      if (until > plainStart) push(null, text.slice(plainStart, until));
+      if (until > plainStart) push(null, plainStart, until);
       plainStart = until;
     }
 
@@ -220,7 +220,7 @@
         var fence = scanFence(text, i);
         if (fence) {
           flushPlain(i);
-          push('ed-code ed-fenced', text.slice(i, fence.end));
+          push('ed-code ed-fenced', i, fence.end);
           i = fence.end;
           plainStart = i;
           continue;
@@ -232,7 +232,7 @@
           var afterHeading = rest.charAt(heading[0].length);
           if (afterHeading === '' || afterHeading === '\n' || afterHeading === ' ' || afterHeading === '\t') {
             flushPlain(i);
-            push('ed-heading', heading[0]);
+            push('ed-heading', i, i + heading[0].length);
             i += heading[0].length;
             plainStart = i;
             continue;
@@ -242,7 +242,7 @@
         var quote = /^ {0,3}>+ ?/.exec(rest);
         if (quote) {
           flushPlain(i);
-          push('ed-quote', quote[0]);
+          push('ed-quote', i, i + quote[0].length);
           i += quote[0].length;
           plainStart = i;
           continue;
@@ -251,7 +251,7 @@
         var list = /^ {0,3}(?:[-*+]|\d+[.)])(?=[ \t])/.exec(rest);
         if (list) {
           flushPlain(i);
-          push('ed-list', list[0]);
+          push('ed-list', i, i + list[0].length);
           i += list[0].length;
           plainStart = i;
           continue;
@@ -264,9 +264,9 @@
         flushPlain(i);
         var macro = scanMacro(text, i);
         if (macro.closed) {
-          push('ed-macro', text.slice(i, macro.end));
+          push('ed-macro', i, macro.end);
         } else {
-          push('ed-macro-unclosed', text.slice(i, macro.end));
+          push('ed-macro-unclosed', i, macro.end);
         }
         i = macro.end;
         plainStart = i;
@@ -278,7 +278,7 @@
         var xml = scanXml(text, i);
         if (xml) {
           flushPlain(i);
-          push(xml.cls, text.slice(i, xml.end));
+          push(xml.cls, i, xml.end);
           i = xml.end;
           plainStart = i;
           continue;
@@ -289,7 +289,7 @@
         var code = scanInlineCode(text, i);
         if (code) {
           flushPlain(i);
-          push(code.cls, text.slice(i, code.end));
+          push(code.cls, i, code.end);
           i = code.end;
           plainStart = i;
           continue;
@@ -300,7 +300,7 @@
         var link = scanLink(text, i);
         if (link) {
           flushPlain(i);
-          push(link.cls, text.slice(i, link.end));
+          push(link.cls, i, link.end);
           i = link.end;
           plainStart = i;
           continue;
@@ -311,7 +311,7 @@
         var em = scanEmphasis(text, i);
         if (em) {
           flushPlain(i);
-          push(em.cls, text.slice(i, em.end));
+          push(em.cls, i, em.end);
           i = em.end;
           plainStart = i;
           continue;
@@ -325,18 +325,46 @@
     return tokens;
   }
 
+  var MARKUP_CLASSES = {
+    'ed-macro': true,
+    'ed-macro-unclosed': true,
+    'ed-tag': true,
+    'ed-comment': true,
+    'ed-cdata': true,
+    'ed-pi': true,
+  };
+
+  function isMarkupToken(tok) {
+    if (!tok || !tok.cls) return false;
+    var classes = String(tok.cls).split(/\s+/);
+    for (var i = 0; i < classes.length; i++) {
+      if (MARKUP_CLASSES[classes[i]]) return true;
+    }
+    return false;
+  }
+
   function renderTokens(tokens) {
     var out = '';
     for (var t = 0; t < tokens.length; t++) {
       var tok = tokens[t];
+      var markup = isMarkupToken(tok);
+      var cls = tok.cls;
+      if (markup) cls += ' ed-markup';
+      var cursor = typeof tok.start === 'number' ? tok.start : 0;
       var parts = tok.text.split('\n');
       for (var p = 0; p < parts.length; p++) {
         var part = parts[p];
+        var partStart = cursor;
+        var partEnd = partStart + part.length;
+        cursor = partEnd + 1;
         if (part) {
           var escaped = escapeHtml(part);
-          out += tok.cls
-            ? '<span class="' + tok.cls + '">' + escaped + '</span>'
-            : escaped;
+          if (cls) {
+            out += '<span class="' + cls + '" data-start="' + partStart +
+              '" data-end="' + partEnd + '">' + escaped + '</span>';
+          } else {
+            out += escaped;
+          }
         }
         if (p < parts.length - 1) {
           out += '<span class="ed-eol" aria-hidden="true">↵</span>\n';
@@ -350,22 +378,6 @@
   function tokenizeValue(value) {
     var text = value == null ? '' : String(value);
     return text.replace(/\r\n?/g, '\n');
-  }
-
-  function hasMarkup(tokens) {
-    for (var i = 0; i < tokens.length; i++) {
-      var cls = tokens[i].cls || '';
-      if (
-        cls.indexOf('ed-macro') === 0 ||
-        cls === 'ed-tag' ||
-        cls === 'ed-comment' ||
-        cls === 'ed-cdata' ||
-        cls === 'ed-pi'
-      ) {
-        return true;
-      }
-    }
-    return false;
   }
 
   function highlight(input) {
@@ -427,15 +439,67 @@
     mirror.scrollLeft = el.scrollLeft || 0;
   }
 
+  function selectionRange(el) {
+    if (!el) return null;
+    var doc = el.ownerDocument || (typeof document !== 'undefined' ? document : null);
+    if (doc && doc.activeElement !== undefined && doc.activeElement !== el) return null;
+    var start = el.selectionStart;
+    var end = el.selectionEnd;
+    if (typeof start !== 'number' || typeof end !== 'number') return null;
+    if (isNaN(start) || isNaN(end)) return null;
+    if (start > end) {
+      var tmp = start;
+      start = end;
+      end = tmp;
+    }
+    return { start: start, end: end };
+  }
+
+  function rangeOverlapsToken(range, tokenStart, tokenEnd) {
+    if (range.start === range.end) {
+      return range.start >= tokenStart && range.start <= tokenEnd;
+    }
+    return tokenStart < range.end && tokenEnd > range.start;
+  }
+
+  function syncSelection(el) {
+    var info = el && el.__editorHighlight;
+    if (!info || !info.mirror) return;
+    var mirror = info.mirror;
+    if (typeof mirror.querySelectorAll !== 'function') return;
+    var spans = mirror.querySelectorAll('.ed-markup');
+    if (!spans || !spans.length) return;
+    var range = selectionRange(el);
+    for (var i = 0; i < spans.length; i++) {
+      var span = spans[i];
+      if (!span || !span.classList) continue;
+      var startAttr = typeof span.getAttribute === 'function' ? span.getAttribute('data-start') : null;
+      var endAttr = typeof span.getAttribute === 'function' ? span.getAttribute('data-end') : null;
+      var tokenStart = startAttr == null ? null : Number(startAttr);
+      var tokenEnd = endAttr == null ? null : Number(endAttr);
+      var unmasked = false;
+      if (range && tokenStart != null && tokenEnd != null &&
+          !isNaN(tokenStart) && !isNaN(tokenEnd)) {
+        unmasked = rangeOverlapsToken(range, tokenStart, tokenEnd);
+      }
+      if (typeof span.classList.toggle === 'function') {
+        span.classList.toggle('ed-unmasked', unmasked);
+      } else if (unmasked) {
+        span.classList.add('ed-unmasked');
+      } else {
+        span.classList.remove('ed-unmasked');
+      }
+    }
+  }
+
   function updateText(el) {
     var info = el.__editorHighlight;
     if (!info || !info.mirror) return;
     var text = tokenizeValue(el.value || '');
     var tokens = text ? tokenize(text) : [];
     info.mirror.innerHTML = text ? renderTokens(tokens) : '';
-    var spellcheck = hasMarkup(tokens) ? 'false' : 'true';
-    if (el.getAttribute('spellcheck') !== spellcheck) el.setAttribute('spellcheck', spellcheck);
     syncLayout(el);
+    syncSelection(el);
   }
 
   function hookValue(el) {
@@ -497,6 +561,10 @@
     if (typeof textarea.addEventListener === 'function') {
       textarea.addEventListener('input', function () { updateText(textarea); });
       textarea.addEventListener('change', function () { updateText(textarea); });
+      textarea.addEventListener('select', function () { syncSelection(textarea); });
+      textarea.addEventListener('keyup', function () { syncSelection(textarea); });
+      textarea.addEventListener('mouseup', function () { syncSelection(textarea); });
+      textarea.addEventListener('click', function () { syncSelection(textarea); });
       textarea.addEventListener('scroll', function () {
         if (!textarea.__editorHighlight) return;
         mirror.scrollTop = textarea.scrollTop || 0;
@@ -505,6 +573,7 @@
       textarea.addEventListener('focus', function () {
         updateText(textarea);
       });
+      textarea.addEventListener('blur', function () { syncSelection(textarea); });
     }
 
     hookValue(textarea);
@@ -609,6 +678,10 @@
       document.addEventListener('focusin', function (e) {
         if (e && isEditableTarget(e.target)) refresh(e.target);
       });
+      document.addEventListener('selectionchange', function () {
+        var active = document.activeElement;
+        if (active && isEditableTarget(active)) syncSelection(active);
+      });
     }
     if (typeof window.addEventListener === 'function') {
       window.addEventListener('resize', refreshAll);
@@ -631,6 +704,8 @@
     attachAll: attachAll,
     refresh: refresh,
     refreshAll: refreshAll,
+    syncSelection: syncSelection,
+    updateMasks: syncSelection,
   };
 
   onDomReady(init);

@@ -53,6 +53,17 @@ textarea.editor-input::selection {
   color: var(--danger);
 }
 
+.ed-markup {
+  /* Firefox draws spellcheck under the glyph content box; bleed the opaque
+     mask slightly past the line box vertically without changing layout. */
+  padding-block: 3px;
+  background-color: var(--mat-well);
+}
+
+.ed-markup.ed-unmasked {
+  background-color: transparent;
+}
+
 .ed-eol {
   display: inline-block;
   width: 0;
