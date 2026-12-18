@@ -878,6 +878,10 @@ textarea.field.sized {
   font-size: 12px;
 }
 
+.row.lg {
+  font-size: 14px;
+}
+
 /* One line of a settings column: as tall as the control it holds, its text
    inset from the plate, and no groove — the column spaces its own lines, and a
    hover band needs margins around the caption instead of running edge to edge.

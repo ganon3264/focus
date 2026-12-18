@@ -11,7 +11,7 @@
 {{ empty_state('No chats found.', classes='empty mt-2') }}
 {% endif %} {% for chat in chats %}
 <div
-  class="row group {% if current_chat_id == chat.id %}active{% endif %}"
+  class="row lg group {% if current_chat_id == chat.id %}active{% endif %}"
   data-ui="sidebar-item"
   data-chat-id="{{ chat.id }}"
 >
