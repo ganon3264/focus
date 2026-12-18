@@ -17,12 +17,6 @@
   user-select: none;
   background-color: transparent;
   color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: calc(var(--u) * 6);
-  padding: var(--gutter);
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
 }
 
 textarea.editor-input {

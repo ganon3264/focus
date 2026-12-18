@@ -818,7 +818,7 @@ textarea.field.sized {
   background-image: none;
   box-shadow: var(--row-edge);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   line-height: calc(var(--u) * 4);
   color: color-mix(in srgb, var(--text) 82%, transparent);
@@ -876,10 +876,6 @@ textarea.field.sized {
 .row.sm {
   min-height: var(--control-h-sm);
   font-size: 12px;
-}
-
-.row.lg {
-  font-size: 14px;
 }
 
 /* One line of a settings column: as tall as the control it holds, its text

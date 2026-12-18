@@ -1,5 +1,18 @@
 {% from "macros.html" import search_toolbar, empty_state %}
 {% from "modal-shell.html" import modal_shell %}
+{% macro macro_row() %}
+          <button
+            type="button"
+            class="row macro-row"
+            data-ui="macro-row"
+            @click="copy(item.syntax)"
+            :title="'Click to copy ' + item.syntax"
+          >
+            <code class="row-value macro-syntax" x-text="item.syntax"></code>
+            <span class="row-title wrap" x-text="item.description"></span>
+            <span class="tag macro-source" x-text="item.badge" :title="item.source"></span>
+          </button>
+{% endmacro %}
 <!-- Macro Reference Modal -->
 {% call modal_shell('macro-help-modal', 'Macro Reference', max_width='720px', width='92vw',
      content_style='height:70vh;', z_index='2000',
@@ -26,18 +39,8 @@
         <span class="rail-actions flush row-meta" x-text="filteredMacros.length + ' / ' + macros.length"></span>
       </div>
       <div class="macro-list" data-ui="macro-list">
-        <template x-for="m in filteredMacros" :key="m.syntax">
-          <button
-            type="button"
-            class="row macro-row"
-            data-ui="macro-row"
-            @click="copy(m.syntax)"
-            :title="'Click to copy ' + m.syntax"
-          >
-            <code class="row-value macro-syntax" x-text="m.syntax"></code>
-            <span class="row-title wrap" x-text="m.description"></span>
-            <span class="tag macro-source" x-text="m.badge" :title="m.source"></span>
-          </button>
+        <template x-for="item in filteredMacros" :key="item.syntax">
+          {{ macro_row() }}
         </template>
       </div>
     </div>
@@ -48,18 +51,8 @@
         <span class="rail-actions flush row-meta" x-text="filteredTokens.length + ' / ' + tokens.length"></span>
       </div>
       <div class="macro-list" data-ui="token-list">
-        <template x-for="t in filteredTokens" :key="t.syntax">
-          <button
-            type="button"
-            class="row macro-row"
-            data-ui="macro-row"
-            @click="copy(t.syntax)"
-            :title="'Click to copy ' + t.syntax"
-          >
-            <code class="row-value macro-syntax" x-text="t.syntax"></code>
-            <span class="row-title wrap" x-text="t.description"></span>
-            <span class="tag macro-source" x-text="t.badge" :title="t.source"></span>
-          </button>
+        <template x-for="item in filteredTokens" :key="item.syntax">
+          {{ macro_row() }}
         </template>
       </div>
     </div>

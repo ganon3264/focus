@@ -2,13 +2,11 @@
   var SELECTORS = [
     'textarea.edit-text',
     'textarea.msg-block-text',
-    '#block-modal-textarea',
-    '#block-modal-reasoning',
-    '#text-expander-input',
     '[data-ui="char-block-content"]',
     '#var-modal-content',
     '#summary-settings-instruction',
   ];
+  var SELECTOR_PARTS = SELECTORS;
 
   function escapeHtml(str) {
     return String(str)
@@ -38,7 +36,7 @@
     if (closing) {
       while (j < n && /\s/.test(text[j])) j++;
       if (text[j] !== '>') return null;
-      return { end: j + 1, cls: 'ed-tag' };
+      return { end: j + 1, cls: 'ed-tag', mask: true };
     }
 
     var sawBare = false;
@@ -49,9 +47,9 @@
         j++;
       }
       if (j >= n) return null;
-      if (text[j] === '>') return { end: j + 1, cls: 'ed-tag' };
+      if (text[j] === '>') return { end: j + 1, cls: 'ed-tag', mask: true };
       if (text[j] === '/') {
-        if (text[j + 1] === '>') return { end: j + 2, cls: 'ed-tag' };
+        if (text[j + 1] === '>') return { end: j + 2, cls: 'ed-tag', mask: true };
         return null;
       }
       if (!hadSpace) return null;
@@ -86,15 +84,15 @@
   function scanXml(text, start) {
     if (text.startsWith('<!--', start)) {
       var c = text.indexOf('-->', start + 4);
-      return c === -1 ? null : { end: c + 3, cls: 'ed-comment' };
+      return c === -1 ? null : { end: c + 3, cls: 'ed-comment', mask: true };
     }
     if (text.startsWith('<![CDATA[', start)) {
       var cd = text.indexOf(']]>', start + 9);
-      return cd === -1 ? null : { end: cd + 3, cls: 'ed-cdata' };
+      return cd === -1 ? null : { end: cd + 3, cls: 'ed-cdata', mask: true };
     }
     if (text.startsWith('<?', start)) {
       var pi = text.indexOf('?>', start + 2);
-      return pi === -1 ? null : { end: pi + 2, cls: 'ed-pi' };
+      return pi === -1 ? null : { end: pi + 2, cls: 'ed-pi', mask: true };
     }
     if (text.startsWith('<!', start)) return null;
     return scanTag(text, start);
@@ -111,12 +109,12 @@
       } else if (text[j] === '}' && text[j + 1] === '}') {
         depth--;
         j += 2;
-        if (depth === 0) return { end: j, closed: true };
+        if (depth === 0) return { end: j, closed: true, mask: true };
       } else {
         j++;
       }
     }
-    return { end: n, closed: false };
+    return { end: n, closed: false, mask: true };
   }
 
   function scanInlineCode(text, start) {
@@ -203,9 +201,9 @@
     var i = 0;
     var plainStart = 0;
 
-    function push(cls, start, end) {
+    function push(cls, start, end, mask) {
       if (end <= start) return;
-      tokens.push({ cls: cls, text: text.slice(start, end), start: start, end: end });
+      tokens.push({ cls: cls, text: text.slice(start, end), start: start, end: end, mask: !!mask });
     }
 
     function flushPlain(until) {
@@ -264,9 +262,9 @@
         flushPlain(i);
         var macro = scanMacro(text, i);
         if (macro.closed) {
-          push('ed-macro', i, macro.end);
+          push('ed-macro', i, macro.end, macro.mask);
         } else {
-          push('ed-macro-unclosed', i, macro.end);
+          push('ed-macro-unclosed', i, macro.end, macro.mask);
         }
         i = macro.end;
         plainStart = i;
@@ -278,7 +276,7 @@
         var xml = scanXml(text, i);
         if (xml) {
           flushPlain(i);
-          push(xml.cls, i, xml.end);
+          push(xml.cls, i, xml.end, xml.mask);
           i = xml.end;
           plainStart = i;
           continue;
@@ -325,29 +323,11 @@
     return tokens;
   }
 
-  var MARKUP_CLASSES = {
-    'ed-macro': true,
-    'ed-macro-unclosed': true,
-    'ed-tag': true,
-    'ed-comment': true,
-    'ed-cdata': true,
-    'ed-pi': true,
-  };
-
-  function isMarkupToken(tok) {
-    if (!tok || !tok.cls) return false;
-    var classes = String(tok.cls).split(/\s+/);
-    for (var i = 0; i < classes.length; i++) {
-      if (MARKUP_CLASSES[classes[i]]) return true;
-    }
-    return false;
-  }
-
   function renderTokens(tokens) {
     var out = '';
     for (var t = 0; t < tokens.length; t++) {
       var tok = tokens[t];
-      var markup = isMarkupToken(tok);
+      var markup = !!tok.mask;
       var cls = tok.cls;
       if (markup) cls += ' ed-markup';
       var cursor = typeof tok.start === 'number' ? tok.start : 0;
@@ -360,8 +340,10 @@
         if (part) {
           var escaped = escapeHtml(part);
           if (cls) {
-            out += '<span class="' + cls + '" data-start="' + partStart +
-              '" data-end="' + partEnd + '">' + escaped + '</span>';
+            var attrs = markup
+              ? ' data-start="' + partStart + '" data-end="' + partEnd + '"'
+              : '';
+            out += '<span class="' + cls + '"' + attrs + '>' + escaped + '</span>';
           } else {
             out += escaped;
           }
@@ -502,23 +484,48 @@
     syncSelection(el);
   }
 
-  function hookValue(el) {
-    if (el.__editorValueHooked) return;
-    try {
-      if (typeof window.HTMLTextAreaElement === 'undefined') return;
-      var proto = window.HTMLTextAreaElement.prototype;
-      var desc = Object.getOwnPropertyDescriptor(proto, 'value');
-      if (!desc || typeof desc.get !== 'function' || typeof desc.set !== 'function') return;
-      Object.defineProperty(el, 'value', {
-        configurable: true,
-        get: function () { return desc.get.call(this); },
-        set: function (value) {
-          desc.set.call(this, value);
-          updateText(this);
-        },
-      });
-      el.__editorValueHooked = true;
-    } catch (e) {}
+  function syncScroll(el) {
+    var info = el.__editorHighlight;
+    if (!info || !info.mirror) return;
+    info.mirror.scrollTop = el.scrollTop || 0;
+    info.mirror.scrollLeft = el.scrollLeft || 0;
+  }
+
+  function bindListeners(el, info) {
+    if (info.bound) return;
+    info.bound = true;
+    if (typeof el.addEventListener !== 'function') return;
+    el.addEventListener('input', function () { updateText(el); });
+    el.addEventListener('scroll', function () { syncScroll(el); });
+    el.addEventListener('blur', function () { syncSelection(el); });
+  }
+
+  function releaseHost(parent) {
+    if (!parent || !parent.classList || typeof parent.classList.remove !== 'function') return;
+    if (typeof parent.classList.contains === 'function' && !parent.classList.contains('editor-host')) return;
+    var children = parent.children || [];
+    for (var i = 0; i < children.length; i++) {
+      var child = children[i];
+      if (child && child.classList && typeof child.classList.contains === 'function' &&
+          child.classList.contains('editor-mirror')) return;
+    }
+    parent.classList.remove('editor-host');
+  }
+
+  function teardown(el) {
+    var info = el && el.__editorHighlight;
+    if (!info) return;
+    if (info.ro && typeof info.ro.disconnect === 'function') info.ro.disconnect();
+    info.ro = null;
+    var mirror = info.mirror;
+    info.mirror = null;
+    if (mirror && mirror.parentNode) {
+      var parent = mirror.parentNode;
+      if (typeof mirror.remove === 'function') mirror.remove();
+      else if (typeof parent.removeChild === 'function') parent.removeChild(mirror);
+      releaseHost(parent);
+    }
+    if (el.classList && typeof el.classList.remove === 'function') el.classList.remove('editor-input');
   }
 
   function attach(textarea) {
@@ -530,14 +537,12 @@
     var parent = textarea.parentNode;
     if (!parent) return null;
 
-    var existing = textarea.__editorHighlight;
-    if (existing && existing.mirror && existing.mirror.parentNode === parent) {
+    var info = textarea.__editorHighlight;
+    if (info && info.mirror && info.mirror.parentNode === parent) {
       updateText(textarea);
-      return existing.mirror;
+      return info.mirror;
     }
-    if (existing && existing.mirror && existing.mirror.parentNode) {
-      existing.mirror.remove();
-    }
+    if (info) teardown(textarea);
 
     var mirror = doc.createElement('div');
     mirror.className = 'editor-mirror';
@@ -556,32 +561,18 @@
       parent.appendChild(mirror);
     }
 
-    textarea.__editorHighlight = { mirror: mirror };
+    if (!info) info = {};
+    info.mirror = mirror;
+    info.ro = null;
+    textarea.__editorHighlight = info;
 
-    if (typeof textarea.addEventListener === 'function') {
-      textarea.addEventListener('input', function () { updateText(textarea); });
-      textarea.addEventListener('change', function () { updateText(textarea); });
-      textarea.addEventListener('select', function () { syncSelection(textarea); });
-      textarea.addEventListener('keyup', function () { syncSelection(textarea); });
-      textarea.addEventListener('mouseup', function () { syncSelection(textarea); });
-      textarea.addEventListener('click', function () { syncSelection(textarea); });
-      textarea.addEventListener('scroll', function () {
-        if (!textarea.__editorHighlight) return;
-        mirror.scrollTop = textarea.scrollTop || 0;
-        mirror.scrollLeft = textarea.scrollLeft || 0;
-      });
-      textarea.addEventListener('focus', function () {
-        updateText(textarea);
-      });
-      textarea.addEventListener('blur', function () { syncSelection(textarea); });
-    }
-
-    hookValue(textarea);
+    bindListeners(textarea, info);
     updateText(textarea);
 
     if (typeof window.ResizeObserver === 'function') {
       var ro = new window.ResizeObserver(function () { syncLayout(textarea); });
       ro.observe(textarea);
+      info.ro = ro;
     }
 
     return mirror;
@@ -596,18 +587,41 @@
     }
   }
 
+  function matchesEditor(el) {
+    for (var s = 0; s < SELECTOR_PARTS.length; s++) {
+      if (matchesSelector(el, SELECTOR_PARTS[s])) return true;
+    }
+    return false;
+  }
+
+  function queryEditors(root) {
+    var found = [];
+    if (!root || typeof root.querySelectorAll !== 'function') return found;
+    for (var s = 0; s < SELECTOR_PARTS.length; s++) {
+      var nodes = root.querySelectorAll(SELECTOR_PARTS[s]);
+      for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        if (node === root) continue;
+        if (found.indexOf(node) === -1) found.push(node);
+      }
+    }
+    return found;
+  }
+
+  function eachEditor(root, fn) {
+    var nodes = queryEditors(root);
+    for (var i = 0; i < nodes.length; i++) fn(nodes[i]);
+  }
+
   function attachAll(root) {
     var doc = root || (typeof document !== 'undefined' ? document : null);
-    if (!doc || typeof doc.querySelectorAll !== 'function') return;
-    for (var s = 0; s < SELECTORS.length; s++) {
-      var nodes = doc.querySelectorAll(SELECTORS[s]);
-      for (var i = 0; i < nodes.length; i++) attach(nodes[i]);
-    }
+    if (!doc) return;
+    eachEditor(doc, attach);
   }
 
   function refresh(el) {
     if (!el) return;
-    if (!el.__editorHighlight) {
+    if (!el.__editorHighlight || !el.__editorHighlight.mirror) {
       attach(el);
       return;
     }
@@ -615,36 +629,45 @@
   }
 
   function refreshAll() {
-    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
-    for (var s = 0; s < SELECTORS.length; s++) {
-      var nodes = document.querySelectorAll(SELECTORS[s]);
-      for (var i = 0; i < nodes.length; i++) refresh(nodes[i]);
-    }
+    if (typeof document === 'undefined') return;
+    eachEditor(document, refresh);
   }
 
   function isEditableTarget(node) {
     if (!node || !node.tagName || node.tagName.toLowerCase() !== 'textarea') return false;
-    for (var s = 0; s < SELECTORS.length; s++) {
-      if (matchesSelector(node, SELECTORS[s])) return true;
-    }
-    return false;
+    return matchesEditor(node);
   }
 
   function attachWithin(node) {
     if (!node || node.nodeType === 3) return;
-    if (isEditableTarget(node)) attach(node);
-    if (typeof node.querySelectorAll !== 'function') return;
-    for (var s = 0; s < SELECTORS.length; s++) {
-      if (matchesSelector(node, SELECTORS[s])) {
-        attach(node);
-        continue;
-      }
-      var nodes = node.querySelectorAll(SELECTORS[s]);
-      for (var i = 0; i < nodes.length; i++) attach(nodes[i]);
+    if (matchesEditor(node)) attach(node);
+    eachEditor(node, attach);
+  }
+
+  function inMirror(node) {
+    var el = node;
+    while (el) {
+      if (el.classList && typeof el.classList.contains === 'function' &&
+          el.classList.contains('editor-mirror')) return true;
+      el = el.parentNode;
     }
+    return false;
   }
 
   var observer = null;
+
+  function isConnected(node) {
+    if (!node) return false;
+    if (typeof node.isConnected === 'boolean') return node.isConnected;
+    if (typeof document !== 'undefined' && typeof document.contains === 'function') return document.contains(node);
+    return true;
+  }
+
+  function cleanupRemoved(node) {
+    if (!node || node.nodeType === 3 || inMirror(node)) return;
+    if (matchesEditor(node)) teardown(node);
+    eachEditor(node, teardown);
+  }
 
   function observe() {
     if (observer) return;
@@ -653,11 +676,43 @@
     if (!root) return;
     observer = new MutationObserver(function (mutations) {
       for (var m = 0; m < mutations.length; m++) {
-        var added = mutations[m].addedNodes || [];
-        for (var a = 0; a < added.length; a++) attachWithin(added[a]);
+        var mutation = mutations[m];
+        if (inMirror(mutation.target)) continue;
+        var removed = mutation.removedNodes || [];
+        for (var r = 0; r < removed.length; r++) {
+          var gone = removed[r];
+          if (inMirror(gone) || isConnected(gone)) continue;
+          cleanupRemoved(gone);
+        }
+        var added = mutation.addedNodes || [];
+        for (var a = 0; a < added.length; a++) {
+          if (inMirror(added[a])) continue;
+          attachWithin(added[a]);
+        }
       }
     });
     observer.observe(root, { childList: true, subtree: true });
+  }
+
+  function hookModals() {
+    var controller = window.ModalController;
+    if (!controller || typeof controller.onOpen !== 'function') return;
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    var overlays = document.querySelectorAll('[data-ui="modal-overlay"]');
+    for (var i = 0; i < overlays.length; i++) {
+      var overlay = overlays[i];
+      if (!overlay || !overlay.id) continue;
+      if (!queryEditors(overlay).length) continue;
+      hookModal(controller, overlay.id);
+    }
+  }
+
+  function hookModal(controller, id) {
+    controller.onOpen(id, function () {
+      var overlay = document.getElementById(id);
+      if (!overlay) return;
+      eachEditor(overlay, refresh);
+    });
   }
 
   function onDomReady(fn) {
@@ -672,9 +727,8 @@
   function init() {
     attachAll();
     observe();
+    hookModals();
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-      document.addEventListener('htmx:afterSwap', function () { attachAll(); });
-      document.addEventListener('htmx:afterSettle', function () { attachAll(); });
       document.addEventListener('focusin', function (e) {
         if (e && isEditableTarget(e.target)) refresh(e.target);
       });
@@ -684,16 +738,10 @@
       });
     }
     if (typeof window.addEventListener === 'function') {
-      window.addEventListener('resize', refreshAll);
-    }
-    if (typeof window.openModal === 'function' && !window.__editorOpenHook) {
-      window.__editorOpenHook = true;
-      var openModal = window.openModal;
-      window.openModal = function () {
-        var result = openModal.apply(this, arguments);
-        refreshAll();
-        return result;
-      };
+      window.addEventListener('resize', function () {
+        if (typeof document === 'undefined') return;
+        eachEditor(document, syncLayout);
+      });
     }
   }
 
@@ -705,7 +753,6 @@
     refresh: refresh,
     refreshAll: refreshAll,
     syncSelection: syncSelection,
-    updateMasks: syncSelection,
   };
 
   onDomReady(init);
