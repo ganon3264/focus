@@ -155,13 +155,15 @@ SPECIAL_TOKENS: list[dict[str, str]] = [
     {"syntax": "{{getvar::key}}", "description": "Inject a variable or setvar value by key"},
     {"syntax": "{{setvar::key::value}}", "description": "Define a custom macro inline (consumed)"},
     {"syntax": "{{var::key::value}}", "description": "Alias for {{setvar::}}"},
-    {"syntax": "{{setvar key}}...{{/setvar}}", "description": "Scoped multiline value (trimmed/dedented; prefix # to preserve whitespace)"},
+    {"syntax": "{{setvar key}}...{{/setvar}}", "description": "Scoped multiline value; trimmed and dedented unless prefixed #; var is an alias"},
+    {"syntax": "{{if condition}}...{{else}}...{{/if}}", "description": "Render a branch when condition is truthy (macro name, {{getvar::key}}, or !negation); falsy values are empty, false, 0, off and no"},
+    {"syntax": "{{#if condition}}...{{/if}}", "description": "Whitespace-preserving {{if}} (body kept verbatim)"},
     {"syntax": "{{trim}}", "description": "Remove this line and collapse excess blank lines"},
     {"syntax": "{{// comment}}", "description": "Comment — stripped from output entirely"},
     {"syntax": "{{media:x}}", "description": "Insert attachment at position x (1-based, left to right)"},
-    {"syntax": "{{random:A,B,C}}", "description": "Random pick from comma-separated values"},
+    {"syntax": "{{random:A,B,C}}", "description": "Random pick from comma-separated values (escape a comma as \\,)"},
     {"syntax": "{{pick:A,B,C}}", "description": "Sticky random pick (deterministic per chat)"},
-    {"syntax": "{{roll:N}}", "description": "Random number between 1 and N"},
+    {"syntax": "{{roll:N}}", "description": "Random integer between 1 and N (dN form accepted)"},
     {"syntax": "{{reverse:A}}", "description": "Reverse the string A"},
 ]
 

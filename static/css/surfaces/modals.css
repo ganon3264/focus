@@ -397,6 +397,9 @@
   flex: 1;
   min-height: 0;
   gap: calc(var(--u) * 4);
+  /* The rail's hairline sits one --inset below the modal groove, matching the
+     gap under it, instead of inheriting the body's full 24px top inset. */
+  margin-top: calc(var(--inset) - var(--modal-pad));
   margin-inline: calc(-1 * var(--hair-w));
   padding-inline: var(--hair-w);
   padding-bottom: var(--band-pad);
@@ -1086,6 +1089,48 @@
   color: var(--text-muted);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* ── Macro reference ──────────────────────────────────────────────────────
+   Two groups (built-in macros, special tokens), each a rail over one list.
+   The row is a three-column grid — syntax, description, source badge — so the
+   columns line up across rows whatever the syntax length; the syntax cell
+   ellipsises, the description wraps and the row grows to fit it. */
+.macro-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--inset);
+}
+
+.macro-group + .macro-group {
+  margin-top: var(--inset);
+}
+
+.macro-group > .rail {
+  margin: 0;
+}
+
+.macro-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.row.macro-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) calc(var(--u) * 20);
+  align-items: center;
+  column-gap: var(--gutter);
+  padding-block: var(--u);
+}
+
+.macro-row > .macro-syntax {
+  min-width: 0;
+}
+
+.macro-row > .macro-source {
+  justify-self: end;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 /* ── Providers ────────────────────────────────────────────────────────────

@@ -1588,6 +1588,25 @@ textarea.field.sized {
   color: var(--accent);
 }
 
+/* A role tag keeps the static marker's outline and borrows its ink from the
+   role colour, mixed toward the theme's text so it holds up in either tone. */
+.tag.role-user {
+  box-shadow: inset 0 0 0 var(--hair-w) color-mix(in oklab, var(--role-user) 50%, transparent);
+  color: color-mix(in oklab, var(--role-user) 78%, var(--text));
+}
+
+.tag.role-assistant {
+  box-shadow: inset 0 0 0 var(--hair-w) color-mix(in oklab, var(--role-assistant) 50%, transparent);
+  color: color-mix(in oklab, var(--role-assistant) 78%, var(--text));
+}
+
+/* System has no dedicated hue: it takes the accent, the same cue .grip.role-system
+   and .row.role-system already give it. */
+.tag.role-system {
+  box-shadow: inset 0 0 0 var(--hair-w) var(--edge);
+  color: var(--accent);
+}
+
 /* ── .avatar ─────────────────────────────────────────────────────────────── */
 .avatar {
   box-sizing: border-box;

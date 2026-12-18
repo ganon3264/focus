@@ -294,6 +294,25 @@ eval(fs.readFileSync(MODAL_JS, 'utf8'));
   window.closeModal('modal-reopen', { discard: true });
 })();
 
+// ── recapture resets dirty state without closing/reopening ──
+(function () {
+  var ov = makeModal('modal-recapture', '.edit-field');
+  var f = addField(ov, 'edit-field-a', 'base');
+  window.openModal('modal-recapture');
+  type(ov, f, 'edited');
+  assertEqual(window.ModalController.isDirty('modal-recapture'), true, 'recapture: dirty before');
+
+  f.value = 'next base';
+  window.ModalController.recapture('modal-recapture');
+  assert(!ov.classList.contains('hidden'), 'recapture: modal stays visible');
+  assertEqual(window.ModalController.isDirty('modal-recapture'), false, 'recapture: new baseline is clean');
+  assert(hintOf(ov).classList.contains('hidden'), 'recapture: dirty hint cleared');
+
+  type(ov, f, 'edited again');
+  assertEqual(window.ModalController.isDirty('modal-recapture'), true, 'recapture: later edits still mark dirty');
+  window.closeModal('modal-recapture', { discard: true });
+})();
+
 // ── open twice: single stack entry; ESC closes it ──
 (function () {
   var ov = makeModal('modal-twice', '.edit-field');

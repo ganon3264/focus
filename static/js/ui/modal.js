@@ -201,6 +201,11 @@
       recompute(id);
     },
 
+    recapture: function (id) {
+      if (!overlay(id)) return;
+      capture(id);
+    },
+
     onOpen: function (id, fn) {
       (openHooks[id] = openHooks[id] || []).push(fn);
     },

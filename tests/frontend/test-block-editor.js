@@ -20,11 +20,15 @@ add(
     '<button data-ui="block-modal-prev"></button>' +
     '<button data-ui="block-modal-next"></button>' +
     '<section id="block-modal-content-block">' +
+      '<span data-ui="block-role-tag">System</span>' +
       '<span data-ui="block-count"></span>' +
+      '<span data-ui="block-sep">·</span>' +
       '<textarea id="block-modal-textarea"></textarea>' +
     '</section>' +
     '<section id="block-modal-reasoning-block" class="hidden">' +
+      '<span data-ui="block-role-tag">System</span>' +
       '<span data-ui="block-count"></span>' +
+      '<span data-ui="block-sep">·</span>' +
       '<textarea id="block-modal-reasoning"></textarea>' +
     '</section>' +
   '</div>'
@@ -39,6 +43,18 @@ var title = modal.querySelector('[data-ui="modal-title"]');
 var indexEl = modal.querySelector('[data-ui="block-index"]');
 var prevBtn = modal.querySelector('[data-ui="block-modal-prev"]');
 var nextBtn = modal.querySelector('[data-ui="block-modal-next"]');
+
+function assertVisibleRole(role, msg) {
+  var contentHidden = doc.getElementById('block-modal-content-block').classList.contains('hidden');
+  var section = doc.getElementById(contentHidden ? 'block-modal-reasoning-block' : 'block-modal-content-block');
+  var tag = section.querySelector('[data-ui="block-role-tag"]');
+  assert(tag, msg + ': role tag present');
+  assertEqual(tag.textContent, role.charAt(0).toUpperCase() + role.slice(1), msg);
+  var applied = ['system', 'user', 'assistant'].filter(function (r) {
+    return tag.classList.contains('role-' + r);
+  });
+  assertDeepEqual(applied, [role], msg + ': role colour follows the role');
+}
 
 function makeItem(id, preset, name, type, role, content, reasoning) {
   var el = h.makeElement('div');
@@ -56,24 +72,30 @@ function makeItem(id, preset, name, type, role, content, reasoning) {
 
 var a = makeItem('a', 'p1', 'Alpha', 'text', 'system', 'A content', '');
 var b = makeItem('b', 'p1', 'Beta', 'text', 'assistant', 'B content', 'B reasoning');
-var c = makeItem('c', 'p1', 'Gamma', 'text', 'assistant', 'C content', '');
+var c = makeItem('c', 'p1', 'Gamma', 'text', 'user', 'C content', '');
 var d = makeItem('d', 'p1', 'Summary', 'summary', 'system', 'D content', '');
 var ignored = makeItem('x', 'p1', 'History', 'chat_history', 'system', '', '');
 
 var modalOpen = false;
 var dirtyCalls = [];
+var openCalls = 0;
+var closeCalls = 0;
+var recaptureCalls = 0;
 global.ModalController = {
   isOpen: function (id) { return modalOpen && id === 'block-edit-modal'; },
   refresh: function () {},
+  recapture: function (id) { if (id === 'block-edit-modal') recaptureCalls++; },
   setDirty: function (id, val) { dirtyCalls.push({ id: id, val: val }); },
 };
 global.openModal = function (id) {
   if (id !== 'block-edit-modal') return;
+  openCalls++;
   modalOpen = true;
   modal.classList.remove('hidden');
 };
 global.closeModal = function (id, opts) {
   if (id !== 'block-edit-modal') return;
+  closeCalls++;
   modalOpen = false;
   modal.classList.add('hidden');
 };
@@ -109,34 +131,43 @@ async function main() {
   assertEqual(indexEl.textContent, '1/5', 'open: index counts editable stops, skipping empty reasoning');
   assert(!doc.getElementById('block-modal-content-block').classList.contains('hidden'), 'open: content visible');
   assert(doc.getElementById('block-modal-reasoning-block').classList.contains('hidden'), 'open: reasoning hidden');
+  assertVisibleRole('system', 'open: role tag names the block role');
 
   window.switchBlockModal(1);
   assertEqual(title.textContent, 'Edit Block Content · Beta', 'next: moves to next block content');
   assertEqual(contentTa.value, 'B content', 'next: content loaded');
+  assertVisibleRole('assistant', 'next: role tag follows the block role');
 
   window.switchBlockModal(1);
   assertEqual(title.textContent, 'Edit Block Content · Beta', 'next: stays on same block for reasoning');
   assertEqual(reasoningTa.value, 'B reasoning', 'next: reasoning loaded');
   assertEqual(indexEl.textContent, '3/5', 'next: reasoning is its own stop');
   assert(!doc.getElementById('block-modal-reasoning-block').classList.contains('hidden'), 'next: reasoning visible');
+  assertVisibleRole('assistant', 'next: reasoning rail carries the role tag');
 
   window.switchBlockModal(1);
   assertEqual(title.textContent, 'Edit Block Content · Gamma', 'next: skips empty reasoning');
   assertEqual(contentTa.value, 'C content', 'next: gamma content loaded');
   assertEqual(indexEl.textContent, '4/5', 'next: gamma index');
+  assertVisibleRole('user', 'next: role tag switches to user');
 
   window.switchBlockModal(1);
   assertEqual(title.textContent, 'Edit Block Content · Summary', 'next: summary block editable');
   assertEqual(contentTa.value, 'D content', 'next: summary content loaded');
   assertEqual(indexEl.textContent, '5/5', 'next: summary index');
+  assertVisibleRole('system', 'next: role tag switches back to system');
 
   window.switchBlockModal(1);
   assertEqual(title.textContent, 'Edit Block Content · Alpha', 'next: wraps to first stop');
   assertEqual(indexEl.textContent, '1/5', 'next: wrap index');
+  assertVisibleRole('system', 'next: role tag follows the wrapped block');
 
   window.switchBlockModal(-1);
   assertEqual(title.textContent, 'Edit Block Content · Summary', 'prev: wraps to last stop');
   assertEqual(indexEl.textContent, '5/5', 'prev: wrap index');
+  assertEqual(openCalls, 1, 'switch: keeps the modal open instead of reopening it');
+  assertEqual(closeCalls, 0, 'switch: never closes the modal');
+  assert(recaptureCalls > 0, 'switch: resets the dirty baseline for the new block');
 
   // Drafts survive switching and saving commits each changed block once.
   window.openBlockModal(a, 'content');

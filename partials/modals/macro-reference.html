@@ -1,68 +1,97 @@
 {% from "macros.html" import search_toolbar, empty_state %}
 {% from "modal-shell.html" import modal_shell %}
 <!-- Macro Reference Modal -->
-{% call modal_shell('macro-help-modal', 'Macro Reference', max_width='600px', z_index='2000') %}
-<div x-data="macroHelp()" class="flex flex-col gap-2 flex-1 min-h-0">
-  {{ search_toolbar('Search macros and tokens…', input_attrs='x-model="query" autocomplete="off"', wrapper_classes='', field_classes='search-field', input_classes='field') }}
-  <div class="flex flex-col flex-1 min-h-0 overflow-y-auto">
-    <template x-if="filteredMacros.length > 0">
-      <div class="rail mt-1">
+{% call modal_shell('macro-help-modal', 'Macro Reference', max_width='720px', width='92vw',
+     content_style='height:70vh;', z_index='2000',
+     overlay_class='modal-bands-shell',
+     overlay_attrs='aria-label="Macro reference"') %}
+<div class="modal-bands" x-data="macroHelp()" data-ui="macro-reference">
+  <div class="modal-band-head">
+    <div class="rail">
+      <span>Available syntax</span>
+      <div class="rail-actions flush">
+        <span class="row-meta" data-ui="macro-count" x-text="matchCount + ' / ' + totalCount"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-band-toolbar">
+    {{ search_toolbar('Search macros and tokens…', input_attrs='x-model="query" autocomplete="off" data-ui="macro-search"', wrapper_classes='', field_classes='search-field', input_classes='field') }}
+  </div>
+
+  <div class="modal-band-lane">
+    <div class="macro-group" data-ui="macro-group" x-show="filteredMacros.length > 0" x-cloak>
+      <div class="rail">
         <span>Built-in macros</span>
         <span class="rail-actions flush row-meta" x-text="filteredMacros.length + ' / ' + macros.length"></span>
       </div>
-    </template>
-    <template x-for="m in filteredMacros" :key="m.syntax">
-      <button
-        type="button"
-        class="row"
-        @click="copy(m.syntax)"
-        :title="'Click to copy ' + m.syntax"
-      >
-        <code class="mono row-value shrink-0" x-text="m.syntax"></code>
-        <span class="row-title" x-text="m.description"></span>
-        <span class="tag" x-text="m.badge"></span>
-      </button>
-    </template>
-    <template x-if="filteredTokens.length > 0">
-      <div class="rail mt-2">
+      <div class="macro-list" data-ui="macro-list">
+        <template x-for="m in filteredMacros" :key="m.syntax">
+          <button
+            type="button"
+            class="row macro-row"
+            data-ui="macro-row"
+            @click="copy(m.syntax)"
+            :title="'Click to copy ' + m.syntax"
+          >
+            <code class="row-value macro-syntax" x-text="m.syntax"></code>
+            <span class="row-title wrap" x-text="m.description"></span>
+            <span class="tag macro-source" x-text="m.badge" :title="m.source"></span>
+          </button>
+        </template>
+      </div>
+    </div>
+
+    <div class="macro-group" data-ui="token-group" x-show="filteredTokens.length > 0" x-cloak>
+      <div class="rail">
         <span>Special tokens</span>
         <span class="rail-actions flush row-meta" x-text="filteredTokens.length + ' / ' + tokens.length"></span>
       </div>
-    </template>
-    <template x-for="t in filteredTokens" :key="t.syntax">
-      <button
-        type="button"
-        class="row"
-        @click="copy(t.syntax)"
-        :title="'Click to copy ' + t.syntax"
-      >
-        <code class="mono row-value shrink-0" x-text="t.syntax"></code>
-        <span class="row-title" x-text="t.description"></span>
-        <span class="tag" x-text="t.badge"></span>
-      </button>
-    </template>
-    <template x-if="filteredMacros.length === 0 && filteredTokens.length === 0">
-      {{ empty_state('No matches for “<span x-text="query"></span>”') }}
-    </template>
+      <div class="macro-list" data-ui="token-list">
+        <template x-for="t in filteredTokens" :key="t.syntax">
+          <button
+            type="button"
+            class="row macro-row"
+            data-ui="macro-row"
+            @click="copy(t.syntax)"
+            :title="'Click to copy ' + t.syntax"
+          >
+            <code class="row-value macro-syntax" x-text="t.syntax"></code>
+            <span class="row-title wrap" x-text="t.description"></span>
+            <span class="tag macro-source" x-text="t.badge" :title="t.source"></span>
+          </button>
+        </template>
+      </div>
+    </div>
+
+    {{ empty_state('No matches for “<span x-text="query"></span>”', attrs='data-ui="macro-empty" x-show="matchCount === 0" x-cloak') }}
   </div>
 </div>
 {% endcall %}
 
 <script>
-  if (!window._macroReferenceScriptsLoaded) {
-    window._macroReferenceScriptsLoaded = true;
-
-    window.openMacroHelp = function () {
-      openModal('macro-help-modal');
-      setTimeout(function () {
-        var i = document.querySelector('#macro-help-modal input');
-        if (i) i.focus();
-      }, 50);
-    };
-
+  (function () {
     window._macroHelpData = {
       macros: {{ macro_definitions | tojson }},
       tokens: {{ special_tokens | tojson }},
+    };
+
+    if (window._macroReferenceScriptsLoaded) return;
+    window._macroReferenceScriptsLoaded = true;
+
+    var SOURCE_LABELS = {
+      'character card': 'character',
+      persona: 'persona',
+      system: 'system',
+      summary: 'summary',
+    };
+
+    window.openMacroHelp = function () {
+      if (typeof window.openModal === 'function') window.openModal('macro-help-modal');
+      setTimeout(function () {
+        var i = document.querySelector('#macro-help-modal input');
+        if (i && i.focus) i.focus();
+      }, 50);
     };
 
     window._filterMacroHelp = function (items, query) {
@@ -71,7 +100,8 @@
       return items.filter(function (it) {
         return (
           it.syntax.toLowerCase().indexOf(q) > -1 ||
-          it.description.toLowerCase().indexOf(q) > -1
+          it.description.toLowerCase().indexOf(q) > -1 ||
+          (it.source || '').toLowerCase().indexOf(q) > -1
         );
       });
     };
@@ -83,37 +113,47 @@
       ta.style.opacity = '0';
       document.body.appendChild(ta);
       ta.select();
+      var ok = false;
       try {
-        document.execCommand('copy');
-        done();
+        ok = document.execCommand('copy');
       } catch (e) {
-        if (window.showErrorToast) window.showErrorToast('Copy failed');
+        ok = false;
       }
       document.body.removeChild(ta);
+      if (ok) done();
+      else if (window.showErrorToast) window.showErrorToast('Copy failed');
     };
 
     window.macroHelp = function () {
-      var data = window._macroHelpData;
+      var data = window._macroHelpData || {};
       var macros = Object.keys(data.macros || {}).map(function (k) {
         var def = data.macros[k] || {};
-        var source = def.source === 'character card' ? 'card' : def.source || 'macro';
+        var source = def.source || 'macro';
         return {
           syntax: '{' + '{' + k + '}' + '}',
           description: def.description || '',
-          badge: source.toUpperCase(),
+          source: source,
+          badge: SOURCE_LABELS[source] || source,
         };
       });
       var tokens = (data.tokens || []).map(function (t) {
         return {
           syntax: t.syntax,
           description: t.description || '',
-          badge: 'TOKEN',
+          source: 'token',
+          badge: 'token',
         };
       });
       return {
         query: '',
         macros: macros,
         tokens: tokens,
+        get matchCount() {
+          return this.filteredMacros.length + this.filteredTokens.length;
+        },
+        get totalCount() {
+          return this.macros.length + this.tokens.length;
+        },
         get filteredMacros() {
           return window._filterMacroHelp(this.macros, this.query);
         },
@@ -124,8 +164,9 @@
           var done = function () {
             if (window.showInfoToast) window.showInfoToast('Copied ' + syntax);
           };
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(syntax).then(done, function () {
+          var clipboard = typeof navigator !== 'undefined' && navigator.clipboard;
+          if (clipboard && clipboard.writeText) {
+            clipboard.writeText(syntax).then(done, function () {
               window._copyMacroFallback(syntax, done);
             });
           } else {
@@ -134,5 +175,5 @@
         },
       };
     };
-  }
+  })();
 </script>

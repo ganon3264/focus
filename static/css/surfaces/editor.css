@@ -1,0 +1,66 @@
+/* ── Syntax-highlighting editor overlay ──────────────────────────────────
+   A textarea stays the real control: its text is transparent and a sibling
+   mirror (pointer-events: none) paints the escaped, highlighted copy above it.
+   The mirror is positioned over the textarea's client box by editor-highlight.js
+   and copies its computed font/padding metrics, so wrapping and scroll match. */
+
+.editor-host {
+  position: relative;
+}
+
+.editor-mirror {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background-color: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: calc(var(--u) * 6);
+  padding: var(--gutter);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+textarea.editor-input {
+  color: transparent;
+  caret-color: var(--text);
+}
+
+textarea.editor-input::selection {
+  color: transparent;
+  background-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.ed-heading,
+.ed-emphasis,
+.ed-code,
+.ed-quote,
+.ed-list,
+.ed-link,
+.ed-tag,
+.ed-comment,
+.ed-cdata,
+.ed-pi,
+.ed-macro {
+  color: var(--accent);
+}
+
+.ed-macro-unclosed {
+  color: var(--danger);
+}
+
+.ed-eol {
+  display: inline-block;
+  width: 0;
+  overflow: visible;
+  white-space: pre;
+  color: var(--text-faint);
+}
+
+.msg-block.collapsed > .editor-mirror {
+  display: none;
+}

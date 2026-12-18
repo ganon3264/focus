@@ -8,6 +8,7 @@
 @import './css/surfaces/messages.css';
 @import './css/surfaces/forms.css';
 @import './css/surfaces/modals.css';
+@import './css/surfaces/editor.css';
 @import './css/primitives.css';
 
 @source "../templates";

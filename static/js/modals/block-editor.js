@@ -3,10 +3,17 @@
   var currentPresetId = null;
   var currentEditPart = 'content';
   var blockDrafts = {};
+  var BLOCK_ROLES = ['system', 'user', 'assistant'];
 
   function blockCount(ta) {
     var el = ta.parentElement.querySelector('[data-ui="block-count"]');
-    if (el) el.textContent = window.wordCountLabel(ta.value);
+    var label = window.wordCountLabel(ta.value);
+    if (el) {
+      el.textContent = label;
+      el.classList.toggle('hidden', !label);
+    }
+    var sep = ta.parentElement.querySelector('[data-ui="block-sep"]');
+    if (sep) sep.classList.toggle('hidden', !label);
   }
 
   function editableItems(presetId) {
@@ -51,6 +58,19 @@
   function modalTitle() {
     var modal = document.getElementById('block-edit-modal');
     return modal && modal.querySelector('[data-ui="modal-title"]');
+  }
+
+  function renderRoleTags(role) {
+    var modal = document.getElementById('block-edit-modal');
+    if (!modal) return;
+    var known = BLOCK_ROLES.indexOf(role) >= 0 ? role : '';
+    modal.querySelectorAll('[data-ui="block-role-tag"]').forEach(function (tag) {
+      tag.textContent = known ? known.charAt(0).toUpperCase() + known.slice(1) : '';
+      tag.classList.toggle('hidden', !known);
+      BLOCK_ROLES.forEach(function (r) {
+        tag.classList.toggle('role-' + r, r === known);
+      });
+    });
   }
 
   function syncCurrentDraft() {
@@ -100,7 +120,6 @@
     var wasOpen = window.ModalController
       ? window.ModalController.isOpen('block-edit-modal')
       : !document.getElementById('block-edit-modal').classList.contains('hidden');
-    if (wasOpen) window.closeModal('block-edit-modal', { discard: true });
 
     currentBlockId = base.id;
     currentPresetId = item.dataset.presetId || currentPresetId;
@@ -123,13 +142,20 @@
 
     document.getElementById('block-modal-content-block').classList.toggle('hidden', displayPart === 'reasoning');
     document.getElementById('block-modal-reasoning-block').classList.toggle('hidden', displayPart !== 'reasoning');
+    renderRoleTags(base.role);
 
     var title = modalTitle();
     if (title) {
       title.textContent = base.name ? 'Edit Block Content · ' + base.name : 'Edit Block Content';
     }
 
-    window.openModal('block-edit-modal');
+    if (wasOpen) {
+      if (window.ModalController && window.ModalController.recapture) {
+        window.ModalController.recapture('block-edit-modal');
+      }
+    } else {
+      window.openModal('block-edit-modal');
+    }
 
     var draft = blockDrafts[currentBlockId];
     if (draft) {
@@ -147,6 +173,10 @@
     blockCount(contentTa);
     blockCount(reasoningTa);
     updateBlockNav();
+    if (window.EditorHighlight && window.EditorHighlight.refresh) {
+      window.EditorHighlight.refresh(contentTa);
+      window.EditorHighlight.refresh(reasoningTa);
+    }
   }
 
   window.switchBlockModal = function (delta) {
