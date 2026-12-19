@@ -189,20 +189,30 @@ height is decided for it (a pane filler, or one sized by its own `rows`) carries
 `textarea.field.sized`, which turns the native resize grip off — never `.fixed`,
 that is a Tailwind utility and utilities beat this file.
 
-**The text modals are block-per-segment.** The message editor renders one
-`.msg-block` per segment, each named by a `.rail` that also carries its readout
-(length) and its verb (expand) — nothing floats over the text, and the textarea
-has no grip (`sized`). The fields share the lane's leftover height down to a
-four-line floor; when blocks (an expanded tool result, a chain of calls) exceed
-the lane it scrolls, and the attachments follow instead of colliding. A tool
-result caps at 80u and scrolls inside its own card. A collapsed block
-(reasoning) keeps its rail and hides only its textarea (`.msg-block.collapsed`),
-so the name and length stay readable. Attachments are a rail + a `.well` tray: the well **is** the media gallery (`.well.media-row.msg-attachments-tray`), the thumb layer
-dissolves into it (`display: contents`) so the thumbs are the tray's own grid
-items, and the tray hugs its rows — one row minimum, 176 cap, scrolls past that.
-The entity editor keeps the shared gallery's fixed three-row height because
-there the tray sits beside a column whose height it must not decide. The well is
-the drop target, so `.well.drag-over` gives the edge for free. The text expander is
+**The text modals are block-per-segment.** The message editor is two panes in
+the form: a 224px side column (the sequence outline — one `.row.sm` per block,
+the active one lit, with the All/Text filter in its rail — above the
+attachments rail and tray pinned to its floor) beside the editor lane
+(`.msg-editor-main`). Only the editor lane scrolls; it bleeds to the panel's
+right edge so the modal inset clears the scrollbar from the content, while a
+long sequence scrolls itself inside the side column. The lane renders one
+`.msg-block` per segment. Editable blocks (text and reasoning) are each one
+`.disclosure` card whose summary carries the caret, name, readout and expand
+verb; text starts open, reasoning folded, and both fold the same way
+(`.msg-block.collapsed` mirrors the closed disclosure). Tool boundaries are a
+stack of the shared tool-call `.disclosure` cards with no outer block header —
+every card in the lane shares the same primitive head, sheen and disclosure
+behaviour. Nothing floats over the text, and the textarea has no grip (`sized`).
+Fields grow with their content down to a four-line floor and expanded tool
+results flow in full, so the lane is the only scroll plane — no field or card
+opens a second scrollbar inside it. A card's summary sticks to the lane top
+while its body scrolls under it, and the textarea sits flush in the card body
+like a tool result rather than carrying a second field border. Attachments are a rail + a `.well` tray: the
+well **is** the media gallery (`.well.media-row`), the thumb layer dissolves
+into it (`display: contents`) so the thumbs are the tray's own grid items, the
+add tile lives inside the tray, and it hugs its rows up to a 176 cap and
+scrolls past that. The entity editor's tray uses the same rule. The well is the
+drop target, so `.well.drag-over` gives the edge for free. The text expander is
 the same shape reduced to one field and one foot — the note is the footer's
 `hint='note'` variant, the length is a `.row-value` readout, and `Done` (indigo)
 is the closing verb.
@@ -224,10 +234,10 @@ to a tall description. The identity pane ends where its content ends
 extras (Custom blocks door, legacy card fields as a `.disclosure.rowlike`) follow
 the fields instead of being pinned to the floor, which is what used to leave a
 void in the middle of the column. The media gallery is the control of its own
-row: a `.well` grid of 48px cells at a fixed 176px height (`overflow-y: auto`)
-whose left and right edges connect with the text inputs above, so six references
-no longer stretch the identity area; the add tile is its last cell and the
-empty-state note spans the tray.
+row: a `.well` grid of 48px cells whose left and right edges connect with the
+text inputs above, hugging its rows up to a 176px cap (`overflow-y: auto`) so
+six references no longer stretch the identity area; the add tile is its last
+cell, and the Media caption centers against the gallery like Portrait.
 
 **The provider form is three named groups**, and it is the reference for a
 settings column with more than one subject: a `.rail` header ("Connection",

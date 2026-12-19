@@ -49,8 +49,6 @@
           );
           s.insertBefore(div, addBtn);
         });
-        var ph = s.querySelector('[data-ui="block-media-placeholder"]');
-        if (ph) ph.style.display = workingImages.length ? 'none' : 'block';
       }
 
       component.load = function (raw) {

@@ -31,14 +31,27 @@ attachmentsContainer.id = 'edit-msg-attachments';
 attachmentsContainer.style = {};
 attachmentsContainer.innerHTML = '';
 
-// The empty note is static markup in the template; JS only toggles it.
-var attachmentsEmpty = makeElement('span');
-attachmentsEmpty.id = 'edit-msg-att-empty';
-attachmentsEmpty.classList.add('hidden');
-
 // The block editor's lane: renderEditBlocks fills it, saveMessageEdit reads it.
 var blocksContainer = makeElement('div');
 blocksContainer.id = 'edit-msg-blocks';
+
+var sequenceContainer = makeElement('div');
+sequenceContainer.id = 'edit-msg-sequence';
+
+var mainContainer = makeElement('main');
+mainContainer.id = 'edit-msg-main';
+
+var filterAll = makeElement('button');
+filterAll.id = 'edit-msg-filter-all';
+filterAll.dataset.filter = 'all';
+filterAll.classList.add('active');
+
+var filterText = makeElement('button');
+filterText.id = 'edit-msg-filter-text';
+filterText.dataset.filter = 'text';
+
+var attachCount = makeElement('span');
+attachCount.id = 'edit-msg-att-count';
 
 var modal = makeElement('div');
 modal.id = 'modal-edit-message';
@@ -46,7 +59,8 @@ modal.classList.add('hidden');
 
 var doc = h.createMockDocument();
 [chatIdInput, msgIdInput, contentTextarea, thoughtContainer, thoughtInput,
-  attachmentsContainer, attachmentsEmpty, blocksContainer, modal].forEach(function (el) {
+  attachmentsContainer, blocksContainer, sequenceContainer,
+  mainContainer, filterAll, filterText, attachCount, modal].forEach(function (el) {
   doc._body.appendChild(el);
 });
 doc.getElementById = function (id) {
@@ -56,10 +70,14 @@ doc.getElementById = function (id) {
   if (id === 'edit-msg-thought-container') return thoughtContainer;
   if (id === 'edit-msg-thought') return thoughtInput;
   if (id === 'edit-msg-attachments') return attachmentsContainer;
-  if (id === 'edit-msg-att-empty') return attachmentsEmpty;
   if (id === 'edit-msg-blocks') return blocksContainer;
+  if (id === 'edit-msg-sequence') return sequenceContainer;
+  if (id === 'edit-msg-main') return mainContainer;
+  if (id === 'edit-msg-filter-all') return filterAll;
+  if (id === 'edit-msg-filter-text') return filterText;
+  if (id === 'edit-msg-att-count') return attachCount;
   if (id === 'modal-edit-message') return modal;
-  return null;
+  return doc.querySelector('#' + id);
 };
 doc.createElement = function (tag) {
   var el = h.makeElement(tag);
@@ -159,13 +177,8 @@ function openEditor(payload) {
 function blocks() { return blocksContainer.children; }
 
 function railLabel(section) {
-  var rail = section.querySelector('.rail');
-  if (!rail) return null;
-  for (var i = 0; i < rail.children.length; i++) {
-    var c = rail.children[i];
-    if (c.tagName === 'SPAN' && !c.dataset.ui) return c.textContent;
-  }
-  return null;
+  var title = section.querySelector('.disclosure-title');
+  return title ? title.textContent : null;
 }
 
 function blockTextarea(section) {
@@ -192,7 +205,9 @@ async function rendersBlocks() {
   assertEqual(railLabel(blocks()[0]), 'Text', 'first block is a text block');
   assertEqual(blockTextarea(blocks()[0]).value, 'before', 'text block holds the segment text');
   assertEqual(blocks()[0].querySelector('[data-ui="block-count"]').textContent, '1 word',
-    'the block rail reads out its length');
+    'the block head reads out its length');
+  assertEqual(blocks()[0].querySelector('[data-ui="edit-block-card"]').open, true,
+    'a text block starts open');
 
   assert(blocks()[1].classList.contains('msg-block-tool'), 'tool boundary renders a tool block');
   assertEqual(blocks()[1].querySelectorAll('.tool-call-card').length, 1, 'one card per tool call');
@@ -204,9 +219,48 @@ async function rendersBlocks() {
   assertEqual(blockTextarea(blocks()[2]).value, 'think & stuff',
     'reasoning html is decoded for editing');
   assert(blocks()[2].classList.contains('collapsed'), 'reasoning block starts folded');
+  assertEqual(blocks()[2].querySelector('[data-ui="edit-block-card"]').open, false,
+    'the reasoning card is a closed disclosure');
 
   assertEqual(railLabel(blocks()[3]), 'Text', 'fourth block is the trailing text');
   assertEqual(blockTextarea(blocks()[3]).value, 'after', 'trailing text is editable');
+
+  assertEqual(sequenceContainer.children.length, 4, 'the sequence lists one row per block');
+  assertEqual(sequenceContainer.children[0].querySelector('.row-title').textContent, 'Text',
+    'the sequence names the first block');
+  assertEqual(sequenceContainer.children[1].querySelector('.row-title').textContent, 'read_file',
+    'a tool block is named by its call');
+  assertEqual(sequenceContainer.children[1].querySelector('.row-meta').textContent, 'tool',
+    'a tool row reads out as a tool');
+  assert(sequenceContainer.children[0].classList.contains('active'),
+    'the first editable text block starts active');
+}
+
+// ── the sequence jumps to and opens a block, and focus follows the editor ──
+async function sequenceFocusesBlocks() {
+  await openEditor({ content: 'x', segments: SEGMENTS });
+  window.actionFocusEditBlock(sequenceContainer.children[2]);
+  assert(sequenceContainer.children[2].classList.contains('active'),
+    'clicking a sequence row marks it active');
+  assert(!blocks()[2].classList.contains('collapsed'),
+    'jumping to a collapsed block opens it');
+  assertEqual(blocks()[2].querySelector('[data-ui="edit-block-card"]').open, true,
+    'the reasoning disclosure opens');
+
+  blocks()[0]._focusin = null;
+  window.actionFilterEditBlocks(filterText);
+  assert(blocks()[1].classList.contains('hidden'), 'text filter hides a tool block');
+  assert(blocks()[2].classList.contains('hidden'), 'text filter hides a reasoning block');
+  assert(!blocks()[0].classList.contains('hidden'), 'text filter keeps a text block');
+  assert(sequenceContainer.children[2].classList.contains('dimmed'),
+    'text filter dims non-text sequence rows');
+  assert(filterText.classList.contains('active') && !filterAll.classList.contains('active'),
+    'the filter chips show the active filter');
+
+  window.actionFocusEditBlock(sequenceContainer.children[2]);
+  assert(!filterText.classList.contains('active') && filterAll.classList.contains('active'),
+    'jumping to a dimmed row returns to the full sequence');
+  assert(!blocks()[2].classList.contains('hidden'), 'the block is visible again');
 }
 
 // ── every message gets an editable text block, even without one ──
@@ -300,12 +354,12 @@ async function clearingABlockDropsIt() {
   window.currentEditAttachments = [];
 })();
 
-// ── renderEditModalAttachments clears the thumbs and shows the empty note ──
+// ── renderEditModalAttachments clears the thumbs when empty ──
 (function () {
   window.currentEditAttachments = [];
   window.renderEditModalAttachments();
   assertEqual(attachmentsContainer.children.length, 0, 'no thumbs when empty');
-  assert(!attachmentsEmpty.classList.contains('hidden'), 'empty note is shown');
+  assertEqual(attachCount.textContent, '0', 'the rail counts zero attachments');
 })();
 
 // ── renderEditModalAttachments renders attachments ──
@@ -315,7 +369,7 @@ async function clearingABlockDropsIt() {
   ];
   window.renderEditModalAttachments();
   assert(attachmentsContainer.children.length >= 1, 'attachments rendered');
-  assert(attachmentsEmpty.classList.contains('hidden'), 'empty note is hidden with attachments');
+  assertEqual(attachCount.textContent, '1', 'the rail counts the attachments');
   window.currentEditAttachments = [];
 })();
 
@@ -376,7 +430,7 @@ async function clearingABlockDropsIt() {
 
 // ── Result ──
 (async function () {
-  var steps = [rendersBlocks, alwaysOffersTextBlock, savesEditedBlocks, clearingABlockDropsIt];
+  var steps = [rendersBlocks, sequenceFocusesBlocks, alwaysOffersTextBlock, savesEditedBlocks, clearingABlockDropsIt];
   for (var i = 0; i < steps.length; i++) {
     try {
       await steps[i]();

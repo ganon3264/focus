@@ -100,8 +100,6 @@ function flush() {
   var media = makeEl('div', 'edit-char-media-section');
   var addBtn = makeEl('label', '', { cls: 'block-media-btn', ui: 'block-media-btn' });
   media.appendChild(addBtn);
-  var ph = makeEl('span', '', { cls: 'block-media-placeholder', ui: 'block-media-placeholder' });
-  media.appendChild(ph);
 
   var gsec = makeEl('div', 'edit-char-greeting-section');
   gsec.contains = function (el) {

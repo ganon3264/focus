@@ -216,13 +216,29 @@ async function measureTextModals(page) {
       if (!panel) return null;
       const q = (s) => panel.querySelector(s);
       const foot = [...panel.querySelectorAll('.modal-foot')].find((f) => f.closest('.modal-panel') === panel);
+      const side = q('.msg-editor-side');
+      const main = q('#edit-msg-main');
+      const mainInner = (() => {
+        if (!main) return null;
+        const cs = getComputedStyle(main);
+        const r = rect(main);
+        const pl = parseFloat(cs.paddingLeft) || 0;
+        const pr = parseFloat(cs.paddingRight) || 0;
+        return { x: r.x + pl, width: r.width - pl - pr, right: r.right - pr };
+      })();
       return {
         panel: rect(panel),
         body: rect(q('.modal-body')),
+        side: side ? rect(side) : null,
+        main: main ? rect(main) : null,
+        mainInner: mainInner,
         // A collapsed block hides its textarea; a hidden field has no edges.
         fields: [...panel.querySelectorAll('.msg-block-text, #text-expander-input')]
           .filter((f) => f.getBoundingClientRect().width > 0)
           .map(rect),
+        sideRails: [...panel.querySelectorAll('.msg-editor-side .rail')].map(rect),
+        blockCards: [...panel.querySelectorAll('.msg-block .disclosure')].map(rect),
+        seqItems: [...panel.querySelectorAll('.msg-seq-item')].map(rect),
         rails: [...panel.querySelectorAll('.msg-block > .rail, .msg-attachments > .rail')].map(rect),
         railActions: [...panel.querySelectorAll('.rail-actions.flush > .key')].map(rect),
         foot: foot ? rect(foot) : null,
@@ -234,12 +250,12 @@ async function measureTextModals(page) {
           const tray = q('#edit-msg-media');
           if (!tray) return null;
           const kid = tray.querySelector('#edit-msg-attachments > *');
-          const note = q('#edit-msg-att-empty');
+          const add = q('[data-ui="edit-msg-attach-btn"]');
           const layer = q('#edit-msg-attachments');
           return {
             tray: rect(tray),
-            note: note && note.getBoundingClientRect().width > 0 ? rect(note) : null,
             first: kid ? rect(kid) : null,
+            add: add && add.getBoundingClientRect().width > 0 ? rect(add) : null,
             layer: layer ? getComputedStyle(layer).display : null,
           };
         })(),
@@ -499,7 +515,7 @@ async function measureOffbeat(page) {
   await page.waitForTimeout(1100);
   await sweep('message editor');
   const mmEditMessage = await measureTextModals(page);
-  await page.locator('#modal-edit-message .msg-block .rail-actions .key').first().click();
+  await page.locator('#modal-edit-message [data-ui="edit-block-expand"]').first().click();
   await page.waitForTimeout(700);
   await sweep('text expander');
   const mmExpander = await measureTextModals(page);
@@ -888,8 +904,8 @@ async function measureOffbeat(page) {
       `avatar=${mmEditor.avatar.x} control=${mmEditor.fields[0].x}`,
     );
     check(
-      'editor media tray is the fixed three-row gallery',
-      mmEditor.media.height === 176,
+      'editor media tray hugs its rows up to a three-row cap',
+      [64, 120, 176].includes(mmEditor.media.height),
       `h=${mmEditor.media.height}`,
     );
     const caps = mmEditor.captions;
@@ -926,60 +942,100 @@ async function measureOffbeat(page) {
     );
   }
 
-  // ── Text modals: rails, fields and foot verbs on the modal inset ──
-  [
-    ['message editor', mmEditMessage && mmEditMessage.editMessage],
-    ['text expander', mmExpander && mmExpander.expander],
-  ].forEach(([name, m]) => {
-    if (!m) {
-      check(name + ': measured', false, 'modal not open');
-      return;
-    }
-    const p = m.panel;
-    m.fields.forEach((f, i) =>
+  // ── Text modals: the message editor's two panes and the expander's field ──
+  const expander = mmExpander && mmExpander.expander;
+  if (!expander) {
+    check('text expander: measured', false, 'modal not open');
+  } else {
+    const p = expander.panel;
+    expander.fields.forEach((f, i) =>
       check(
-        `${name}: field ${i} spans the body`,
+        `text expander: field ${i} spans the body`,
         Math.abs(f.x - (p.x + modalPad)) < 1 && Math.abs(p.right - modalPad - f.right) < 1,
         `field=${f.x}..${f.right} body=${p.x + modalPad}..${p.right - modalPad}`,
       ),
     );
-    m.rails.forEach((r, i) =>
+    const lastBtn = expander.footButtons[expander.footButtons.length - 1];
+    check(
+      'text expander: foot closes on the panel inset',
+      lastBtn && Math.abs(p.right - lastBtn.right - modalPad) < 1 && Math.abs(p.bottom - lastBtn.bottom - 16) < 1,
+      lastBtn ? `right=${(p.right - lastBtn.right).toFixed(1)} bottom=${(p.bottom - lastBtn.bottom).toFixed(1)}` : 'no foot verbs',
+    );
+  }
+
+  const editMessage = mmEditMessage && mmEditMessage.editMessage;
+  if (!editMessage) {
+    check('message editor: measured', false, 'modal not open');
+  } else {
+    const m = editMessage;
+    const p = m.panel;
+    const leftInset = p.x + modalPad;
+    const rightInset = p.right - modalPad;
+    check(
+      'message editor: the side pane sits on the modal inset',
+      m.side && Math.abs(m.side.x - leftInset) < 1 && Math.abs(m.side.right - rightInset) > 1,
+      m.side ? `side=${m.side.x}..${m.side.right} inset=${leftInset}..${rightInset}` : 'no side pane',
+    );
+    check(
+      'message editor: the editor lane closes on the right modal inset',
+      m.main && m.mainInner && Math.abs(m.mainInner.right - rightInset) < 1,
+      m.main && m.mainInner ? `inner=${m.mainInner.x}..${m.mainInner.right} rightInset=${rightInset}` : 'no editor lane',
+    );
+    check(
+      'message editor: the two panes sit side by side',
+      m.side && m.main && m.mainInner && m.mainInner.x > m.side.right,
+      m.side && m.mainInner ? `side right=${m.side.right} main left=${m.mainInner.x}` : 'missing pane',
+    );
+    m.fields.forEach((f, i) =>
       check(
-        `${name}: rail ${i} sits on the modal inset`,
-        Math.abs(r.x - (p.x + modalPad)) < 1 && Math.abs(p.right - modalPad - r.right) < 1,
-        `rail=${r.x}..${r.right} inset=${p.x + modalPad}..${p.right - modalPad}`,
+        `message editor: field ${i} sits on the card body inset`,
+        m.mainInner && Math.abs(f.x - (m.mainInner.x + 8)) < 1 && Math.abs(f.right - (m.mainInner.right - 8)) < 1,
+        m.mainInner ? `field=${f.x}..${f.right} card=${m.mainInner.x + 8}..${m.mainInner.right - 8}` : 'no lane',
       ),
     );
-    m.railActions.forEach((a, i) =>
+    m.sideRails.forEach((r, i) =>
       check(
-        `${name}: rail verb ${i} closes on the modal inset`,
-        Math.abs(p.right - modalPad - a.right) < 1,
-        `right=${(p.right - modalPad - a.right).toFixed(1)}`,
+        `message editor: side rail ${i} spans the side pane`,
+        m.side && Math.abs(r.x - m.side.x) < 1 && Math.abs(r.right - m.side.right) < 1,
+        m.side ? `rail=${r.x}..${r.right} side=${m.side.x}..${m.side.right}` : 'no side pane',
+      ),
+    );
+    m.blockCards.forEach((r, i) =>
+      check(
+        `message editor: card ${i} spans the editor lane`,
+        m.mainInner && Math.abs(r.x - m.mainInner.x) < 1 && Math.abs(r.right - m.mainInner.right) < 1,
+        m.mainInner ? `card=${r.x}..${r.right} lane=${m.mainInner.x}..${m.mainInner.right}` : 'no lane',
+      ),
+    );
+    m.seqItems.forEach((r, i) =>
+      check(
+        `message editor: sequence row ${i} spans the side pane`,
+        m.side && Math.abs(r.x - m.side.x) < 1 && Math.abs(r.right - m.side.right) < 1,
+        m.side ? `row=${r.x}..${r.right} side=${m.side.x}..${m.side.right}` : 'no side pane',
       ),
     );
     if (m.mediaTray) {
       const t = m.mediaTray;
-      check('message editor: attachment tray hugs one row when empty', t.first || t.tray.height === 72, `h=${t.tray.height}`);
       check('message editor: attachment tray holds the gallery height', t.tray.height <= 176, `h=${t.tray.height}`);
       check('message editor: thumbs are grid items of the tray', t.layer === 'contents', t.layer);
+      check(
+        'message editor: the add tile sits on the tray inset',
+        t.add && t.add.x - t.tray.x === 8 && t.add.width === 48 && t.add.height === 48,
+        t.add ? `x=${t.add.x - t.tray.x} ${t.add.width}x${t.add.height}` : 'no add tile',
+      );
       check(
         'message editor: thumbs sit on the tray inset',
         !t.first || (t.first.x - t.tray.x === 8 && t.first.width === 48),
         t.first ? `x=${t.first.x - t.tray.x} w=${t.first.width}` : 'no thumbs',
       );
-      check(
-        'message editor: the empty note spans the tray',
-        !t.note || (t.note.x - t.tray.x === 8 && t.note.width > 48),
-        t.note ? `x=${t.note.x - t.tray.x} w=${t.note.width}` : 'no note',
-      );
     }
     const lastBtn = m.footButtons[m.footButtons.length - 1];
     check(
-      `${name}: foot closes on the panel inset`,
+      'message editor: foot closes on the panel inset',
       lastBtn && Math.abs(p.right - lastBtn.right - modalPad) < 1 && Math.abs(p.bottom - lastBtn.bottom - 16) < 1,
       lastBtn ? `right=${(p.right - lastBtn.right).toFixed(1)} bottom=${(p.bottom - lastBtn.bottom).toFixed(1)}` : 'no foot verbs',
     );
-  });
+  }
 
   // ── Banded modal chassis: one vertical rhythm across every list modal ──
   // One number separates a band's content from anything above or below it.

@@ -374,19 +374,16 @@
 }
 
 /* ── Message editor ───────────────────────────────────────────────────────
-   Each segment is one block named by a rail; a collapsed block (reasoning)
-   keeps its rail — name and length stay readable while the text is hidden.
+   Two panes: the sequence outline and attachments on the left, the editable
+   blocks on the right. Each segment is one block named by a rail; a collapsed
+   block (reasoning) keeps its rail — name and length stay readable while the
+   text is hidden.
 
-   The chassis is the banded one, reduced: the form fills the body and never
-   scrolls, the blocks share one lane, the foot is a static band under it. A
+   Only the right lane scrolls, so the foot stays a static band under it. A
    sticky foot cannot do this job — the foot is a descendant of the scrollport,
    so it rides the content (a sticky box is clamped to its containing block, and
    the form's box is the visible height), which is how a long message used to
    scroll Cancel/Save away. */
-/* This lane is a scroll container, so it clips at its padding box. A focused
-   field paints its accent ring 1px outside itself, and the field is exactly the
-   lane's width — so the lane carries that 1px as padding and bleeds it back
-   through the margin, or the ring gets cut on both sides. */
 .msg-form-lane {
   display: flex;
   flex-direction: column;
@@ -398,13 +395,74 @@
   overflow-y: auto;
 }
 
-/* The blocks grow into the lane's leftover height and split it; the attachments
-   keep their own. A tall block (an expanded tool result, a chain of calls) does
-   not get squeezed — the lane scrolls instead, so nothing overlaps what follows. */
-.msg-form-lane > .msg-attachments {
-  flex: none;
+.msg-editor-body {
+  display: grid;
+  grid-template-columns: calc(var(--u) * 56) minmax(0, 1fr);
+  gap: calc(var(--u) * 6);
+  flex: 1;
+  min-height: 0;
 }
 
+.msg-editor-side {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 4);
+  min-height: 0;
+}
+
+.msg-sequence {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: var(--inset);
+  min-height: 0;
+}
+
+.msg-sequence > .rail,
+.msg-attachments > .rail {
+  margin: 0;
+}
+
+.msg-sequence-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.msg-seq-item.dimmed {
+  opacity: 0.35;
+}
+
+.msg-attachments {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: var(--inset);
+}
+
+/* This lane is a scroll container, so it clips at its padding box. A focused
+   field paints its accent ring 1px outside itself, and the field is exactly the
+   lane's width — so the lane carries that 1px as padding and bleeds it back
+   through the margin, or the ring gets cut on both sides. On the right it
+   bleeds to the panel edge like a banded lane: the content stays on the modal
+   inset while the scrollbar gets the whole inset as clearance, so it never
+   crowds the rail verbs. */
+.msg-editor-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin-left: calc(-1 * var(--hair-w));
+  margin-right: calc(-1 * var(--modal-pad));
+  padding-left: var(--hair-w);
+  padding-right: var(--modal-pad);
+  overflow-y: auto;
+}
+
+/* The blocks grow into the lane's leftover height and split it. A tall block
+   (an expanded tool result, a chain of calls) does not get squeezed — the lane
+   scrolls instead, so nothing overlaps what follows. */
 .msg-blocks {
   display: flex;
   flex-direction: column;
@@ -419,6 +477,11 @@
   flex: 1 1 auto;
   gap: var(--inset);
   min-height: 0;
+  transition: box-shadow var(--transition);
+}
+
+.msg-block.flash {
+  box-shadow: inset calc(var(--hair-w) * 2) 0 0 var(--accent);
 }
 
 /* Only the fields share the height: a collapsed block is its rail alone, and a
@@ -442,33 +505,58 @@
   overflow-y: auto;
 }
 
-/* Tool blocks are stacks of cards: separate them by a gutter, and let a long
-   result scroll inside its own card instead of inflating the whole editor. */
+/* In the message editor the lane is the only scroll plane: cards hug their
+   content and expanded tool results flow into the lane instead of opening a
+   second scrollbar inside themselves. Every card is a .disclosure: the summary
+   carries the caret, name, readout and expand verb, and its own sheen stays put
+   whether the card is folded or open. */
+.msg-editor-main .msg-block {
+  flex: none;
+}
+
+.msg-editor-main .disclosure > summary {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background-image: linear-gradient(var(--mat-hi), var(--mat-shade));
+}
+
+.msg-editor-main .msg-block > .disclosure {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-height: 0;
+}
+
+.msg-editor-main .msg-block.collapsed > .disclosure > .disclosure-body {
+  display: none;
+}
+
+.msg-block-card > summary > .msg-block-expand {
+  margin-left: auto;
+}
+
+.msg-editor-main .msg-block > .disclosure > .disclosure-body {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-height: 0;
+}
+
+.msg-editor-main .msg-block > .disclosure > .disclosure-body > .msg-block-text {
+  flex: none;
+  overflow-y: hidden;
+  padding: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* Tool blocks are stacks of cards: separate them by a gutter. */
 .msg-block-tool .tool-calls-section {
   display: flex;
   flex-direction: column;
   gap: var(--gutter);
-}
-
-.msg-block-tool .tool-result-body {
-  max-height: calc(var(--u) * 80);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-/* The attachments tray is a well so the drop target can show the drag-over
-   edge without a bespoke rule. */
-/* The message editor's tray is the gallery itself — one grid, the empty note
-   spans it, and it hugs its rows instead of holding the entity media gallery's
-   fixed three-row height. */
-.media-row.msg-attachments-tray {
-  height: auto;
-  min-height: calc(var(--u) * 18);
-  max-height: calc(var(--u) * 44);
-}
-
-.media-row.msg-attachments-tray > .note {
-  grid-column: 1 / -1;
 }
 
 /* ── Entity editor (character / persona) ──────────────────────────────────
@@ -518,10 +606,9 @@
   align-items: center;
 }
 
-/* A tall control: the caption rides the top of the gallery instead of the
-   vertical middle of a 120px tray. */
+/* The caption centers against the gallery, like Portrait against its avatar. */
 .row.setting.edit-media {
-  align-items: flex-start;
+  align-items: center;
 }
 
 .edit-fields {
@@ -601,16 +688,16 @@
 
 /* Media tray under a field: the imprinted plate holds a grid of thumbnails and
    the create tile, so the add verb is anchored instead of floating beside the
-   images. The instruction spans the tray while it is empty. */
+   images. The gallery hugs its rows up to a three-row cap and scrolls past it,
+   so a short gallery leaves no dead space and a long one cannot inflate the
+   identity column. */
 .media-row {
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--thumb-size, calc(var(--u) * 12)));
   align-content: start;
   gap: var(--gutter);
   padding: var(--gutter);
-  /* A gallery, not a pane-filler: it keeps the two-row height and scrolls the
-     rest, so an entity with many images cannot inflate the identity column. */
-  height: calc(var(--u) * 44);
+  max-height: calc(var(--u) * 44);
   overflow-y: auto;
 }
 
