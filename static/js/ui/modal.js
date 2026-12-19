@@ -92,14 +92,17 @@
   function capture(id) {
     var snap = {};
     fieldsOf(id).forEach(function (f) { snap[f.key] = fieldValue(f.el); });
-    dirtyStates[id] = { snapshot: snap, dirty: false, extra: false, greeting: false };
+    dirtyStates[id] = { snapshot: snap, dirty: false, sources: {} };
     applyState(id, false);
   }
 
   function recompute(id) {
     var st = dirtyStates[id];
     if (!st) return;
-    var d = !!st.extra || !!st.greeting;
+    var d = false;
+    Object.keys(st.sources).forEach(function (k) {
+      if (st.sources[k]) d = true;
+    });
     fieldsOf(id).forEach(function (f) {
       var base = st.snapshot[f.key];
       if (base === undefined) {
@@ -184,16 +187,13 @@
     },
 
     setDirty: function (id, val) {
-      var st = dirtyStates[id];
-      if (!st) return;
-      st.extra = !!val;
-      recompute(id);
+      ModalController.setDirtySource(id, 'extra', val);
     },
 
-    setGreetingDirty: function (id, val) {
+    setDirtySource: function (id, key, val) {
       var st = dirtyStates[id];
       if (!st) return;
-      st.greeting = !!val;
+      st.sources[key] = !!val;
       recompute(id);
     },
 

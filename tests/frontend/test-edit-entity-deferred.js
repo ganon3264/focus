@@ -24,6 +24,7 @@ doc.createElement = function (tag) {
 };
 
 var setDirtyCalls = [];
+var sourceCalls = [];
 var greetingDirtyCalls = [];
 var openCalls = [];
 var fetchCalls = [];
@@ -57,7 +58,10 @@ global.FormData = h.createMockFormData();
 global.resolveFormFromEvent = function (e) { return e._form; };
 global.ModalController = {
   setDirty: function (id, val) { setDirtyCalls.push({ id: id, val: val }); },
-  setGreetingDirty: function (id, val) { greetingDirtyCalls.push({ id: id, val: val }); },
+  setDirtySource: function (id, key, val) {
+    sourceCalls.push({ id: id, key: key, val: val });
+    if (key === 'greeting') greetingDirtyCalls.push({ id: id, key: key, val: val });
+  },
   onClose: function (id, fn) { closeHooks.push({ id: id, fn: fn }); },
 };
 var CustomEventCtor = h.createMockCustomEvent();
@@ -66,7 +70,8 @@ global.dispatchEvent = function (ev) { CustomEventCtor._events.push(ev); };
 global.localStorage = h.createMockLocalStorage();
 
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'core', 'hx-queue.js'), 'utf8'));
-
+eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 'entity-media.js'), 'utf8'));
+eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 'greeting-editor.js'), 'utf8'));
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 'edit-entity.js'), 'utf8'));
 
 function makeEl(tag, id, opts) {
@@ -81,33 +86,11 @@ function makeEl(tag, id, opts) {
   return el;
 }
 
-var ccfg = {
-  dataPrefix: 'char',
-  mediaSectionId: 'edit-char-media-section',
-  idPrefix: 'edit-char',
-  modalId: 'modal-edit-character',
-  openFn: 'openEditChar',
-  uploadFn: 'uploadCharModalMedia',
-  uploadFileFn: 'uploadCharModalMediaFile',
-  deleteFn: 'deleteCharModalMedia',
-  avatarFn: 'uploadCharacterAvatar',
-  submitFn: 'submitEditCharacter',
-  greetingSectionId: 'edit-char-greeting-section',
-  apiGet: function (id) { return '/api/characters/' + id; },
-  apiImages: function (id) { return '/api/characters/' + id + '/images'; },
-  apiImage: function (id, imgId) { return '/api/characters/' + id + '/images/' + imgId; },
-  apiAvatar: function (id) { return '/api/characters/' + id + '/avatar'; },
-  mediaIdPrefix: 'char-modal-media',
-  stateKey: 'character_id',
-  dropZoneSelector: '#edit-char-media-section',
-};
-
 function flush() {
   return new Promise(function (r) { setTimeout(r, 0); });
 }
 
 (async function main() {
-  // Build a minimal char edit modal DOM.
   makeEl('input', 'edit-char-id', { value: 'c1' });
   makeEl('input', 'edit-char-name', { value: 'N' });
   makeEl('textarea', 'edit-char-desc', { value: '' });
@@ -121,6 +104,14 @@ function flush() {
   media.appendChild(ph);
 
   var gsec = makeEl('div', 'edit-char-greeting-section');
+  gsec.contains = function (el) {
+    var n = el;
+    while (n) {
+      if (n === gsec) return true;
+      n = n.parent;
+    }
+    return false;
+  };
   var gta = makeEl('textarea', 'edit-char-greeting', { value: '' });
   gta.setAttribute('name', 'greeting');
   gsec.appendChild(gta);
@@ -136,8 +127,45 @@ function flush() {
   gsec.appendChild(gprev);
   var gnext = makeEl('button', 'edit-char-greeting-next');
   gsec.appendChild(gnext);
+  var gadd = makeEl('button', 'edit-char-greeting-add');
+  gsec.appendChild(gadd);
   var gdel = makeEl('button', 'edit-char-greeting-delete');
   gsec.appendChild(gdel);
+
+  var greeting = window.GreetingEditor.mount('edit-char-greeting-section', {
+    modalId: 'modal-edit-character',
+    onDirty: function (val) {
+      if (window.ModalController && ModalController.setDirtySource) {
+        ModalController.setDirtySource('modal-edit-character', 'greeting', val);
+      }
+    },
+  });
+
+  var ccfg = {
+    dataPrefix: 'char',
+    mediaSectionId: 'edit-char-media-section',
+    idPrefix: 'edit-char',
+    modalId: 'modal-edit-character',
+    openFn: 'openEditChar',
+    uploadFn: 'uploadCharModalMedia',
+    uploadFileFn: 'uploadCharModalMediaFile',
+    deleteFn: 'deleteCharModalMedia',
+    avatarFn: 'uploadCharacterAvatar',
+    submitFn: 'submitEditCharacter',
+    apiGet: function (id) { return '/api/characters/' + id; },
+    apiImages: function (id) { return '/api/characters/' + id + '/images'; },
+    apiImage: function (id, imgId) { return '/api/characters/' + id + '/images/' + imgId; },
+    apiAvatar: function (id) { return '/api/characters/' + id + '/avatar'; },
+    mediaIdPrefix: 'char-modal-media',
+    stateKey: 'character_id',
+    dropZoneSelector: '#edit-char-media-section',
+    resource: 'characters',
+    savedToast: 'Character saved',
+    cardPrefix: 'char',
+    onOpen: function (btn) {
+      greeting.load(btn.dataset.charGreetings || '');
+    },
+  };
 
   window.createEditModalHandlers(ccfg);
 
@@ -162,13 +190,13 @@ function flush() {
   // ── greeting input marks dirty; revert clears ──
   greetingDirtyCalls.length = 0;
   gta.value = 'Hello world';
-  window.actionGreetingInput(gta);
+  window.GreetingEditor.input(gta);
   assertEqual(greetingDirtyCalls.length, 1, 'greeting edit marks dirty');
   assertEqual(greetingDirtyCalls[0].val, true, 'greeting edit dirty=true');
 
   greetingDirtyCalls.length = 0;
   gta.value = 'Hello';
-  window.actionGreetingInput(gta);
+  window.GreetingEditor.input(gta);
   assertEqual(greetingDirtyCalls[0].val, false, 'greeting revert clears dirty');
 
   // ── CRLF in stored greetings normalizes before comparison ──
@@ -180,20 +208,61 @@ function flush() {
   await flush();
   greetingDirtyCalls.length = 0;
 
-  // swipe to greeting 2: stored CRLF normalizes to LF in the textarea
-  window.actionGreetingNext();
+  window.GreetingEditor.next(gnext);
   assertEqual(gta.value, 'Alt\nA', 'CRLF greeting reaches the textarea newline-normalized');
   assert(!greetingDirtyCalls.some(function (c) { return c.val; }),
     'CRLF greeting nav does not mark dirty');
+  assertEqual(gj.value, JSON.stringify(['Hello', 'Alt\r\nA']),
+    'untouched CRLF entries survive in hidden greetings_json');
 
-  // ── add then delete of a blank variant returns to the clean baseline ──
+  // ── adding a blank variant is not dirty until text is entered ──
   greetingDirtyCalls.length = 0;
-  window.actionGreetingAdd();
-  assert(greetingDirtyCalls.some(function (c) { return c.val === true; }), 'add marks greeting dirty');
+  window.GreetingEditor.add(gadd);
+  assert(!greetingDirtyCalls.some(function (c) { return c.val; }),
+    'adding a blank variant keeps the modal clean');
+  assertEqual(JSON.parse(gj.value).length, 3, 'add appends a blank entry to the hidden list');
+  assertEqual(gta.value, '', 'add selects the blank variant');
+
   greetingDirtyCalls.length = 0;
-  window.actionGreetingDelete();
-  assert(greetingDirtyCalls.some(function (c) { return c.val === false; }),
-    'removing the added variant restores the clean baseline');
+  gta.value = 'Fresh variant';
+  window.GreetingEditor.input(gta);
+  assert(greetingDirtyCalls.some(function (c) { return c.val === true; }),
+    'typing into the added variant marks dirty');
+
+  greetingDirtyCalls.length = 0;
+  gta.value = '';
+  window.GreetingEditor.input(gta);
+  assert(greetingDirtyCalls.length > 0 && !greetingDirtyCalls.some(function (c) { return c.val; }),
+    'clearing the added variant returns to the clean baseline');
+
+  greetingDirtyCalls.length = 0;
+  window.GreetingEditor.delete(gdel);
+  assert(greetingDirtyCalls.length > 0 && !greetingDirtyCalls.some(function (c) { return c.val; }),
+    'deleting the blank variant stays clean');
+  assertEqual(gj.value, JSON.stringify(['Hello', 'Alt\r\nA']),
+    'deleting the blank variant restores the hidden CRLF list');
+  assertEqual(gta.value, 'Alt\nA', 'deleting the blank variant clamps to the last remaining variant');
+
+  // ── typing then clearing on an empty baseline cleans dirty ──
+  var emptyBtn = makeElement('button');
+  emptyBtn.dataset.charId = 'c1';
+  emptyBtn.dataset.charMedia = '[{"id":"img1","image_path":"a.png","mime_type":"image/png"}]';
+  emptyBtn.dataset.charGreetings = '[]';
+  window.openEditChar(emptyBtn);
+  await flush();
+  assertEqual(gcount.textContent, '0/0', 'empty greeting list shows no position');
+
+  greetingDirtyCalls.length = 0;
+  gta.value = 'Something';
+  window.GreetingEditor.input(gta);
+  assert(greetingDirtyCalls.some(function (c) { return c.val === true; }),
+    'typing on an empty baseline marks dirty');
+
+  greetingDirtyCalls.length = 0;
+  gta.value = '';
+  window.GreetingEditor.input(gta);
+  assert(greetingDirtyCalls.length > 0 && !greetingDirtyCalls.some(function (c) { return c.val; }),
+    'clearing back to the empty baseline clears dirty');
 
   // ── upload stages locally (no fetch), marks dirty ──
   setDirtyCalls.length = 0;
@@ -242,7 +311,7 @@ function flush() {
   closeHooks.forEach(function (h) { h.fn(h.id); });
   greetingDirtyCalls.length = 0;
   gta.value = 'whatever';
-  window.actionGreetingInput(gta);
+  window.GreetingEditor.input(gta);
   assertEqual(greetingDirtyCalls.length, 0, 'after close, greeting input is ignored (no baseline)');
 
   h.printSummary();

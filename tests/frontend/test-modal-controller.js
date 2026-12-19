@@ -237,27 +237,34 @@ eval(fs.readFileSync(MODAL_JS, 'utf8'));
   window.closeModal('modal-extra', { discard: true });
 })();
 
-// ── greeting dirtiness is independent of attachment dirtiness ──
+// ── named dirty sources are independent ──
 (function () {
-  var ov = makeModal('modal-greeting', '.edit-field');
+  var ov = makeModal('modal-sources', '.edit-field');
   var f = addField(ov, 'edit-field-b', 'base');
-  window.openModal('modal-greeting');
+  window.openModal('modal-sources');
 
-  window.ModalController.setGreetingDirty('modal-greeting', true);
-  assertEqual(window.ModalController.isDirty('modal-greeting'), true, 'greeting: true marks dirty');
+  window.ModalController.setDirtySource('modal-sources', 'greeting', true);
+  assertEqual(window.ModalController.isDirty('modal-sources'), true, 'sources: single source marks dirty');
 
-  window.ModalController.setGreetingDirty('modal-greeting', false);
-  assertEqual(window.ModalController.isDirty('modal-greeting'), false, 'greeting: false clears when nothing else dirty');
+  window.ModalController.setDirtySource('modal-sources', 'attachments', true);
+  window.ModalController.setDirtySource('modal-sources', 'greeting', false);
+  assertEqual(window.ModalController.isDirty('modal-sources'), true, 'sources: clearing one keeps the other dirty');
 
-  // attachment staged + greeting revert must NOT clear attachment dirtiness
-  window.ModalController.setDirty('modal-greeting', true);
-  window.ModalController.setGreetingDirty('modal-greeting', true);
-  window.ModalController.setGreetingDirty('modal-greeting', false);
-  assertEqual(window.ModalController.isDirty('modal-greeting'), true, 'greeting: revert keeps attachment dirty');
+  window.ModalController.setDirtySource('modal-sources', 'attachments', false);
+  assertEqual(window.ModalController.isDirty('modal-sources'), false, 'sources: all cleared is clean');
 
-  window.ModalController.setDirty('modal-greeting', false);
-  assertEqual(window.ModalController.isDirty('modal-greeting'), false, 'greeting: setDirty false clears');
-  window.closeModal('modal-greeting', { discard: true });
+  window.ModalController.setDirtySource('modal-sources', 'greeting', true);
+  assertEqual(window.ModalController.isDirty('modal-sources'), true, 'sources: source marks dirty');
+
+  type(ov, f, 'edited');
+  assertEqual(window.ModalController.isDirty('modal-sources'), true, 'sources: field edit keeps dirty');
+
+  type(ov, f, 'base');
+  assertEqual(window.ModalController.isDirty('modal-sources'), true, 'sources: field revert keeps source dirty');
+
+  window.ModalController.setDirtySource('modal-sources', 'greeting', false);
+  assertEqual(window.ModalController.isDirty('modal-sources'), false, 'sources: clearing source clears dirtiness');
+  window.closeModal('modal-sources', { discard: true });
 })();
 
 // ── lazy baseline: fields added after open are clean until changed ──

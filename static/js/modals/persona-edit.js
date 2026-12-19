@@ -27,4 +27,7 @@ createEditModalHandlers({
   avatarFn: 'uploadPersonaAvatar',
   submitFn: 'submitEditPersona',
   dropZoneSelector: '#edit-persona-media-section',
+  resource: 'personas',
+  savedToast: 'Persona saved',
+  cardPrefix: 'persona',
 });

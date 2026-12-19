@@ -523,6 +523,7 @@ def test_edit_entity_greeting_section_char_only():
     char_tree = parse_html(tmpl.render({**base, **EDIT_ENTITY_CONTEXTS["char"]}))
     section = char_tree.find(id="edit-char-greeting-section")
     assert section, "the character editor must render the greeting section"
+    assert "data-greeting-editor" in section.attrs
     assert section.find("textarea", name="greeting"), section
     assert section.find(**{"name": "greetings_json"}), section
     assert section.find(**{"name": "greeting_idx"}), section
@@ -541,10 +542,10 @@ def test_edit_entity_greeting_section_char_only():
 def _form_field_ids(tree, form) -> set[str]:
     """Ids of the form's saved fields, read off the rendered inputs themselves.
 
-    The greeting editor's fields are dirty-tracked as a list through
-    ModalController.setGreetingDirty, not through data-dirty-fields, and the
-    record's primary key is not a user edit; everything else that posts under a
-    name is a saved field.
+    The greeting editor's fields are dirty-tracked through its own named dirty
+    source on ModalController, not through data-dirty-fields, and the record's
+    primary key is not a user edit; everything else that posts under a name is
+    a saved field.
     """
     greeting = form.find(id="edit-char-greeting-section")
     inside = {id(el) for el in greeting.walk()} if greeting else set()
@@ -589,8 +590,12 @@ def test_greeting_section_is_static_markup():
     tmpl = env.get_template("modals/greeting-section.html")
     tree = parse_html(tmpl.render({"prefix": "char", "entity_name": "Character"}))
 
-    assert tree.find(id="edit-char-greeting-section")
-    assert tree.find("textarea", name="greeting").content.strip() == ""
+    section = tree.find(id="edit-char-greeting-section")
+    assert section
+    assert "data-greeting-editor" in section.attrs
+    textarea = tree.find("textarea", name="greeting")
+    assert textarea.content.strip() == ""
+    assert textarea.get("data-action") == "GreetingEditor.input"
     assert tree.find(**{"name": "greetings_json"}).get("value") == "[]"
     assert tree.find(**{"name": "greeting_idx"}).get("value") == "0"
     assert tree.find(id="edit-char-greeting-count").content.strip() == "0/0"
@@ -604,7 +609,7 @@ def test_greeting_section_is_static_markup():
         for verb in ("prev", "next", "add", "delete")
     }
     assert actions == {
-        "actionGreetingPrev", "actionGreetingNext", "actionGreetingAdd", "actionGreetingDelete"
+        "GreetingEditor.prev", "GreetingEditor.next", "GreetingEditor.add", "GreetingEditor.delete"
     }
 
 
