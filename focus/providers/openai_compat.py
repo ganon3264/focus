@@ -1,4 +1,5 @@
 import copy
+import inspect
 import json as _json
 import logging
 from collections.abc import AsyncIterator
@@ -224,40 +225,47 @@ class OpenAICompatProvider(BaseProvider):
         client = self._get_client()
         response = await client.chat.completions.create(**request_params)
         if stream_requested:
-            async for chunk in response:
-                extra = getattr(chunk, "model_extra", None) or {}
-                if chunk.usage:
-                    last_usage = chunk.usage
-                    usage_envelope = extra
-                if raw_chunks is not None:
-                    raw_chunks.append(sdk_dump(chunk))
-                if extra.get("debug"):
-                    if logger.isEnabledFor(logging.DEBUG):
-                        logger.debug(
-                            "Upstream debug chunk:\n%s",
-                            _json.dumps(extra["debug"], indent=2, ensure_ascii=False),
-                        )
-                    yield {"type": "debug", "debug": extra["debug"]}
-                if not chunk.choices:
-                    continue
-                if getattr(chunk.choices[0], "finish_reason", None):
-                    finish_reason = chunk.choices[0].finish_reason
+            try:
+                async for chunk in response:
+                    extra = getattr(chunk, "model_extra", None) or {}
+                    if chunk.usage:
+                        last_usage = chunk.usage
+                        usage_envelope = extra
+                    if raw_chunks is not None:
+                        raw_chunks.append(sdk_dump(chunk))
+                    if extra.get("debug"):
+                        if logger.isEnabledFor(logging.DEBUG):
+                            logger.debug(
+                                "Upstream debug chunk:\n%s",
+                                _json.dumps(extra["debug"], indent=2, ensure_ascii=False),
+                            )
+                        yield {"type": "debug", "debug": extra["debug"]}
+                    if not chunk.choices:
+                        continue
+                    if getattr(chunk.choices[0], "finish_reason", None):
+                        finish_reason = chunk.choices[0].finish_reason
 
-                delta_obj = chunk.choices[0].delta
-                delta = getattr(delta_obj, "content", None)
+                    delta_obj = chunk.choices[0].delta
+                    delta = getattr(delta_obj, "content", None)
 
-                # Generic extraction for all tracked fields
-                for field_name, cfg in TRACKED_FIELDS.items():
-                    value = self._extract_tracked(delta_obj, cfg)
-                    if value:
-                        yield {"type": "meta", "field": field_name, "value": value}
+                    # Generic extraction for all tracked fields
+                    for field_name, cfg in TRACKED_FIELDS.items():
+                        value = self._extract_tracked(delta_obj, cfg)
+                        if value:
+                            yield {"type": "meta", "field": field_name, "value": value}
 
-                raw_tool_calls = getattr(delta_obj, "tool_calls", None)
-                if raw_tool_calls:
-                    self._accumulate_streamed_tool_calls(tool_calls_acc, raw_tool_calls)
+                    raw_tool_calls = getattr(delta_obj, "tool_calls", None)
+                    if raw_tool_calls:
+                        self._accumulate_streamed_tool_calls(tool_calls_acc, raw_tool_calls)
 
-                if delta:
-                    yield {"type": "token", "text": delta}
+                    if delta:
+                        yield {"type": "token", "text": delta}
+            finally:
+                close = getattr(response, "close", None)
+                if close is not None:
+                    result = close()
+                    if inspect.isawaitable(result):
+                        await result
         else:
             last_usage = getattr(response, "usage", None)
             usage_envelope = getattr(response, "model_extra", None) or {}

@@ -157,6 +157,50 @@ class TestOpenAICompatProvider:
         assert req["stream_options"] == {"include_usage": True}
         assert req["messages"] == [{"role": "user", "content": "hi"}]
 
+    async def test_abandoned_stream_closes_upstream_response(self):
+        class Response:
+            def __init__(self, chunks):
+                self.chunks = chunks
+                self.closed = False
+
+            def __aiter__(self):
+                return self._iterate()
+
+            async def _iterate(self):
+                for chunk in self.chunks:
+                    yield chunk
+
+            async def close(self):
+                self.closed = True
+
+        response = Response([_chunk(content="Hi"), _chunk(content=" there")])
+
+        class Client:
+            @property
+            def chat(self):
+                return self
+
+            @property
+            def completions(self):
+                return self
+
+            async def create(self, **kwargs):
+                return response
+
+        provider = OpenAICompatProvider(
+            base_url="http://example.com/v1",
+            api_key="sk-test",
+            model="gpt-4o",
+            params={},
+        )
+        provider._get_client = lambda: Client()
+
+        stream = provider.stream_complete([{"role": "user", "content": "hi"}])
+        first = await anext(stream)
+        assert first == {"type": "token", "text": "Hi"}
+        await stream.aclose()
+        assert response.closed
+
     async def test_reasoning_delta_yields_meta_events(self):
         provider, _ = self._make([
             _chunk(reasoning_content="thinking…"),

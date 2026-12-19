@@ -630,6 +630,51 @@ class TestStreamingGeneration:
         asst = await _assistant_variant(db_path, chat["id"])
         assert asst["content"] == "first"
 
+    async def test_stop_interrupts_provider_await_and_closes_stream(
+        self, client, tmp_test_dir, patch_provider,
+    ):
+        chat, prov_id = await _setup(client)
+        started = asyncio.Event()
+        closed = asyncio.Event()
+
+        class BlockingProvider(FakeProvider):
+            async def stream_complete(self, messages, **kwargs):
+                try:
+                    yield {"type": "token", "text": "first"}
+                    started.set()
+                    await asyncio.Event().wait()
+                finally:
+                    closed.set()
+
+        patch_provider(BlockingProvider([]))
+        task = asyncio.create_task(_stream(client, chat["id"], prov_id))
+        await asyncio.wait_for(started.wait(), 10)
+
+        db_path = _db_path(tmp_test_dir)
+        deadline = time.monotonic() + 5
+        asst_id = None
+        while time.monotonic() < deadline:
+            row = await _fetchone(
+                db_path,
+                "SELECT id FROM messages WHERE chat_id = ? AND role = 'assistant' AND position > 0",
+                chat["id"],
+            )
+            if row:
+                asst_id = row[0]
+                break
+            await asyncio.sleep(0.01)
+        assert asst_id, "assistant slot must exist while generation is in flight"
+
+        stop_resp = await client.post(f"/api/stop-generation/{asst_id}")
+        assert stop_resp.status_code == 200
+
+        resp = await asyncio.wait_for(task, 5)
+        events = await _consume_sse_events(resp)
+        tokens = [e["text"] for e in events if e.get("type") == "token"]
+        assert tokens == ["first"]
+        assert events[-1]["type"] == "done"
+        assert closed.is_set(), "stopping must close the provider stream"
+
     async def test_stop_generation_unknown_message_404(self, client):
         resp = await client.post("/api/stop-generation/does-not-exist")
         assert resp.status_code == 404

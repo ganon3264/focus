@@ -3,7 +3,7 @@ import json
 import logging
 import uuid
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass, field
 from itertools import count
 from typing import Any
@@ -509,38 +509,46 @@ async def _run_generation(
             attempt_emitted = False
             stream_finished = False
             try:
-                async for event in provider.stream_complete(loop_messages, **gen_kwargs):
-                    if stop_event and stop_event.is_set():
-                        yield _stop_terminal_event(active_gen)
-                        return
-                    if event["type"] == "token":
-                        attempt_emitted = True
-                        gen_had_content = True
-                        iter_collected.append(event["text"])
-                        yield {"type": "token", "text": event["text"]}
-                    elif event["type"] == "meta":
-                        attempt_emitted = True
-                        gen_had_content = True
-                        name = event["field"]
-                        cfg = TRACKED_FIELDS.get(name)
-                        if cfg:
-                            if cfg["merge"] == "append":
-                                merge_delta(iter_meta.setdefault(name, []), name, event["value"])
-                            elif cfg["merge"] == "index":
-                                merge_delta(iter_meta.setdefault(name, {}), name, event["value"])
-                        yield event  # let _handle_event accumulate + forward to SSE
-                    elif event["type"] == "usage":
-                        yield {"type": "usage", "usage": event["usage"]}
-                    elif event["type"] == "tool_calls":
-                        attempt_emitted = True
-                        any_tool_calls = True
-                        tool_calls_list = event["calls"]
-                        break
-                    elif event["type"] == "debug":
-                        yield event
-                    elif event["type"] == "done":
-                        last_finish_reason = event.get("finish_reason")
-                        break
+                async with aclosing(provider.stream_complete(loop_messages, **gen_kwargs)) as stream:
+                    while True:
+                        if stop_event and stop_event.is_set():
+                            yield _stop_terminal_event(active_gen)
+                            return
+                        try:
+                            event, stopped = await _await_or_stop(anext(stream), stop_event)
+                        except StopAsyncIteration:
+                            break
+                        if stopped or (stop_event and stop_event.is_set()):
+                            yield _stop_terminal_event(active_gen)
+                            return
+                        if event["type"] == "token":
+                            attempt_emitted = True
+                            gen_had_content = True
+                            iter_collected.append(event["text"])
+                            yield {"type": "token", "text": event["text"]}
+                        elif event["type"] == "meta":
+                            attempt_emitted = True
+                            gen_had_content = True
+                            name = event["field"]
+                            cfg = TRACKED_FIELDS.get(name)
+                            if cfg:
+                                if cfg["merge"] == "append":
+                                    merge_delta(iter_meta.setdefault(name, []), name, event["value"])
+                                elif cfg["merge"] == "index":
+                                    merge_delta(iter_meta.setdefault(name, {}), name, event["value"])
+                            yield event  # let _handle_event accumulate + forward to SSE
+                        elif event["type"] == "usage":
+                            yield {"type": "usage", "usage": event["usage"]}
+                        elif event["type"] == "tool_calls":
+                            attempt_emitted = True
+                            any_tool_calls = True
+                            tool_calls_list = event["calls"]
+                            break
+                        elif event["type"] == "debug":
+                            yield event
+                        elif event["type"] == "done":
+                            last_finish_reason = event.get("finish_reason")
+                            break
                 stream_finished = True
             except Exception as e:
                 plan = plan_retry(
