@@ -25,8 +25,8 @@
     if (label && btn.dataset.charBlocks !== undefined) {
       label.textContent = btn.dataset.charBlocks || '0';
     }
-    var themeIdInput = document.getElementById('edit-char-theme-id');
-    var themeLabel = document.getElementById('edit-char-theme-label');
+    var themeIdInput = ctx.eid('-theme-id');
+    var themeLabel = ctx.eid('-theme-label');
     if (themeIdInput && themeLabel) {
       var tid = btn.dataset.charTheme || '';
       themeIdInput.value = tid;

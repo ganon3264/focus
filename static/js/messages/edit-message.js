@@ -29,11 +29,14 @@
             blocks.push({ type: 'text', content: seg.content });
           }
         } else if (seg.type === 'reasoning') {
-          blocks.push({
-            type: 'reasoning',
-            content: decodeReasoningHtml(seg.html || ''),
-            index: seg.index || 0,
-          });
+          var reasoningText = decodeReasoningHtml(seg.html || '');
+          if (reasoningText.trim()) {
+            blocks.push({
+              type: 'reasoning',
+              content: reasoningText,
+              index: seg.index || 0,
+            });
+          }
         } else if (seg.type === 'tool_boundary') {
           if (seg.tool_calls && seg.tool_calls.length > 0) {
             blocks.push({ type: 'tool_boundary', calls: seg.tool_calls });
@@ -43,7 +46,7 @@
         }
       }
     } else {
-      if (reasoning) {
+      if (reasoning && reasoning.trim()) {
         blocks.push({ type: 'reasoning', content: reasoning.trim(), index: 0 });
       }
       if (content && content.trim()) {
@@ -69,8 +72,8 @@
     });
   }
 
-  // The fields share the lane's height (flex, see modals.css) and scroll inside
-  // themselves, so the editor holds one window size whatever the message is.
+  var editBlocks = [];
+  var editFilter = 'all';
 
   function setActiveSequence(idx) {
     var list = document.getElementById('edit-msg-sequence');
@@ -82,8 +85,7 @@
   }
 
   function autoGrowTextarea(ta) {
-    if (!ta || !ta.style || typeof ta.scrollHeight !== 'number') return;
-    if (!ta.scrollHeight) return;
+    if (!ta || !ta.style || !ta.scrollHeight) return;
     ta.style.height = 'auto';
     ta.style.height = ta.scrollHeight + 'px';
   }
@@ -94,11 +96,9 @@
     for (var i = 0; i < textareas.length; i++) autoGrowTextarea(textareas[i]);
   }
 
-  function syncBlockCollapsed(section) {
-    if (!section) return;
-    var card = section.querySelector('[data-ui="edit-block-card"]');
-    if (!card) return;
+  function syncCard(section, card) {
     section.classList.toggle('collapsed', !card.open);
+    if (card.open) autoGrowEditTextareas(section);
   }
 
   function setBlockOpen(section, open) {
@@ -106,8 +106,7 @@
     var card = section.querySelector('[data-ui="edit-block-card"]');
     if (!card) return;
     card.open = !!open;
-    syncBlockCollapsed(section);
-    if (open) autoGrowEditTextareas(section);
+    syncCard(section, card);
   }
 
   function createSequenceItem(idx, name, kind, meta) {
@@ -139,21 +138,19 @@
     return names[0] + ' +' + (names.length - 1);
   }
 
-  // One editable segment is one disclosure card: a summary that names it and
-  // carries its readout and expand verb, then the textarea body. Every card in
-  // the lane uses the same primitive head and folds the same way.
-  function createBlock(name, idx, content, collapsed, meta) {
+  function createBlock(name, kind, idx, content, meta) {
+    var open = kind === 'text';
     var section = document.createElement('section');
-    section.className = 'msg-block' + (collapsed ? ' collapsed' : '');
+    section.className = 'msg-block' + (open ? '' : ' collapsed');
     section.id = 'edit-msg-block-' + idx;
     section.dataset.ui = 'edit-block';
     section.dataset.blockIdx = String(idx);
-    section.dataset.kind = collapsed ? 'reasoning' : 'text';
+    section.dataset.kind = kind;
 
     var card = document.createElement('details');
     card.className = 'disclosure msg-block-card';
     card.dataset.ui = 'edit-block-card';
-    card.open = !collapsed;
+    card.open = open;
 
     var summary = document.createElement('summary');
     summary.innerHTML = '<span class="caret-mark" aria-hidden="true"></span>';
@@ -205,8 +202,7 @@
     card.appendChild(body);
 
     card.addEventListener('toggle', function () {
-      syncBlockCollapsed(section);
-      if (card.open) autoGrowEditTextareas(section);
+      syncCard(section, card);
     });
 
     section.appendChild(card);
@@ -218,7 +214,7 @@
 
   window.actionFocusEditBlock = function (el) {
     var idx = el.dataset.blockIdx;
-    if (window._editFilter === 'text' && el.dataset.kind !== 'text') {
+    if (editFilter === 'text' && el.dataset.kind !== 'text') {
       setEditFilter('all');
     }
     setActiveSequence(idx);
@@ -234,8 +230,8 @@
   };
 
   function setEditFilter(filter) {
-    window._editFilter = filter === 'text' ? 'text' : 'all';
-    var textOnly = window._editFilter === 'text';
+    editFilter = filter === 'text' ? 'text' : 'all';
+    var textOnly = editFilter === 'text';
     var allBtn = document.getElementById('edit-msg-filter-all');
     var textBtn = document.getElementById('edit-msg-filter-text');
     if (allBtn) allBtn.classList.toggle('active', !textOnly);
@@ -280,7 +276,8 @@
     }
     var body = window.buildToolCallsSection();
     for (var c = 0; c < calls.length; c++) {
-      body.appendChild(renderToolCallCard(calls[c]));
+      var card = renderToolCallCard(calls[c]);
+      if (card) body.appendChild(card);
     }
     section.appendChild(body);
     return section;
@@ -302,24 +299,21 @@
 
     for (var i = 0; i < blocks.length; i++) {
       var blk = blocks[i];
-      if (blk.type === 'reasoning') {
-        var reasonMeta = document.createElement('span');
-        reasonMeta.textContent = window.wordCountLabel(blk.content);
-        container.appendChild(createBlock('Reasoning', i, blk.content, true, reasonMeta));
-        if (seq) seq.appendChild(createSequenceItem(i, 'Reasoning', 'reasoning', reasonMeta));
-      } else if (blk.type === 'text') {
-        var textMeta = document.createElement('span');
-        textMeta.textContent = window.wordCountLabel(blk.content);
-        container.appendChild(createBlock('Text', i, blk.content, false, textMeta));
-        if (seq) seq.appendChild(createSequenceItem(i, 'Text', 'text', textMeta));
-      } else if (blk.type === 'tool_boundary') {
+      if (blk.type === 'tool_boundary') {
         container.appendChild(renderToolBlock(i, blk.calls));
         if (seq) {
           var toolMeta = document.createElement('span');
           toolMeta.textContent = 'tool';
           seq.appendChild(createSequenceItem(i, toolCallsLabel(blk.calls), 'tool', toolMeta));
         }
+        continue;
       }
+      var kind = blk.type === 'reasoning' ? 'reasoning' : 'text';
+      var name = kind === 'reasoning' ? 'Reasoning' : 'Text';
+      var meta = document.createElement('span');
+      meta.textContent = window.wordCountLabel(blk.content);
+      container.appendChild(createBlock(name, kind, i, blk.content, meta));
+      if (seq) seq.appendChild(createSequenceItem(i, name, kind, meta));
     }
 
     setActiveSequence(activeIdx);
@@ -332,7 +326,7 @@
       var data = await res.json();
 
       var blocks = buildEditBlocks(data.content, data.segments, data.reasoning);
-      window._editBlocks = blocks;
+      editBlocks = blocks;
 
       document.getElementById('edit-msg-id').value = messageId;
       document.getElementById('edit-msg-chat-id').value = chatId;
@@ -374,35 +368,28 @@
         },
       });
 
-      var wrapper = document.createElement('div');
-      wrapper.className = 'relative shrink-0';
-
-      wrapper.appendChild(thumbnail);
-      container.appendChild(wrapper);
+      container.appendChild(thumbnail);
     });
   };
 
   window.saveMessageEdit = async function () {
     var messageId = document.getElementById('edit-msg-id').value;
     var chatId = document.getElementById('edit-msg-chat-id').value;
-    var blocks = window._editBlocks || [];
+    var blocks = editBlocks;
 
     var textParts = [];
     var reasoningParts = [];
     var segments = [];
     for (var i = 0; i < blocks.length; i++) {
       var blk = blocks[i];
-      if (blk.type === 'reasoning') {
-        var ta = document.querySelector('[data-ui="edit-block-ta"][data-block-idx="' + i + '"]');
+      if (blk.type === 'reasoning' || blk.type === 'text') {
+        var ta = document.getElementById('edit-msg-ta-' + i);
         var text = ta ? ta.value.trim() : '';
-        if (text) {
+        if (!text) continue;
+        if (blk.type === 'reasoning') {
           reasoningParts.push(text);
           segments.push({ type: 'reasoning', html: escapeReasoningHtml(text), index: blk.index || 0 });
-        }
-      } else if (blk.type === 'text') {
-        var ta = document.querySelector('[data-ui="edit-block-ta"][data-block-idx="' + i + '"]');
-        var text = ta ? ta.value.trim() : '';
-        if (text) {
+        } else {
           textParts.push(text);
           segments.push({ type: 'text', content: text });
         }

@@ -373,17 +373,16 @@
   min-width: 0;
 }
 
-/* ── Message editor ───────────────────────────────────────────────────────
-   Two panes: the sequence outline and attachments on the left, the editable
-   blocks on the right. Each segment is one block named by a rail; a collapsed
-   block (reasoning) keeps its rail — name and length stay readable while the
-   text is hidden.
+/* ── Text editors ─────────────────────────────────────────────────────────
+   The message editor is two panes: the sequence outline and attachments on
+   the left, the editable blocks on the right. The prompt block editor shares
+   the lane and block rules.
 
-   Only the right lane scrolls, so the foot stays a static band under it. A
-   sticky foot cannot do this job — the foot is a descendant of the scrollport,
-   so it rides the content (a sticky box is clamped to its containing block, and
-   the form's box is the visible height), which is how a long message used to
-   scroll Cancel/Save away. */
+   Only the message editor's right lane scrolls, so the foot stays a static
+   band under it. A sticky foot cannot do this job — the foot is a descendant
+   of the scrollport, so it rides the content (a sticky box is clamped to its
+   containing block, and the form's box is the visible height), which is how a
+   long message used to scroll Cancel/Save away. */
 .msg-form-lane {
   display: flex;
   flex-direction: column;
@@ -484,19 +483,13 @@
   box-shadow: inset calc(var(--hair-w) * 2) 0 0 var(--accent);
 }
 
-/* Only the fields share the height: a collapsed block is its rail alone, and a
-   tool boundary is read-only cards. */
-.msg-block.collapsed,
+/* Only the fields share the height: a tool boundary is read-only cards. */
 .msg-block-tool {
   flex: none;
 }
 
 .msg-block > .rail {
   margin: 0;
-}
-
-.msg-block.collapsed > .msg-block-text {
-  display: none;
 }
 
 .msg-block > .msg-block-text {
@@ -560,10 +553,10 @@
 }
 
 /* ── Entity editor (character / persona) ──────────────────────────────────
-   Two panes: identity (portrait, media, name/group/theme, and the extra doors
-   on its floor) beside the content (description, greetings). Each pane names
-   its groups with a rail — there is no divider between the panes, so a short
-   identity column does not leave a cut line hanging next to a tall screen. */
+   Two panes: identity (portrait, name/group/theme, media, then the extras)
+   beside the content (description, greetings). Each pane names its groups
+   with a rail — there is no divider between the panes, so a short identity
+   column does not leave a cut line hanging next to a tall screen. */
 .edit-entity-body {
   display: grid;
   grid-template-columns: calc(var(--u) * 84) minmax(0, 1fr);
@@ -581,8 +574,8 @@
 }
 
 /* The identity column ends where its content ends — an empty column beside a
-   tall description is fine, an empty column *under* a floor-anchored door is
-   not. It still scrolls when the legacy fields are opened. */
+   tall description is fine, and the extras follow the fields instead of
+   hanging off a pinned floor. */
 .edit-entity-side {
   align-self: start;
   max-height: 100%;
@@ -592,14 +585,11 @@
 
 /* The column owns the air under a rail. */
 .edit-entity-side > .rail,
-.edit-entity-main > .rail,
 .edit-doc > .rail,
 .edit-greeting > .rail {
   margin: 0;
 }
 
-/* Portrait and the media pool it feeds on one line; the strip's caption keeps
-   the column's own left edge instead of floating over the thumbs. */
 /* The portrait is a row of the identity column, not a free-floating square:
    its caption anchors it and its control edge matches the fields below. */
 .edit-identity {
@@ -1097,8 +1087,6 @@
   padding: var(--inset) 0 0 calc(var(--u) * 5);
 }
 
-/* A readout of what the engine returned: monospace, pre-wrap, closed on a
-   hairline so an empty result leaves no gap. */
 /* A preview is a readout, not a field: one line, clamped. It opens the editor
    on click, so there is nothing to type here and nothing to grow. Its box is
    control height, so it shares a top and bottom edge with the role picker

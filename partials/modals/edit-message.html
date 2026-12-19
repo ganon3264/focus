@@ -6,7 +6,7 @@ dirty_fields='[data-ui="edit-block-ta"]', dirty_label='this message') %}
    cards on the right. The outline names every block and jumps to it; the
    editor renders one disclosure card per editable segment and the shared
    tool-call cards for tool boundaries. #}
-<form class="stacked-form msg-form" onsubmit="event.preventDefault(); saveMessageEdit();">
+<form class="stacked-form" onsubmit="event.preventDefault(); saveMessageEdit();">
   <input type="hidden" id="edit-msg-id" />
   <input type="hidden" id="edit-msg-chat-id" />
 
@@ -15,7 +15,7 @@ dirty_fields='[data-ui="edit-block-ta"]', dirty_label='this message') %}
       <div class="msg-sequence">
         <div class="rail">
           <span>Sequence</span>
-          <div class="rail-actions flush msg-seq-filter" id="edit-msg-filter">
+          <div class="rail-actions flush">
             <button type="button" class="chip active" id="edit-msg-filter-all" data-action="actionFilterEditBlocks" data-filter="all">All</button>
             <button type="button" class="chip" id="edit-msg-filter-text" data-action="actionFilterEditBlocks" data-filter="text">Text</button>
           </div>
@@ -28,7 +28,7 @@ dirty_fields='[data-ui="edit-block-ta"]', dirty_label='this message') %}
           <span>Attachments</span>
           <div class="rail-actions flush"><span class="row-value" id="edit-msg-att-count">0</span></div>
         </div>
-        <div id="edit-msg-media" class="well media-row msg-attachments-tray">
+        <div id="edit-msg-media" class="well media-row">
           <div id="edit-msg-attachments" class="contents"></div>
           <label class="key xl create block-media-btn" data-ui="edit-msg-attach-btn" title="Add image or audio" aria-label="Add image or audio">
             {{ icon_plus(20) }}

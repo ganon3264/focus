@@ -202,9 +202,8 @@ async function measureProviderForm(page) {
   });
 }
 
-// The two text-editing modals: rails and fields on the modal inset, verbs on the
-// foot inset. The message editor stacks one block per segment; the expander is
-// one field and one foot.
+// The two text-editing modals: the message editor's two panes and the
+// expander's field, all on the modal inset with verbs on the foot inset.
 async function measureTextModals(page) {
   return page.evaluate(() => {
     const rect = (el) => {
@@ -228,7 +227,6 @@ async function measureTextModals(page) {
       })();
       return {
         panel: rect(panel),
-        body: rect(q('.modal-body')),
         side: side ? rect(side) : null,
         main: main ? rect(main) : null,
         mainInner: mainInner,
@@ -239,11 +237,8 @@ async function measureTextModals(page) {
         sideRails: [...panel.querySelectorAll('.msg-editor-side .rail')].map(rect),
         blockCards: [...panel.querySelectorAll('.msg-block .disclosure')].map(rect),
         seqItems: [...panel.querySelectorAll('.msg-seq-item')].map(rect),
-        rails: [...panel.querySelectorAll('.msg-block > .rail, .msg-attachments > .rail')].map(rect),
-        railActions: [...panel.querySelectorAll('.rail-actions.flush > .key')].map(rect),
         foot: foot ? rect(foot) : null,
         footButtons: foot ? [...foot.querySelectorAll('.btn')].map(rect) : [],
-        count: q('.msg-block [data-ui="block-count"]') ? rect(q('.msg-block [data-ui="block-count"]')) : null,
         // The attachment tray is one gallery grid whose thumb layer dissolves
         // into it (display: contents) and hugs its rows.
         mediaTray: (() => {

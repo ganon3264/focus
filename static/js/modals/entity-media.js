@@ -29,8 +29,20 @@
         return el ? el.value : '';
       }
 
-      function notifyDirty(val) {
-        if (typeof opts.onDirty === 'function') opts.onDirty(val);
+      function notifyDirty() {
+        var dirty = !!pendingAvatar || removedIds.length > 0 ||
+          workingImages.some(function (m) { return !!m._file; });
+        if (typeof opts.onDirty === 'function') opts.onDirty(dirty);
+      }
+
+      function clear() {
+        revokeObjectUrl(pendingAvatar && pendingAvatar.objectUrl);
+        workingImages.forEach(function (m) {
+          if (m._objectUrl) revokeObjectUrl(m._objectUrl);
+        });
+        workingImages = [];
+        removedIds = [];
+        pendingAvatar = null;
       }
 
       function render() {
@@ -52,13 +64,7 @@
       }
 
       component.load = function (raw) {
-        revokeObjectUrl(pendingAvatar && pendingAvatar.objectUrl);
-        workingImages.forEach(function (m) {
-          if (m._objectUrl) revokeObjectUrl(m._objectUrl);
-        });
-        pendingAvatar = null;
-        removedIds = [];
-        workingImages = [];
+        clear();
         var list = raw;
         if (typeof raw === 'string') {
           try {
@@ -80,13 +86,7 @@
       };
 
       component.reset = function () {
-        revokeObjectUrl(pendingAvatar && pendingAvatar.objectUrl);
-        workingImages.forEach(function (m) {
-          if (m._objectUrl) revokeObjectUrl(m._objectUrl);
-        });
-        workingImages = [];
-        removedIds = [];
-        pendingAvatar = null;
+        clear();
         render();
       };
 
@@ -105,7 +105,7 @@
           _objectUrl: objectUrl,
         });
         render();
-        notifyDirty(true);
+        notifyDirty();
       };
 
       component.remove = function (imageId) {
@@ -119,10 +119,13 @@
         if (idx < 0) return;
         var item = workingImages[idx];
         workingImages.splice(idx, 1);
-        if (item._objectUrl) revokeObjectUrl(item._objectUrl);
-        else if (item.id && String(item.id).indexOf('tmp-') !== 0) removedIds.push(item.id);
+        if (item._file) {
+          if (item._objectUrl) revokeObjectUrl(item._objectUrl);
+        } else {
+          removedIds.push(item.id);
+        }
         render();
-        notifyDirty(true);
+        notifyDirty();
       };
 
       component.avatarInput = function (input) {
@@ -139,7 +142,7 @@
             prev.style.display = 'block';
           }
           if (ph) ph.style.display = 'none';
-          notifyDirty(true);
+          notifyDirty();
         });
         input.value = '';
       };
@@ -154,30 +157,37 @@
             return window.hxFetch(opts.apiImages(id), { method: 'POST', body: fd }).then(function (r) {
               if (!r.ok) throw new Error('upload');
               return r.json();
+            }).then(function (saved) {
+              m.id = saved.id || m.id;
+              m.image_path = saved.image_path || m.image_path;
+              m.mime_type = saved.mime_type || m.mime_type;
+              m._file = null;
+              render();
             });
           });
         });
-        if (pendingAvatar) {
+        if (pendingAvatar && !pendingAvatar.uploaded) {
           chain = chain.then(function () {
             var fd = new FormData();
             fd.append('file', pendingAvatar.blob, 'avatar.webp');
             return window.hxFetch(opts.apiAvatar(id), { method: 'POST', body: fd }).then(function (r) {
               if (!r.ok) throw new Error('avatar');
-              return r.json();
+              pendingAvatar.uploaded = true;
             });
           });
         }
-        chain = chain.then(function () {
-          return Promise.all(
-            removedIds.map(function (imgId) {
-              return window.hxJson(opts.apiImage(id, imgId), 'DELETE');
-            })
-          );
+        removedIds.slice().forEach(function (imgId) {
+          chain = chain.then(function () {
+            return window.hxJson(opts.apiImage(id, imgId), 'DELETE').then(function (r) {
+              if (!r.ok) throw new Error('delete');
+              var at = removedIds.indexOf(imgId);
+              if (at >= 0) removedIds.splice(at, 1);
+            });
+          });
         });
+        chain = chain.then(function () { notifyDirty(); });
         return chain;
       };
-
-      component.render = render;
 
       return component;
     },

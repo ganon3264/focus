@@ -43,15 +43,13 @@ global.FormData = function (form) {
   this._fields = {};
   this.append = function (k, v) { this._fields[k] = v; };
 };
-var setDirtyCalls = [];
 var sourceCalls = [];
-var closeHooks = [];
 global.ModalController = {
-  setDirty: function (id, val) { setDirtyCalls.push({ id: id, val: val }); },
+  setDirty: function () {},
   setDirtySource: function (id, key, val) {
     sourceCalls.push({ id: id, key: key, val: val });
   },
-  onClose: function (id, fn) { closeHooks.push({ id: id, fn: fn }); },
+  onClose: function () {},
 };
 var CustomEventCtor = h.createMockCustomEvent();
 global.CustomEvent = CustomEventCtor;
@@ -94,34 +92,6 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 
 
   doc.getElementById = origGet;
   window.hxGet = oldHxGet;
-})();
-
-// ── createEditModalHandlers creates named functions ──
-(function () {
-  var cfg = {
-    dataPrefix: 'char',
-    mediaSectionId: 'media-section',
-    idPrefix: 'edit-char',
-    modalId: 'modal-edit-character',
-    openFn: 'openEditChar',
-    uploadFn: 'uploadCharMedia',
-    uploadFileFn: 'uploadCharFile',
-    deleteFn: 'deleteCharImage',
-    avatarFn: 'uploadCharAvatar',
-    submitFn: 'submitEditChar',
-    apiImages: function (id) { return '/api/characters/' + id + '/images'; },
-    apiImage: function (id, imgId) { return '/api/characters/' + id + '/images/' + imgId; },
-    apiAvatar: function (id) { return '/api/characters/' + id + '/avatar'; },
-    apiGet: function (id) { return '/api/characters/' + id; },
-    mediaIdPrefix: 'char-img',
-    stateKey: 'character_id',
-    dropZoneSelector: '#edit-char-dropzone',
-    resource: 'characters',
-    savedToast: 'Character saved',
-    cardPrefix: 'char',
-  };
-
-  window.createEditModalHandlers(cfg);
 })();
 
 // ── Greeting editor: local state populated from the card dataset ──

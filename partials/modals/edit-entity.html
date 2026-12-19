@@ -1,4 +1,4 @@
-{% from "macros.html" import expand_key, icon_plus, icon_trash, icon_chevron_left, icon_chevron_right, avatar, modal_footer, row_label %} {% from "modal-shell.html" import modal_shell
+{% from "macros.html" import expand_key, icon_plus, avatar, modal_footer, row_label %} {% from "modal-shell.html" import modal_shell
 %} {% set is_char = prefix == 'char' %} {% call modal_shell(modal_id, 'Edit ' ~ entity_name, max_width='1040px', foot=true,
 content_style='height:min(88vh, 780px);', z_index='100',
 dirty_fields='#edit-' ~ prefix ~ '-name,#edit-' ~ prefix ~ '-desc,#edit-' ~ prefix ~ '-group' ~ (',#edit-' ~ prefix ~ '-theme-id' if show_theme|default(false) else '') ~ (',#edit-' ~ prefix ~ '-personality,#edit-' ~ prefix ~ '-scenario,#edit-' ~ prefix ~ '-mes-example' if is_char else ''),
@@ -8,7 +8,7 @@ dirty_label='#edit-' ~ prefix ~ '-name') %}
    content (description, greetings). No divider between them — the gutter and
    the rails are the structure, so a short pane does not leave a cut line
    hanging. #}
-<form id="edit-{{ prefix }}-form" class="stacked-form edit-entity-form" data-action="{{ submit_fn }}">
+<form id="edit-{{ prefix }}-form" class="stacked-form" data-action="{{ submit_fn }}">
   <input type="hidden" name="id" id="edit-{{ prefix }}-id" />
 
   <div class="edit-entity-body">
@@ -66,12 +66,12 @@ dirty_label='#edit-' ~ prefix ~ '-name') %}
       {# Extras follow the fields: two doors out of this form, neither of them a
          field of it. #}
       <div class="edit-extras">
-        <button type="button" class="row edit-side-nav" data-action="actionOpenCharBlocks">
+        <button type="button" class="row" data-action="actionOpenCharBlocks">
           <span class="row-title">Custom blocks</span>
           <span class="row-meta" data-ui="char-block-count">0</span>
           <span class="caret-mark"></span>
         </button>
-        <button type="button" class="row edit-side-nav" onclick="openModal('modal-char-card-fields')">
+        <button type="button" class="row" onclick="openModal('modal-char-card-fields')">
           <span class="row-title">Card fields</span>
           <span class="row-meta">legacy</span>
           <span class="caret-mark"></span>

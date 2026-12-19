@@ -14,18 +14,6 @@ var msgIdInput = makeElement('input');
 msgIdInput.id = 'edit-msg-id';
 msgIdInput.value = 'msg1';
 
-var contentTextarea = makeElement('textarea');
-contentTextarea.id = 'edit-msg-content';
-contentTextarea.value = '';
-
-var thoughtContainer = makeElement('div');
-thoughtContainer.id = 'edit-msg-thought-container';
-thoughtContainer.style = {};
-
-var thoughtInput = makeElement('textarea');
-thoughtInput.id = 'edit-msg-thought';
-thoughtInput.value = '';
-
 var attachmentsContainer = makeElement('div');
 attachmentsContainer.id = 'edit-msg-attachments';
 attachmentsContainer.style = {};
@@ -53,22 +41,15 @@ filterText.dataset.filter = 'text';
 var attachCount = makeElement('span');
 attachCount.id = 'edit-msg-att-count';
 
-var modal = makeElement('div');
-modal.id = 'modal-edit-message';
-modal.classList.add('hidden');
-
 var doc = h.createMockDocument();
-[chatIdInput, msgIdInput, contentTextarea, thoughtContainer, thoughtInput,
+[chatIdInput, msgIdInput,
   attachmentsContainer, blocksContainer, sequenceContainer,
-  mainContainer, filterAll, filterText, attachCount, modal].forEach(function (el) {
+  mainContainer, filterAll, filterText, attachCount].forEach(function (el) {
   doc._body.appendChild(el);
 });
 doc.getElementById = function (id) {
   if (id === 'edit-msg-id') return msgIdInput;
   if (id === 'edit-msg-chat-id') return chatIdInput;
-  if (id === 'edit-msg-content') return contentTextarea;
-  if (id === 'edit-msg-thought-container') return thoughtContainer;
-  if (id === 'edit-msg-thought') return thoughtInput;
   if (id === 'edit-msg-attachments') return attachmentsContainer;
   if (id === 'edit-msg-blocks') return blocksContainer;
   if (id === 'edit-msg-sequence') return sequenceContainer;
@@ -76,7 +57,6 @@ doc.getElementById = function (id) {
   if (id === 'edit-msg-filter-all') return filterAll;
   if (id === 'edit-msg-filter-text') return filterText;
   if (id === 'edit-msg-att-count') return attachCount;
-  if (id === 'modal-edit-message') return modal;
   return doc.querySelector('#' + id);
 };
 doc.createElement = function (tag) {
@@ -100,23 +80,15 @@ var toasts = [];
 
 global.window = global;
 global.document = doc;
-global.alert = function () {};
-global.fetch = function () { return Promise.resolve({ ok: true, json: function () { return {}; } }); };
 global.api = {
   chatMessage: function (cid, mid) { return '/api/chats/' + cid + '/messages/' + mid; },
   chatAttachments: function (cid) { return '/api/chats/' + cid + '/attachments'; },
-  partials: { messageList: function (cid) { return '/partials/message-list/' + cid; } },
 };
-global.htmx = { ajax: function () {} };
-global._refreshChatList = function () {};
 global.refreshSingleMessage = function (cid, mid) { refreshed.push([cid, mid]); };
 global.openModal = function (id) { openedModals.push(id); };
 global.closeModal = function (id, opts) { closedModals.push({ id: id, opts: opts }); };
 global.showErrorToast = function (msg) { toasts.push(msg); };
 global.ModalController = { setDirty: function () {} };
-global.extractThoughtsSafely = function (text) {
-  return { processed: text || '', thoughts: [] };
-};
 global.openLightbox = function (src) { global._lightboxSrc = src; };
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'ui', 'media-utils.js'), 'utf8'));
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'utils', 'word-count.js'), 'utf8'));
@@ -247,7 +219,6 @@ async function sequenceFocusesBlocks() {
   assertEqual(blocks()[2].querySelector('[data-ui="edit-block-card"]').open, true,
     'the reasoning disclosure opens');
 
-  blocks()[0]._focusin = null;
   window.actionFilterEditBlocks(filterText);
   assert(blocks()[1].classList.contains('hidden'), 'text filter hides a tool block');
   assert(blocks()[2].classList.contains('hidden'), 'text filter hides a reasoning block');
@@ -380,14 +351,14 @@ async function clearingABlockDropsIt() {
     { id: 'att1', file_path: 'assets/attachments/x.png', mime_type: 'image/png' },
   ];
   window.renderEditModalAttachments();
-  attachmentsContainer.children[0].children[0]._opts.onClick();
+  attachmentsContainer.children[0]._opts.onClick();
   assertEqual(global._lightboxSrc, '/assets/attachments/x.png', 'thumb click opens the lightbox');
 
   window.currentEditAttachments = [
     { id: 'att2', file_path: 'blob:preview', mime_type: 'image/png' },
   ];
   window.renderEditModalAttachments();
-  attachmentsContainer.children[0].children[0]._opts.onClick();
+  attachmentsContainer.children[0]._opts.onClick();
   assertEqual(global._lightboxSrc, 'blob:preview', 'external src is not prefixed');
   window.currentEditAttachments = [];
 })();

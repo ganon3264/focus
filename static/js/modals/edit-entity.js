@@ -116,7 +116,7 @@
           return hxJson(cfg.apiGet(id), 'PATCH', data);
         })
         .then(function (r) {
-          if (!r.ok) return;
+          if (!r.ok) throw new Error('HTTP ' + r.status);
           media.reset();
           closeModal(mid, { discard: true });
           showSuccessToast(cfg.savedToast || 'Saved');
@@ -131,17 +131,20 @@
             reloadArrangerIfActive(id);
           }
           if (!viaRefresh && cfg.cardEndpoint && cfg.gridId) {
-            var currentId = StateManager.get(cfg.stateKey) || '';
-            var url = cfg.cardEndpoint + id
-              + '?current_' + cfg.stateKey + '=' + encodeURIComponent(currentId);
-            hxGet(url, {
-              target: '#' + cfg.cardPrefix + '-card-' + id,
-              swap: 'outerHTML',
-            }).then(function () {
-              if (cfg.sortFn && window[cfg.sortFn]) {
-                window[cfg.sortFn](listSortMode(cfg.gridId));
-              }
-            });
+            var targetId = cfg.cardPrefix + '-card-' + id;
+            if (document.getElementById(targetId)) {
+              var currentId = StateManager.get(cfg.stateKey) || '';
+              var url = cfg.cardEndpoint + id
+                + '?current_' + cfg.stateKey + '=' + encodeURIComponent(currentId);
+              hxGet(url, {
+                target: '#' + targetId,
+                swap: 'outerHTML',
+              }).then(function () {
+                if (cfg.sortFn && window[cfg.sortFn]) {
+                  window[cfg.sortFn](listSortMode(cfg.gridId));
+                }
+              });
+            }
           }
         })
         .catch(function (err) {

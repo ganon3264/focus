@@ -11,30 +11,22 @@
       .map(normalizeNewlines);
   }
 
-  function sectionBaseId(section) {
-    var id = section.id || '';
-    if (id.slice(-8) === '-section') return id.slice(0, -8);
-    return id;
-  }
-
-  function sectionById(section, id) {
-    if (!id) return null;
-    var el = document.getElementById(id);
-    if (!el || !section.contains(el)) return null;
-    return el;
-  }
-
   function metaFor(section) {
-    var base = sectionBaseId(section);
+    var base = (section.id || '').replace(/-section$/, '');
+    function control(suffix) {
+      if (!base) return null;
+      var el = document.getElementById(base + suffix);
+      return el && section.contains(el) ? el : null;
+    }
     return {
       section: section,
       ta: section.querySelector('textarea[name="greeting"]'),
       json: section.querySelector('input[name="greetings_json"]'),
       idx: section.querySelector('input[name="greeting_idx"]'),
-      count: sectionById(section, base ? base + '-count' : ''),
-      prev: sectionById(section, base ? base + '-prev' : ''),
-      next: sectionById(section, base ? base + '-next' : ''),
-      del: sectionById(section, base ? base + '-delete' : ''),
+      count: control('-count'),
+      prev: control('-prev'),
+      next: control('-next'),
+      del: control('-delete'),
     };
   }
 
@@ -136,24 +128,17 @@
         baseline = [];
         var meta = metaFor(section);
         if (meta.ta) meta.ta.value = '';
-        if (meta.json) meta.json.value = '[]';
-        if (meta.idx) meta.idx.value = '0';
-        if (meta.count) meta.count.textContent = '0/0';
-        if (meta.prev) meta.prev.disabled = true;
-        if (meta.next) meta.next.disabled = true;
-        if (meta.del) meta.del.disabled = true;
+        updateControls(meta);
       },
 
       isDirty: function () {
         return active && JSON.stringify(canonical(list)) !== JSON.stringify(canonical(baseline));
       },
 
-      input: function (el) {
+      input: function () {
         if (!active) return;
         var meta = metaFor(section);
-        var ta = meta.ta;
-        if (el && el.tagName && el.tagName.toLowerCase() === 'textarea') ta = el;
-        syncFromTextarea(ta);
+        syncFromTextarea(meta.ta);
         updateControls(meta);
         notifyDirty();
       },
@@ -199,34 +184,16 @@
 
   function controllerFor(el) {
     if (!el || typeof el.closest !== 'function') return null;
-    var section = el.closest('[data-greeting-editor]') || el.closest('.edit-greeting');
+    var section = el.closest('[data-greeting-editor]');
     return section ? section.__greetingEditor || null : null;
   }
 
-  GreetingEditor.input = function (el) {
-    var c = controllerFor(el);
-    if (c) c.input(el);
-  };
-
-  GreetingEditor.prev = function (el) {
-    var c = controllerFor(el);
-    if (c) c.prev();
-  };
-
-  GreetingEditor.next = function (el) {
-    var c = controllerFor(el);
-    if (c) c.next();
-  };
-
-  GreetingEditor.add = function (el) {
-    var c = controllerFor(el);
-    if (c) c.add();
-  };
-
-  GreetingEditor['delete'] = function (el) {
-    var c = controllerFor(el);
-    if (c) c['delete']();
-  };
+  ['input', 'prev', 'next', 'add', 'delete'].forEach(function (name) {
+    GreetingEditor[name] = function (el) {
+      var c = controllerFor(el);
+      if (c) c[name]();
+    };
+  });
 
   window.GreetingEditor = GreetingEditor;
 })();

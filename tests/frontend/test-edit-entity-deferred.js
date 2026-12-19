@@ -24,7 +24,6 @@ doc.createElement = function (tag) {
 };
 
 var setDirtyCalls = [];
-var sourceCalls = [];
 var greetingDirtyCalls = [];
 var openCalls = [];
 var fetchCalls = [];
@@ -59,7 +58,6 @@ global.resolveFormFromEvent = function (e) { return e._form; };
 global.ModalController = {
   setDirty: function (id, val) { setDirtyCalls.push({ id: id, val: val }); },
   setDirtySource: function (id, key, val) {
-    sourceCalls.push({ id: id, key: key, val: val });
     if (key === 'greeting') greetingDirtyCalls.push({ id: id, key: key, val: val });
   },
   onClose: function (id, fn) { closeHooks.push({ id: id, fn: fn }); },
