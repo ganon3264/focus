@@ -4,7 +4,7 @@
    The mirror is positioned over the textarea's client box by editor-highlight.js
    and copies its computed font/padding metrics, so wrapping and scroll match. */
 
-.editor-host {
+[data-editor-host] {
   position: relative;
 }
 
@@ -19,12 +19,12 @@
   color: var(--text);
 }
 
-textarea.editor-input {
+textarea[data-editor-input] {
   color: transparent;
   caret-color: var(--text);
 }
 
-textarea.editor-input::selection {
+textarea[data-editor-input]::selection {
   color: transparent;
   background-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }

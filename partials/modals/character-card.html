@@ -24,6 +24,7 @@
       data-char-personality="{{ char.card.get('personality','') }}"
       data-char-scenario="{{ char.card.get('scenario','') }}"
       data-char-mes-example="{{ char.card.get('mes_example','') }}"
+      data-char-greetings="{{ greetings_from_card(char.card) | tojson | forceescape }}"
       data-char-blocks="{{ (char.get('blocks') or []) | length }}"
       data-char-image="{{ asset_url(char.image_path) or '' }}"
       data-char-theme="{{ char.theme_id or '' }}"

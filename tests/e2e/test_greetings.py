@@ -1,8 +1,8 @@
 """Alternate greetings: the variant rail in the character editor.
 
-The rail is a server-rendered partial that swaps itself on every verb, so the
-test drives prev/next/add/delete and then checks what the card actually holds.
-"""
+The greeting list lives in the edit modal's client state, seeded from the card
+dataset on open; the test drives prev/next/add/delete and then checks what the
+card actually holds."""
 
 import json
 import uuid
@@ -55,7 +55,10 @@ async def test_greeting_variants_round_trip(page, app, world, db):
     await expect(count).to_have_text("1/3")
     await expect(page.locator("#edit-char-greeting-prev")).to_be_disabled()
 
-    # Next: the rail swaps itself, keeping the typed text of the variant left behind.
+    save_btn = page.locator("#edit-char-form button[type='submit']")
+    await expect(save_btn).to_be_disabled()
+
+    # Next: local state keeps the text of the variant left behind.
     await page.locator("#edit-char-greeting-next").click()
     await expect(count).to_have_text("2/3")
     assert await text.input_value() == "Second greeting"
@@ -68,8 +71,10 @@ async def test_greeting_variants_round_trip(page, app, world, db):
     await page.locator("#edit-char-greeting-prev").click()
     await expect(count).to_have_text("2/3")
     assert await text.input_value() == "Second greeting"
+    await expect(save_btn).to_be_disabled()
 
     await text.fill("Second, revised")
+    await expect(save_btn).to_be_enabled()
     await save(page)
 
     card = _card(db, char_id)
@@ -81,12 +86,13 @@ async def test_greeting_variants_round_trip(page, app, world, db):
     await page.get_by_role("button", name="Add greeting variant").click()
     await expect(count).to_have_text("4/4")
     assert await text.input_value() == ""
+    assert await text.evaluate("el => el === document.activeElement")
 
     await text.fill("Fourth variant")
     await save(page)
     assert _card(db, char_id)["alternate_greetings"][-1] == "Fourth variant"
 
-    # Delete goes through the app's confirm modal (htmx:confirm is intercepted).
+    # Delete goes through the app's confirm modal.
     await open_editor(page, app, name)
     for position in (2, 3, 4):
         await page.locator("#edit-char-greeting-next").click()

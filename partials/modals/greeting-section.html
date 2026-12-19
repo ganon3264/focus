@@ -1,43 +1,60 @@
 {% from "macros.html" import expand_key, icon_plus, icon_trash, icon_chevron_left, icon_chevron_right %}
-{% set char_id = char_id|default('') %}
-{% set greetings = greetings|default([]) %}
-{% set greeting_idx = greeting_idx|default(0) %}
-{% set focus = focus|default(false) %}
 {% set entity_name = entity_name|default('Character') %}
-{% macro greeting_btn(action, icon, title, aria_label, disabled=false, btn_id=none, classes='key sm', confirm=none) %}
-<button
-  type="button"
-  class="{{ classes }}"
-  {% if btn_id %}id="{{ btn_id }}"{% endif %}
-  hx-post="/partials/character-greeting/{{ char_id }}"
-  hx-target="#edit-{{ prefix }}-greeting-section"
-  hx-swap="outerHTML"
-  hx-include="closest form"
-  hx-disabled-elt="this"
-  {% if confirm %}hx-confirm="{{ confirm }}"{% endif %}
-  hx-vals='{"action": "{{ action }}"}'
-  {% if disabled %}disabled{% endif %}
-  title="{{ title }}"
-  aria-label="{{ aria_label }}"
->
-  {{ icon }}
-</button>
-{% endmacro %}
 {# Greetings are a small collection, so the head is a rail: the count is a
    readout and the variant verbs sit on the rail's right edge, where every other
-   collection in the app puts them. Swapped whole (outerHTML) by htmx. #}
+   collection in the app puts them. The list lives in the edit modal's client
+   state; the controls are plain buttons wired to its actions. #}
 <div
   class="edit-greeting"
   id="edit-{{ prefix }}-greeting-section"
 >
   <div class="rail">
     <span>Greeting</span>
-    <span class="row-value" id="edit-{{ prefix }}-greeting-count">{{ (greeting_idx + 1) if greetings else 0 }}/{{ greetings|length }}</span>
+    <span class="row-value" id="edit-{{ prefix }}-greeting-count">0/0</span>
     <div class="rail-actions flush">
-      {{ greeting_btn('prev', icon_chevron_left(14), 'Previous greeting', 'Previous greeting', disabled=not greetings or greeting_idx == 0, btn_id='edit-' ~ prefix ~ '-greeting-prev') }}
-      {{ greeting_btn('next', icon_chevron_right(14), 'Next greeting', 'Next greeting', disabled=not greetings or greeting_idx >= greetings|length - 1, btn_id='edit-' ~ prefix ~ '-greeting-next') }}
-      {{ greeting_btn('add', icon_plus(14), 'Add greeting variant', 'Add greeting variant', classes='key sm create') }}
-      {{ greeting_btn('delete', icon_trash(14), 'Delete greeting', 'Delete greeting', disabled=not greetings, btn_id='edit-' ~ prefix ~ '-greeting-delete', classes='key sm danger', confirm='Delete this greeting variant?') }}
+      <button
+        type="button"
+        class="key sm"
+        id="edit-{{ prefix }}-greeting-prev"
+        data-action="actionGreetingPrev"
+        title="Previous greeting"
+        aria-label="Previous greeting"
+        disabled
+      >
+        {{ icon_chevron_left(14) }}
+      </button>
+      <button
+        type="button"
+        class="key sm"
+        id="edit-{{ prefix }}-greeting-next"
+        data-action="actionGreetingNext"
+        title="Next greeting"
+        aria-label="Next greeting"
+        disabled
+      >
+        {{ icon_chevron_right(14) }}
+      </button>
+      <button
+        type="button"
+        class="key sm create"
+        id="edit-{{ prefix }}-greeting-add"
+        data-action="actionGreetingAdd"
+        title="Add greeting variant"
+        aria-label="Add greeting variant"
+      >
+        {{ icon_plus(14) }}
+      </button>
+      <button
+        type="button"
+        class="key sm danger"
+        id="edit-{{ prefix }}-greeting-delete"
+        data-action="actionGreetingDelete"
+        title="Delete greeting"
+        aria-label="Delete greeting"
+        disabled
+      >
+        {{ icon_trash(14) }}
+      </button>
       {{ expand_key('edit-' ~ prefix ~ '-greeting', 'Edit ' ~ entity_name ~ ' Greeting', aria_label='Expand greeting') }}
     </div>
   </div>
@@ -46,8 +63,7 @@
     id="edit-{{ prefix }}-greeting"
     class="field sized edit-text"
     data-action="actionGreetingInput"
-    {% if focus %}autofocus{% endif %}
-  >{{ greetings[greeting_idx] if greetings else '' }}</textarea>
-  <input type="hidden" name="greetings_json" value='{{ greetings | tojson }}' />
-  <input type="hidden" name="greeting_idx" value="{{ greeting_idx }}" />
+  ></textarea>
+  <input type="hidden" name="greetings_json" value="[]" />
+  <input type="hidden" name="greeting_idx" value="0" />
 </div>

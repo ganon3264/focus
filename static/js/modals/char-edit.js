@@ -17,9 +17,6 @@ createEditModalHandlers({
     return api.charAvatar(id);
   },
   greetingSectionId: 'edit-char-greeting-section',
-  greetingPartial: function (id) {
-    return '/partials/character-greeting/' + id;
-  },
   modalId: 'modal-edit-character',
   cardEndpoint: '/partials/character-card/',
   gridId: 'char-modal-grid',

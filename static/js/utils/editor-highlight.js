@@ -501,15 +501,15 @@
   }
 
   function releaseHost(parent) {
-    if (!parent || !parent.classList || typeof parent.classList.remove !== 'function') return;
-    if (typeof parent.classList.contains === 'function' && !parent.classList.contains('editor-host')) return;
+    if (!parent || typeof parent.removeAttribute !== 'function') return;
+    if (typeof parent.hasAttribute === 'function' && !parent.hasAttribute('data-editor-host')) return;
     var children = parent.children || [];
     for (var i = 0; i < children.length; i++) {
       var child = children[i];
       if (child && child.classList && typeof child.classList.contains === 'function' &&
           child.classList.contains('editor-mirror')) return;
     }
-    parent.classList.remove('editor-host');
+    parent.removeAttribute('data-editor-host');
   }
 
   function teardown(el) {
@@ -525,7 +525,7 @@
       else if (typeof parent.removeChild === 'function') parent.removeChild(mirror);
       releaseHost(parent);
     }
-    if (el.classList && typeof el.classList.remove === 'function') el.classList.remove('editor-input');
+    if (typeof el.removeAttribute === 'function') el.removeAttribute('data-editor-input');
   }
 
   function attach(textarea) {
@@ -551,9 +551,9 @@
 
     var parentCs = getComputed(parent);
     if (!parentCs || parentCs.position === 'static') {
-      parent.classList.add('editor-host');
+      if (typeof parent.setAttribute === 'function') parent.setAttribute('data-editor-host', '');
     }
-    textarea.classList.add('editor-input');
+    if (typeof textarea.setAttribute === 'function') textarea.setAttribute('data-editor-input', '');
 
     if (typeof parent.insertBefore === 'function') {
       parent.insertBefore(mirror, textarea.nextSibling || null);

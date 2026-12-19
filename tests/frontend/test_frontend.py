@@ -6,6 +6,7 @@ per template inflated the suite to 268 near-identical cases without adding
 information.
 """
 
+import json
 import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
@@ -13,6 +14,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
+from focus.core.greetings import greetings_from_card
 from focus.core.media import asset_url
 from focus.providers.schema import provider_schema, provider_type_options
 from tests.helpers import parse_html
@@ -27,6 +29,7 @@ env = Environment(loader=loader, undefined=StrictUndefined)
 # Mirror the globals registered by focus/routers/pages.py so templates that
 # call them can render in tests.
 env.globals["asset_url"] = asset_url
+env.globals["greetings_from_card"] = greetings_from_card
 env.globals["provider_schema"] = provider_schema
 env.globals["provider_type_options"] = provider_type_options
 
@@ -522,7 +525,13 @@ def test_edit_entity_greeting_section_char_only():
     assert section, "the character editor must render the greeting section"
     assert section.find("textarea", name="greeting"), section
     assert section.find(**{"name": "greetings_json"}), section
-    assert section.find(**{"hx-post": "/partials/character-greeting/"}), section
+    assert section.find(**{"name": "greeting_idx"}), section
+    assert not [el for el in section.walk() if any(k.startswith("hx-") for k in el.attrs)], (
+        "the greeting section is static markup, not an htmx swap target"
+    )
+    for verb in ("prev", "next", "add", "delete"):
+        button = section.find(id=f"edit-char-greeting-{verb}")
+        assert button and button.get("data-action"), f"missing {verb} control: {section}"
 
     persona_tree = parse_html(tmpl.render({**base, **EDIT_ENTITY_CONTEXTS["persona"]}))
     assert persona_tree.find(**{"name": "greetings_json"}) is None
@@ -532,9 +541,10 @@ def test_edit_entity_greeting_section_char_only():
 def _form_field_ids(tree, form) -> set[str]:
     """Ids of the form's saved fields, read off the rendered inputs themselves.
 
-    The greeting controls sit in their own hx-post form and save separately, and
-    the record's primary key is not a user edit; everything else that posts
-    under a name is a saved field.
+    The greeting editor's fields are dirty-tracked as a list through
+    ModalController.setGreetingDirty, not through data-dirty-fields, and the
+    record's primary key is not a user edit; everything else that posts under a
+    name is a saved field.
     """
     greeting = form.find(id="edit-char-greeting-section")
     inside = {id(el) for el in greeting.walk()} if greeting else set()
@@ -573,35 +583,55 @@ def test_edit_entity_dirty_fields_are_evaluated():
     assert dirty <= rendered, f"dirty selectors with no element: {sorted(dirty - rendered)}"
 
 
-def test_greeting_section_renders_the_active_variant():
-    """The greeting partial shows the active variant, its position, and disables
-    the verbs that would step outside the list."""
+def test_greeting_section_is_static_markup():
+    """The greeting editor renders an empty static shell; client state fills it
+    on open. No control swaps itself through htmx."""
     tmpl = env.get_template("modals/greeting-section.html")
+    tree = parse_html(tmpl.render({"prefix": "char", "entity_name": "Character"}))
 
-    def render(greetings, idx, **extra):
-        return parse_html(tmpl.render({"prefix": "char", "char_id": "c1", "greetings": greetings,
-                                       "greeting_idx": idx, "entity_name": "Character", **extra}))
+    assert tree.find(id="edit-char-greeting-section")
+    assert tree.find("textarea", name="greeting").content.strip() == ""
+    assert tree.find(**{"name": "greetings_json"}).get("value") == "[]"
+    assert tree.find(**{"name": "greeting_idx"}).get("value") == "0"
+    assert tree.find(id="edit-char-greeting-count").content.strip() == "0/0"
+    blocked = {
+        verb for verb in ("prev", "next", "delete")
+        if "disabled" in tree.find(id=f"edit-char-greeting-{verb}").attrs
+    }
+    assert blocked == {"prev", "next", "delete"}, "an empty shell disables every verb"
+    actions = {
+        tree.find(id=f"edit-char-greeting-{verb}").get("data-action")
+        for verb in ("prev", "next", "add", "delete")
+    }
+    assert actions == {
+        "actionGreetingPrev", "actionGreetingNext", "actionGreetingAdd", "actionGreetingDelete"
+    }
 
-    def count(tree):
-        return tree.find(id="edit-char-greeting-count").content.strip()
 
-    def blocked(tree):
-        return {
-            verb for verb in ("prev", "next", "delete")
-            if "disabled" in tree.find(id=f"edit-char-greeting-{verb}").attrs
-        }
-
-    middle = render(["Hi", "Hello", "Howdy"], 1)
-    assert middle.find(id="edit-char-greeting-section"), "the section keeps its swap target"
-    assert middle.find("textarea", name="greeting").content.strip() == "Hello"
-    assert count(middle) == "2/3"
-    assert middle.find(**{"name": "greeting_idx"}).get("value") == "1"
-    assert blocked(middle) == set(), "a middle variant enables every verb"
-
-    only = render(["Hi"], 0)
-    assert count(only) == "1/1"
-    assert blocked(only) == {"prev", "next"}
-
-    empty = render([], 0)
-    assert count(empty) == "0/0"
-    assert blocked(empty) == {"prev", "next", "delete"}, "an empty list disables every verb"
+def test_character_card_carries_greetings_data():
+    """The edit trigger ships the combined greeting list as parseable JSON,
+    with quotes, markup characters and newlines surviving attribute escaping."""
+    greetings = ['First "quoted" <tag> & more', "Second\nline"]
+    char = {
+        "id": "c1",
+        "name": "Greeter",
+        "created_at": "",
+        "image_path": "",
+        "theme_id": None,
+        "card": {
+            "description": "Desc",
+            "first_mes": greetings[0],
+            "alternate_greetings": greetings[1:],
+        },
+        "images": [],
+        "blocks": [],
+    }
+    html = env.get_template("modals/character-card.html").render(
+        {"char": char, "current_character_id": ""}
+    )
+    tree = parse_html(html)
+    trigger = next(
+        el for el in tree.walk()
+        if (el.get("onclick") or "").startswith("event.stopPropagation(); openEditCharacterModal")
+    )
+    assert json.loads(trigger.get("data-char-greetings")) == greetings

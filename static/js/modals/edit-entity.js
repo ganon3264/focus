@@ -39,8 +39,9 @@
     var workingImages = []; // existing {id,image_path,mime_type} + staged {id,image_path,_file,_objectUrl}
     var removedIds = [];    // persisted image ids marked for deletion on Save
     var pendingAvatar = null; // { blob, objectUrl } staged cropped avatar
-    var greetingBaseline = null; // full greeting list captured once after load
-    var pendingGreetingOpen = false; // true while the open-load greeting swap is in flight
+    var greetingList = [];
+    var greetingIdx = 0;
+    var greetingBaseline = null;
     var tmpCounter = 0;
 
     function makeObjectUrl(file) {
@@ -68,7 +69,9 @@
     }
 
     function setGreetingDirty(val) {
-      if (window.ModalController) ModalController.setGreetingDirty(mid, val);
+      if (window.ModalController && ModalController.setGreetingDirty) {
+        ModalController.setGreetingDirty(mid, val);
+      }
     }
 
     function renderMedia() {
@@ -108,37 +111,82 @@
 
     if (descEl) descEl.addEventListener('input', updateDescCount);
 
-    function greetingSection() {
-      return document.getElementById(cfg.idPrefix + '-greeting-section');
-    }
-
-    function fullGreetingList(section) {
-      section = section || greetingSection();
+    function greetingMeta() {
+      if (!cfg.greetingSectionId) return null;
+      var section = document.getElementById(cfg.greetingSectionId);
       if (!section) return null;
-      var ta = section.querySelector('textarea[name="greeting"]');
-      var jsonInput = section.querySelector('input[name="greetings_json"]');
-      var idxInput = section.querySelector('input[name="greeting_idx"]');
-      var list = [];
-      if (jsonInput) {
-        try { list = JSON.parse(jsonInput.value || '[]'); } catch (e) { list = []; }
-      }
-      if (!Array.isArray(list)) list = [];
-      list = list.map(normalizeNewlines);
-      var idx = idxInput ? parseInt(idxInput.value, 10) : 0;
-      if (isNaN(idx) || idx < 0) idx = 0;
-      if (ta) {
-        var value = normalizeNewlines(ta.value);
-        if (value && list.length === 0) list = [value];
-        else if (idx < list.length) list[idx] = value;
-      }
-      return list;
+      return {
+        section: section,
+        ta: section.querySelector('textarea[name="greeting"]'),
+        json: section.querySelector('input[name="greetings_json"]'),
+        idx: section.querySelector('input[name="greeting_idx"]'),
+        count: section.querySelector('#' + cfg.idPrefix + '-greeting-count'),
+        prev: section.querySelector('#' + cfg.idPrefix + '-greeting-prev'),
+        next: section.querySelector('#' + cfg.idPrefix + '-greeting-next'),
+        del: section.querySelector('#' + cfg.idPrefix + '-greeting-delete'),
+      };
     }
 
-    function updateGreetingDirty(section) {
+    function syncGreetingFromTextarea(ta) {
+      if (!ta) return;
+      var value = normalizeNewlines(ta.value);
+      if (!greetingList.length) {
+        if (value) greetingList = [value];
+      } else if (greetingIdx >= 0 && greetingIdx < greetingList.length) {
+        greetingList[greetingIdx] = value;
+      }
+    }
+
+    function updateGreetingControls(meta) {
+      meta = meta || greetingMeta();
+      if (!meta) return;
+      var len = greetingList.length;
+      if (meta.json) meta.json.value = JSON.stringify(greetingList);
+      if (meta.idx) meta.idx.value = String(greetingIdx);
+      if (meta.count) meta.count.textContent = len ? (greetingIdx + 1) + '/' + len : '0/0';
+      if (meta.prev) meta.prev.disabled = !len || greetingIdx <= 0;
+      if (meta.next) meta.next.disabled = !len || greetingIdx >= len - 1;
+      if (meta.del) meta.del.disabled = !len;
+    }
+
+    function renderGreetingState() {
+      var meta = greetingMeta();
+      if (!meta) return;
+      if (!greetingList.length) {
+        greetingIdx = 0;
+      } else if (greetingIdx >= greetingList.length) {
+        greetingIdx = greetingList.length - 1;
+      } else if (greetingIdx < 0) {
+        greetingIdx = 0;
+      }
+      if (meta.ta) {
+        meta.ta.value = greetingList.length ? greetingList[greetingIdx] : '';
+        if (window.EditorHighlight && typeof window.EditorHighlight.refresh === 'function') {
+          window.EditorHighlight.refresh(meta.ta);
+        }
+      }
+      updateGreetingControls(meta);
+    }
+
+    function updateGreetingDirty() {
       if (greetingBaseline === null) return;
-      var current = fullGreetingList(section);
-      var changed = JSON.stringify(current) !== JSON.stringify(greetingBaseline);
-      setGreetingDirty(changed);
+      setGreetingDirty(JSON.stringify(greetingList) !== JSON.stringify(greetingBaseline));
+    }
+
+    function loadGreetingState(btn) {
+      if (!cfg.greetingSectionId) return;
+      var raw = btn && btn.dataset ? btn.dataset[P + 'Greetings'] : '';
+      var parsed = [];
+      if (raw) {
+        try { parsed = JSON.parse(raw); } catch (e) { parsed = []; }
+      }
+      if (!Array.isArray(parsed)) parsed = [];
+      greetingList = parsed
+        .filter(function (g) { return typeof g === 'string'; })
+        .map(normalizeNewlines);
+      greetingIdx = 0;
+      greetingBaseline = greetingList.slice();
+      renderGreetingState();
     }
 
     window[cfg.uploadFileFn] = function (file) {
@@ -213,7 +261,8 @@
       workingImages = [];
       removedIds = [];
       greetingBaseline = null;
-      pendingGreetingOpen = false;
+      greetingList = [];
+      greetingIdx = 0;
 
       var list = [];
       try {
@@ -225,29 +274,9 @@
         return { id: img.id, image_path: img.image_path || '', mime_type: img.mime_type || '' };
       });
       renderMedia();
-
-      function finishOpen() {
-        window.openModal(mid);
-      }
-
-      if (cfg.greetingSectionId) {
-        pendingGreetingOpen = true;
-        var p = hxPost(cfg.greetingPartial(id), {
-          target: '#' + cfg.greetingSectionId,
-          swap: 'outerHTML',
-        });
-        if (p && typeof p.then === 'function') {
-          p.then(finishOpen, function () {
-            pendingGreetingOpen = false;
-            console.error('Failed to load greeting section');
-            finishOpen();
-          });
-        } else {
-          finishOpen();
-        }
-      } else {
-        finishOpen();
-      }
+      loadGreetingState(btn);
+      window.openModal(mid);
+      if (cfg.greetingSectionId) setGreetingDirty(false);
     };
 
     window[cfg.uploadFn] = function (input) {
@@ -380,21 +409,70 @@
     };
 
     if (cfg.greetingSectionId) {
+      function greetingMetaForInput(el) {
+        var meta = greetingMeta();
+        if (!meta) return null;
+        if (el && el.tagName && el.tagName.toLowerCase() === 'textarea') meta.ta = el;
+        return meta;
+      }
+
+      function stepGreeting(delta) {
+        if (greetingBaseline === null) return;
+        var meta = greetingMeta();
+        if (!meta) return;
+        syncGreetingFromTextarea(meta.ta);
+        if (!greetingList.length) return;
+        greetingIdx = Math.min(Math.max(greetingIdx + delta, 0), greetingList.length - 1);
+        renderGreetingState();
+        updateGreetingDirty();
+      }
+
       window.actionGreetingInput = function (el) {
-        var section = el && el.closest ? el.closest('#' + cfg.idPrefix + '-greeting-section') : null;
-        updateGreetingDirty(section);
+        if (greetingBaseline === null) return;
+        var meta = greetingMetaForInput(el);
+        if (!meta) return;
+        syncGreetingFromTextarea(meta.ta);
+        updateGreetingControls(meta);
+        updateGreetingDirty();
       };
 
-      document.addEventListener('htmx:afterSwap', function (e) {
-        var t = e.detail && e.detail.target;
-        if (!t || t.id !== cfg.idPrefix + '-greeting-section') return;
-        if (pendingGreetingOpen) {
-          pendingGreetingOpen = false;
-          greetingBaseline = fullGreetingList();
-          return;
-        }
+      window.actionGreetingPrev = function () { stepGreeting(-1); };
+      window.actionGreetingNext = function () { stepGreeting(1); };
+
+      window.actionGreetingAdd = function () {
+        if (greetingBaseline === null) return;
+        var meta = greetingMeta();
+        if (!meta) return;
+        syncGreetingFromTextarea(meta.ta);
+        greetingList.push('');
+        greetingIdx = greetingList.length - 1;
+        renderGreetingState();
         updateGreetingDirty();
-      });
+        if (meta.ta && typeof meta.ta.focus === 'function') meta.ta.focus();
+      };
+
+      window.actionGreetingDelete = function () {
+        if (greetingBaseline === null || !greetingList.length) return;
+        window.openConfirmModal('Delete this greeting variant?', function () {
+          if (greetingBaseline === null || !greetingList.length) return;
+          var meta = greetingMeta();
+          if (!meta) return;
+          syncGreetingFromTextarea(meta.ta);
+          greetingList.splice(Math.min(greetingIdx, greetingList.length - 1), 1);
+          greetingIdx = Math.min(greetingIdx, greetingList.length - 1);
+          if (greetingIdx < 0) greetingIdx = 0;
+          renderGreetingState();
+          updateGreetingDirty();
+        });
+      };
+
+      if (window.ModalController && typeof window.ModalController.onClose === 'function') {
+        window.ModalController.onClose(mid, function () {
+          greetingBaseline = null;
+          greetingList = [];
+          greetingIdx = 0;
+        });
+      }
     }
 
     window.setupDropZone(cfg.dropZoneSelector, function (files) {

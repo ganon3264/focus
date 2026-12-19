@@ -27,6 +27,7 @@ var setDirtyCalls = [];
 var greetingDirtyCalls = [];
 var openCalls = [];
 var fetchCalls = [];
+var closeHooks = [];
 var thumbCount = 0;
 
 global.window = global;
@@ -57,6 +58,7 @@ global.resolveFormFromEvent = function (e) { return e._form; };
 global.ModalController = {
   setDirty: function (id, val) { setDirtyCalls.push({ id: id, val: val }); },
   setGreetingDirty: function (id, val) { greetingDirtyCalls.push({ id: id, val: val }); },
+  onClose: function (id, fn) { closeHooks.push({ id: id, fn: fn }); },
 };
 var CustomEventCtor = h.createMockCustomEvent();
 global.CustomEvent = CustomEventCtor;
@@ -91,7 +93,6 @@ var ccfg = {
   avatarFn: 'uploadCharacterAvatar',
   submitFn: 'submitEditCharacter',
   greetingSectionId: 'edit-char-greeting-section',
-  greetingPartial: function (id) { return '/partials/character-greeting/' + id; },
   apiGet: function (id) { return '/api/characters/' + id; },
   apiImages: function (id) { return '/api/characters/' + id + '/images'; },
   apiImage: function (id, imgId) { return '/api/characters/' + id + '/images/' + imgId; },
@@ -120,15 +121,23 @@ function flush() {
   media.appendChild(ph);
 
   var gsec = makeEl('div', 'edit-char-greeting-section');
-  var gta = makeEl('textarea', 'edit-char-greeting', { value: 'Hello' });
+  var gta = makeEl('textarea', 'edit-char-greeting', { value: '' });
   gta.setAttribute('name', 'greeting');
   gsec.appendChild(gta);
-  var gj = makeEl('input', '', { value: '["Hello","Alt A"]' });
+  var gj = makeEl('input', '', { value: '[]' });
   gj.setAttribute('name', 'greetings_json');
   gsec.appendChild(gj);
   var gidx = makeEl('input', '', { value: '0' });
   gidx.setAttribute('name', 'greeting_idx');
   gsec.appendChild(gidx);
+  var gcount = makeEl('span', 'edit-char-greeting-count', { value: '' });
+  gsec.appendChild(gcount);
+  var gprev = makeEl('button', 'edit-char-greeting-prev');
+  gsec.appendChild(gprev);
+  var gnext = makeEl('button', 'edit-char-greeting-next');
+  gsec.appendChild(gnext);
+  var gdel = makeEl('button', 'edit-char-greeting-delete');
+  gsec.appendChild(gdel);
 
   window.createEditModalHandlers(ccfg);
 
@@ -136,21 +145,19 @@ function flush() {
   var btn = makeElement('button');
   btn.dataset.charId = 'c1';
   btn.dataset.charMedia = '[{"id":"img1","image_path":"a.png","mime_type":"image/png"}]';
+  btn.dataset.charGreetings = JSON.stringify(['Hello', 'Alt A']);
   window.openEditChar(btn);
-
-  // Simulate the greeting section landing. htmx fires htmx:afterSwap
-  // synchronously inside the XHR onload, before the ajax() promise resolves.
-  (doc._handlers['htmx:afterSwap'] || []).forEach(function (fn) {
-    fn({ detail: { target: gsec } });
-  });
 
   await flush();
 
   assertEqual(fetchCalls.length, 0, 'open issues no attachment fetch');
   assertEqual(thumbCount, 1, 'open renders existing media thumbnail');
   assertEqual(setDirtyCalls.length, 0, 'open leaves modal clean');
-  assertEqual(greetingDirtyCalls.length, 0, 'open-load swap baselines greeting without marking dirty');
+  assert(greetingDirtyCalls.every(function (c) { return c.val === false; }),
+    'open baselines greeting without marking dirty');
   assertEqual(openCalls.length, 1, 'open opens the modal');
+  assertEqual(gta.value, 'Hello', 'open fills the greeting textarea from the card dataset');
+  assertEqual(gcount.textContent, '1/2', 'open shows the greeting count');
 
   // ── greeting input marks dirty; revert clears ──
   greetingDirtyCalls.length = 0;
@@ -165,25 +172,28 @@ function flush() {
   assertEqual(greetingDirtyCalls[0].val, false, 'greeting revert clears dirty');
 
   // ── CRLF in stored greetings normalizes before comparison ──
-  greetingDirtyCalls.length = 0;
-  gj.value = '["Hello","Alt\\r\\nA"]';
-  gidx.value = '0';
-  gta.value = 'Hello';
-  window.openEditChar(btn);
-  (doc._handlers['htmx:afterSwap'] || []).forEach(function (fn) {
-    fn({ detail: { target: gsec } });
-  });
+  var crlfBtn = makeElement('button');
+  crlfBtn.dataset.charId = 'c1';
+  crlfBtn.dataset.charMedia = '[{"id":"img1","image_path":"a.png","mime_type":"image/png"}]';
+  crlfBtn.dataset.charGreetings = JSON.stringify(['Hello', 'Alt\r\nA']);
+  window.openEditChar(crlfBtn);
   await flush();
   greetingDirtyCalls.length = 0;
 
-  // swipe to greeting 2: server echoes CRLF in JSON, textarea value is LF
-  gidx.value = '1';
-  gta.value = 'Alt\nA';
-  (doc._handlers['htmx:afterSwap'] || []).forEach(function (fn) {
-    fn({ detail: { target: gsec } });
-  });
-  assertEqual(greetingDirtyCalls.length, 1, 'CRLF nav recomputes dirty');
-  assertEqual(greetingDirtyCalls[0].val, false, 'CRLF greeting nav does not mark dirty');
+  // swipe to greeting 2: stored CRLF normalizes to LF in the textarea
+  window.actionGreetingNext();
+  assertEqual(gta.value, 'Alt\nA', 'CRLF greeting reaches the textarea newline-normalized');
+  assert(!greetingDirtyCalls.some(function (c) { return c.val; }),
+    'CRLF greeting nav does not mark dirty');
+
+  // ── add then delete of a blank variant returns to the clean baseline ──
+  greetingDirtyCalls.length = 0;
+  window.actionGreetingAdd();
+  assert(greetingDirtyCalls.some(function (c) { return c.val === true; }), 'add marks greeting dirty');
+  greetingDirtyCalls.length = 0;
+  window.actionGreetingDelete();
+  assert(greetingDirtyCalls.some(function (c) { return c.val === false; }),
+    'removing the added variant restores the clean baseline');
 
   // ── upload stages locally (no fetch), marks dirty ──
   setDirtyCalls.length = 0;
@@ -227,20 +237,13 @@ function flush() {
   assertEqual(fetchCalls[2].url, '/api/characters/c1', 'save patches form last');
   assertEqual(fetchCalls[2].opts.method, 'PATCH', 'patch uses PATCH');
 
-  // ── greeting partial failure still opens the modal ──
-  var oldAjax = global.htmx.ajax;
-  global.htmx.ajax = function () { return Promise.reject(new Error('boom')); };
-  openCalls.length = 0;
+  // ── closing the modal drops the greeting baseline ──
+  assert(closeHooks.length > 0, 'greeting editor registers a close hook');
+  closeHooks.forEach(function (h) { h.fn(h.id); });
   greetingDirtyCalls.length = 0;
-  window.openEditChar(btn);
-  await flush();
-  assertEqual(openCalls.length, 1, 'greeting fetch failure still opens modal');
-
-  // baseline never captured → greeting input is a no-op (no crash, no dirty)
   gta.value = 'whatever';
   window.actionGreetingInput(gta);
-  assertEqual(greetingDirtyCalls.length, 0, 'failed load: greeting input ignored (no baseline)');
-  global.htmx.ajax = oldAjax;
+  assertEqual(greetingDirtyCalls.length, 0, 'after close, greeting input is ignored (no baseline)');
 
   h.printSummary();
 })().catch(function (err) {

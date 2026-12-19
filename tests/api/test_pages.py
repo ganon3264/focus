@@ -6,6 +6,7 @@ cover the crud helpers only reachable through pages (get_chat_messages,
 get_chats_sidebar, get_counts, get_preset).
 """
 
+import json
 import os
 import re
 import uuid
@@ -419,9 +420,16 @@ class TestModalPartials:
         assert resp.status_code == 200
 
     async def test_character_card_partial(self, client):
-        char = await create_character(client, "CardedChar")
+        char = await create_character(
+            client, "CardedChar", first_mes="Hello there", alternate_greetings=["Second", "Third"]
+        )
         resp = await client.get(f"/partials/character-card/{char['id']}")
         assert resp.status_code == 200
+        trigger = next(
+            el for el in parse_html(resp.text).walk()
+            if (el.get("onclick") or "").startswith("event.stopPropagation(); openEditCharacterModal")
+        )
+        assert json.loads(trigger.get("data-char-greetings")) == ["Hello there", "Second", "Third"]
         assert (await client.get("/partials/character-card/nope")).status_code == 404
 
     async def test_persona_modal_card_partial(self, client):

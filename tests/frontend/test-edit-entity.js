@@ -44,8 +44,10 @@ global.FormData = function (form) {
   this.append = function (k, v) { this._fields[k] = v; };
 };
 var setDirtyCalls = [];
+var greetingDirtyCalls = [];
 global.ModalController = {
   setDirty: function (id, val) { setDirtyCalls.push({ id: id, val: val }); },
+  setGreetingDirty: function (id, val) { greetingDirtyCalls.push({ id: id, val: val }); },
 };
 var CustomEventCtor = h.createMockCustomEvent();
 global.CustomEvent = CustomEventCtor;
@@ -114,7 +116,7 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 
 
 })();
 
-// ── Greeting editor: open fetches server-rendered section; submit passes through ──
+// ── Greeting editor: local state populated from the card dataset ──
 (function () {
   var cfg = {
     dataPrefix: 'char',
@@ -128,7 +130,6 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 
     avatarFn: 'uploadG2Avatar',
     submitFn: 'submitEditG2',
     greetingSectionId: 'edit-g2-greeting-section',
-    greetingPartial: function (id) { return '/partials/character-greeting/' + id; },
     apiGet: function (id) { return '/api/characters/' + id; },
     apiImages: function (id) { return '/api/characters/' + id + '/images'; },
     apiImage: function (id, imgId) { return '/api/characters/' + id + '/images/' + imgId; },
@@ -159,18 +160,52 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 
   makeEl('div', 'media-section-g2');
   makeEl('div', 'modal-edit-g2');
 
+  var section = makeEl('div', 'edit-g2-greeting-section');
+  var gta = makeElement('textarea');
+  gta.id = 'edit-g2-greeting';
+  gta.setAttribute('name', 'greeting');
+  gta.value = '';
+  var focusCalls = 0;
+  gta.focus = function () { focusCalls++; };
+  section.appendChild(gta);
+  var gj = makeElement('input');
+  gj.setAttribute('name', 'greetings_json');
+  gj.value = '[]';
+  section.appendChild(gj);
+  var gidx = makeElement('input');
+  gidx.setAttribute('name', 'greeting_idx');
+  gidx.value = '0';
+  section.appendChild(gidx);
+  var gcount = makeElement('span');
+  gcount.id = 'edit-g2-greeting-count';
+  gcount.textContent = '0/0';
+  section.appendChild(gcount);
+  var gprev = makeElement('button');
+  gprev.id = 'edit-g2-greeting-prev';
+  gprev.disabled = true;
+  section.appendChild(gprev);
+  var gnext = makeElement('button');
+  gnext.id = 'edit-g2-greeting-next';
+  gnext.disabled = true;
+  section.appendChild(gnext);
+  var gdel = makeElement('button');
+  gdel.id = 'edit-g2-greeting-delete';
+  gdel.disabled = true;
+  section.appendChild(gdel);
+
+  var refreshCalls = [];
+  global.EditorHighlight = {
+    refresh: function (el) { refreshCalls.push(el); },
+  };
+
   window.createEditModalHandlers(cfg);
 
   var origGet = doc.getElementById;
   doc.getElementById = function (id) { return doc.querySelector('#' + id); };
 
-  // ── open loads the greeting section from the server ──
-  var lastPost = null;
+  var hxPostCalls = 0;
   var oldHxPost = window.hxPost;
-  window.hxPost = function (url, opts) {
-    lastPost = { url: url, opts: opts };
-    return Promise.resolve();
-  };
+  window.hxPost = function () { hxPostCalls++; return Promise.resolve(); };
 
   var btn = makeElement('button');
   btn.dataset.charId = 'c1';
@@ -179,6 +214,7 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 
   btn.dataset.charScenario = 'A rainy night';
   btn.dataset.charMesExample = 'Hi there';
   btn.dataset.charBlocks = '3';
+  btn.dataset.charGreetings = JSON.stringify(['Hello', 'Alt A', 'Alt B']);
   var countEl = makeElement('span');
   countEl.dataset.ui = 'char-block-count';
   doc.querySelector('#modal-edit-g2').appendChild(countEl);
@@ -190,24 +226,84 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 
   assertEqual($('edit-g2-mes-example').value, 'Hi there', 'open fills mes example');
   assertEqual(countEl.textContent, '3', 'open shows the block count from the card dataset');
 
-  assert(!!lastPost, 'open fetches greeting section via hxPost');
-  assertEqual(lastPost.url, '/partials/character-greeting/c1', 'open fetches greeting section for char id');
-  assertEqual(lastPost.opts.target, '#edit-g2-greeting-section', 'open targets greeting section');
-  assertEqual(lastPost.opts.swap, 'outerHTML', 'open swaps greeting section outerHTML');
+  assertEqual(hxPostCalls, 0, 'open does not fetch greeting markup');
+  assertEqual(gta.value, 'Hello', 'open shows the first greeting variant');
+  assertEqual(gcount.textContent, '1/3', 'open shows the greeting position');
+  assertEqual(gj.value, JSON.stringify(['Hello', 'Alt A', 'Alt B']), 'open seeds the hidden greeting list');
+  assertEqual(gidx.value, '0', 'open seeds the hidden greeting index');
+  assert(gprev.disabled, 'open disables prev on the first variant');
+  assert(!gnext.disabled, 'open enables next when more variants exist');
+  assert(!gdel.disabled, 'open enables delete when variants exist');
+  assert(refreshCalls.indexOf(gta) !== -1, 'open highlights the greeting textarea');
+
+  // ── navigation preserves edits and does not lose state ──
+  gta.value = 'Hello, edited';
+  window.actionGreetingInput(gta);
+  assertEqual(JSON.parse(gj.value)[0], 'Hello, edited', 'input syncs the working list');
+  refreshCalls.length = 0;
+  window.actionGreetingNext();
+  assertEqual(gta.value, 'Alt A', 'next swaps the textarea to the next variant');
+  assertEqual(gcount.textContent, '2/3', 'next updates the count readout');
+  assertEqual(gidx.value, '1', 'next updates the hidden index');
+  assert(!gprev.disabled && !gnext.disabled, 'a middle variant enables both pager verbs');
+  assert(refreshCalls.indexOf(gta) !== -1, 'switching variants re-highlights the textarea');
+  window.actionGreetingPrev();
+  assertEqual(gta.value, 'Hello, edited', 'prev keeps the edit made to the previous variant');
+  assertEqual(gcount.textContent, '1/3', 'prev updates the count readout');
+  assert(gprev.disabled, 'prev disables itself on the first variant');
+
+  // ── add appends a blank variant, focuses and highlights ──
+  focusCalls = 0;
+  refreshCalls.length = 0;
+  window.actionGreetingAdd();
+  assertEqual(gcount.textContent, '4/4', 'add appends and selects a blank variant');
+  assertEqual(gta.value, '', 'add leaves the new variant blank');
+  assertEqual(focusCalls, 1, 'add focuses the textarea');
+  assertEqual(gidx.value, '3', 'add updates the hidden index');
+  assertEqual(JSON.parse(gj.value).length, 4, 'add updates the hidden list');
+  assert(gnext.disabled, 'next is disabled on the last variant');
+  assert(refreshCalls.indexOf(gta) !== -1, 'add re-highlights the textarea');
+  gta.value = 'Fresh variant';
+  window.actionGreetingInput(gta);
+  assertEqual(JSON.parse(gj.value)[3], 'Fresh variant', 'typing updates the added variant');
+
+  // ── delete confirms through the shared confirm modal before removing ──
+  var confirmCalls = [];
+  var oldConfirm = global.openConfirmModal;
+  global.openConfirmModal = function (message, callback) {
+    confirmCalls.push({ message: message, callback: callback });
+  };
+  window.actionGreetingDelete();
+  assertEqual(confirmCalls.length, 1, 'delete asks for confirmation first');
+  assertEqual(gcount.textContent, '4/4', 'delete waits for the confirmation');
+  confirmCalls[0].callback();
+  assertEqual(gcount.textContent, '3/3', 'confirmed delete removes the current variant');
+  assertEqual(gta.value, 'Alt B', 'confirmed delete falls back to the last remaining variant');
+  assertEqual(JSON.stringify(JSON.parse(gj.value)), JSON.stringify(['Hello, edited', 'Alt A', 'Alt B']),
+    'confirmed delete drops the variant from the hidden list');
+  assertEqual(gidx.value, '2', 'confirmed delete clamps the hidden index');
+  global.openConfirmModal = oldConfirm;
   window.hxPost = oldHxPost;
 
-  // ── submit forwards greeting fields to the server (no client-side merge) ──
+  // ── submit forwards the current greeting fields untouched ──
   submitFetchFn = h.createMockFetch({ ok: true, json: function () { return {}; } });
   global.fetch = submitFetchFn;
   global.FormData = h.createMockFormData();
   global.resolveFormFromEvent = function (e) { return e._form; };
 
-  var form = { _fields: { name: 'N', greeting: 'Edited', greetings_json: '["Hi","Alt A"]', greeting_idx: '1' } };
+  var form = {
+    _fields: {
+      name: 'N',
+      greeting: gta.value,
+      greetings_json: gj.value,
+      greeting_idx: gidx.value,
+    },
+  };
   submitPromise = window.submitEditG2({ preventDefault: function () {}, _form: form });
 
   doc.getElementById = origGet;
 
-  // ── persona factory without greetingSectionId registers no greeting fns ──
+  // ── persona factory without greetingSectionId leaves the editor out of scope ──
   var pcfg = {
     dataPrefix: 'persona',
     mediaSectionId: 'media-section-p',
@@ -229,9 +325,7 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 
   };
   window.createEditModalHandlers(pcfg);
 
-  // ── persona open does not fetch a greeting section ──
-  var ajaxCalls = 0;
-  global.htmx.ajax = function () { ajaxCalls++; };
+  // ── persona open does not touch a greeting editor ──
   doc.getElementById = function (id) { return doc.querySelector('#' + id); };
   makeEl('input', 'edit-p1-id', { value: 'p1' });
   makeEl('input', 'edit-p1-name', { value: 'P' });
@@ -244,15 +338,16 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 
   pbtn.dataset.personaId = 'p1';
   pbtn.dataset.personaMedia = '[]';
   window.openEditP1(pbtn);
-  assertEqual(ajaxCalls, 0, 'persona open does not fetch greeting section');
+  assertEqual(hxPostCalls, 0, 'persona open does not fetch a greeting section');
 })();
 
 // ── Result ──
 submitPromise.then(function () {
   var body = JSON.parse(submitFetchFn._last().opts.body);
-  assertEqual(body.greeting, 'Edited', 'submit sends current greeting value');
-  assertEqual(body.greetings_json, '["Hi","Alt A"]', 'submit sends working greeting list');
-  assertEqual(body.greeting_idx, '1', 'submit sends greeting index');
+  assertEqual(body.greeting, 'Alt B', 'submit sends current greeting value');
+  assertEqual(body.greetings_json, JSON.stringify(['Hello, edited', 'Alt A', 'Alt B']),
+    'submit sends working greeting list');
+  assertEqual(body.greeting_idx, '2', 'submit sends greeting index');
   assertEqual(body.first_mes, undefined, 'submit does not map first_mes client-side');
   h.printSummary();
 }).catch(function (err) {

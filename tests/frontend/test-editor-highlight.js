@@ -98,8 +98,8 @@ assert(EH.highlight('one\ntwo').indexOf('↵') !== -1, 'marker glyph present');
 // ── Textarea attachment ──
 
 assertEqual(doc.querySelectorAll('.editor-mirror').length, 1, 'static textarea auto-attached once');
-assert(earlyTa.classList.contains('editor-input'), 'textarea marked as editor input');
-assert(earlyParent.classList.contains('editor-host'), 'parent becomes positioning host');
+assert(earlyTa.hasAttribute('data-editor-input'), 'textarea marked as editor input');
+assert(earlyParent.hasAttribute('data-editor-host'), 'parent becomes positioning host');
 var earlyMirror = doc.querySelectorAll('.editor-mirror')[0];
 assertEqual(earlyMirror.getAttribute('aria-hidden'), 'true', 'mirror is hidden from assistive tech');
 assert(earlyMirror.parentNode === earlyParent, 'mirror is a sibling in the same parent');
@@ -125,7 +125,7 @@ dynParent.appendChild(dynTa);
 body.appendChild(dynParent);
 EH.attachAll();
 assertEqual(doc.querySelectorAll('.editor-mirror').length, 2, 'attachAll picks up a dynamically added textarea');
-assert(dynTa.classList.contains('editor-input'), 'dynamic textarea marked');
+assert(dynTa.hasAttribute('data-editor-input'), 'dynamic textarea marked');
 
 var charParent = h.makeElement('div');
 var charTa = h.makeElement('textarea');
@@ -134,7 +134,7 @@ charParent.appendChild(charTa);
 body.appendChild(charParent);
 EH.attachAll();
 assertEqual(doc.querySelectorAll('.editor-mirror').length, 3, 'char-block textarea auto-attaches');
-assert(charTa.classList.contains('editor-input'), 'char-block textarea marked');
+assert(charTa.hasAttribute('data-editor-input'), 'char-block textarea marked');
 
 EH.attachAll();
 assertEqual(doc.querySelectorAll('.editor-mirror').length, 3, 'attachAll is idempotent');
