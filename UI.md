@@ -192,10 +192,12 @@ that is a Tailwind utility and utilities beat this file.
 **The text modals are block-per-segment.** The message editor renders one
 `.msg-block` per segment, each named by a `.rail` that also carries its readout
 (length) and its verb (expand) — nothing floats over the text, and the textarea
-is auto-sized (`rows`), so it needs no grip. A collapsed block (reasoning) keeps
-its rail and hides only its textarea (`.msg-block.collapsed`), so the name and
-length stay readable. Attachments are a rail + a `.well` tray: the well **is**
-the media gallery (`.well.media-row.msg-attachments-tray`), the thumb layer
+has no grip (`sized`). The fields share the lane's leftover height down to a
+four-line floor; when blocks (an expanded tool result, a chain of calls) exceed
+the lane it scrolls, and the attachments follow instead of colliding. A tool
+result caps at 80u and scrolls inside its own card. A collapsed block
+(reasoning) keeps its rail and hides only its textarea (`.msg-block.collapsed`),
+so the name and length stay readable. Attachments are a rail + a `.well` tray: the well **is** the media gallery (`.well.media-row.msg-attachments-tray`), the thumb layer
 dissolves into it (`display: contents`) so the thumbs are the tray's own grid
 items, and the tray hugs its rows — one row minimum, 176 cap, scrolls past that.
 The entity editor keeps the shared gallery's fixed three-row height because
