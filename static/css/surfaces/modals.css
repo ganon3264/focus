@@ -375,25 +375,14 @@
 
 /* ── Text editors ─────────────────────────────────────────────────────────
    The message editor is two panes: the sequence outline and attachments on
-   the left, the editable blocks on the right. The prompt block editor shares
-   the lane and block rules.
+   the left, the editable blocks on the right. The prompt block editor uses
+   the same block and rail rules in a single-column modal.
 
    Only the message editor's right lane scrolls, so the foot stays a static
    band under it. A sticky foot cannot do this job — the foot is a descendant
    of the scrollport, so it rides the content (a sticky box is clamped to its
    containing block, and the form's box is the visible height), which is how a
    long message used to scroll Cancel/Save away. */
-.msg-form-lane {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  gap: calc(var(--u) * 4);
-  margin-inline: calc(-1 * var(--hair-w));
-  padding-inline: var(--hair-w);
-  overflow-y: auto;
-}
-
 .msg-editor-body {
   display: grid;
   grid-template-columns: calc(var(--u) * 56) minmax(0, 1fr);
