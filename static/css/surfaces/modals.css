@@ -687,7 +687,6 @@
    between any two blocks. */
 .sampler-group,
 .tool-pane,
-.backup-pane,
 .tool-category,
 .regex-group,
 .prefs-group,
@@ -699,7 +698,6 @@
 
 .sampler-group > .rail,
 .tool-pane > .rail,
-.backup-pane > .rail,
 .tool-category > .rail,
 .regex-group > .rail,
 .prefs-group > .rail {
@@ -722,6 +720,28 @@
 .backup-list {
   display: flex;
   flex-direction: column;
+}
+
+.backup-maintenance > .rail {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.backup-maint-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--gutter);
+  flex: none;
+}
+
+.backup-range {
+  width: calc(var(--u) * 44);
+  flex: none;
+}
+
+.backup-maint-controls .backup-custom-days {
+  width: calc(var(--u) * 20);
+  flex: none;
 }
 
 .tool-categories {

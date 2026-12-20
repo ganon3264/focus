@@ -6,12 +6,11 @@
   {"value": "365", "label": "Older than 1 year"},
   {"value": "custom", "label": "Custom…"}
 ] %}
-{# Body of the Backups tab in the System modal: the archive verbs sit in the
-   rail, maintenance and the archive list share the lane. #}
 <div class="modal-bands">
   <div class="modal-band-head">
     <div class="rail">
       <span>Backups</span>
+      <span class="row-value" data-ui="backup-count"></span>
       {{ hint_tooltip('One archive of the database, uploads and tool configs, restored in one step. Export creates an archive from selected entities.') }}
       <div class="rail-actions flush">
         <button
@@ -41,7 +40,7 @@
     </div>
   </div>
 
-  <div class="modal-band-lane backup-pane">
+  <div class="modal-band-lane">
     <input
       type="file"
       id="import-file"
@@ -49,10 +48,17 @@
       accept=".focus"
       data-action="actionImportBackupFile"
     />
+    <div id="backups-list" class="backup-list"></div>
+  </div>
 
-    <div class="rail">Maintenance</div>
-    <div class="field-row">
-      <div class="flex-1">
+  <div class="modal-band-foot backup-maintenance">
+    <div class="rail">
+      <span>Maintenance</span>
+      {{ hint_tooltip('Move chats untouched for the chosen period to Trash, or permanently delete trashed items and orphaned files.') }}
+    </div>
+    <span id="purge-old-chats-status" class="sr-only" aria-live="polite"></span>
+    <div class="backup-maint-controls">
+      <div class="backup-range">
         {{ custom_select(
              name="purge-days",
              id="purge-days",
@@ -62,42 +68,32 @@
              extra_classes=""
            ) }}
       </div>
+      <input
+        type="number"
+        id="purge-days-custom"
+        min="1"
+        step="1"
+        max="36500"
+        value="90"
+        placeholder="Days"
+        class="hidden field backup-custom-days"
+        data-action="BackupManager.setPurgeCustom"
+      />
       <button
         type="button"
         id="btn-purge-old-chats"
-        class="btn danger text-sm flex items-center justify-center gap-1.5 shrink-0"
+        class="btn danger shrink-0"
         data-action="BackupManager.purgeOldChats"
       >
         Move to Trash
       </button>
+      <button
+        type="button"
+        class="btn danger shrink-0"
+        data-action="BackupManager.cleanDatabase"
+      >
+        Clean DB
+      </button>
     </div>
-    <input
-      type="number"
-      id="purge-days-custom"
-      min="1"
-      step="1"
-      max="36500"
-      value="90"
-      placeholder="Days"
-      class="hidden text-sm field w-full"
-      data-action="BackupManager.setPurgeCustom"
-    />
-    <span id="purge-old-chats-status" class="note"></span>
-    <button
-      type="button"
-      class="btn danger text-sm self-start"
-      data-action="BackupManager.cleanDatabase"
-    >
-      Clean DB
-    </button>
-
-    <div class="rail">
-      <span>Previous Backups</span>
-      <div class="rail-actions flush">
-        <span class="row-value" data-ui="backup-count"></span>
-      </div>
-    </div>
-    <span id="backup-status" class="note"></span>
-    <div id="backups-list" class="backup-list"></div>
   </div>
 </div>

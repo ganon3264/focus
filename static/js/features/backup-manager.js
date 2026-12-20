@@ -22,11 +22,10 @@
   }
 
   function setStatus(el, text, isError) {
-    if (el) {
-      el.textContent = text;
-      el.className = 'text-xs block mt-1';
-      el.style.color = isError ? 'var(--danger)' : 'var(--text-muted)';
-    }
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('hidden', !text);
+    el.classList.toggle('danger', !!isError);
   }
 
   function toggleActive(el, on) {
@@ -76,7 +75,7 @@
       const backups = await resp.json();
       // The count lives in the rail, outside the swap target.
       const count = document.querySelector('[data-ui="backup-count"]');
-      if (count) count.textContent = backups.length ? backups.length : '';
+      if (count) count.textContent = String(backups.length);
       if (!backups.length) {
         list.innerHTML = '<div class="empty">No backups yet. Create one to safeguard your data.</div>';
         return;
@@ -148,15 +147,11 @@
           .then((d) => {
             if (!d || !d.restored) throw new Error('Restore failed');
             window.showSuccessToast('Backup restored — reloading…');
-            setStatus(document.getElementById('backup-status'), 'Backup restored successfully.');
-            // A restore can replace arbitrary entities, so a hard reload is the
-            // one honest refresh; mirrors the import path.
             setTimeout(() => {
               if (typeof location !== 'undefined') location.reload();
             }, 600);
           })
           .catch((err) => {
-            setStatus(document.getElementById('backup-status'), 'Restore failed.', true);
             if (window.showErrorToast) {
               window.showErrorToast('Restore failed' + (err && err.message ? ': ' + err.message : ''));
             }
@@ -193,13 +188,13 @@
     if (!input.files || !input.files[0]) return;
     const file = input.files[0];
     if (!file.name.endsWith('.focus')) {
-      setStatus(document.getElementById('backup-status'), 'Only .focus files are accepted.', true);
+      if (window.showErrorToast) window.showErrorToast('Only .focus files are accepted.');
+      input.value = '';
       return;
     }
     const fd = new FormData();
     fd.append('file', file);
-    const st = document.getElementById('backup-status');
-    setStatus(st, 'Importing…');
+    if (window.showInfoToast) window.showInfoToast('Importing…', { id: 'backup-import', duration: 0 });
     hxFetch(window.api.import_, { method: 'POST', body: fd })
       .then((r) => {
         if (!r.ok) {
@@ -218,14 +213,14 @@
         return r.json();
       })
       .then((d) => {
+        if (window.hideToast) window.hideToast('backup-import');
         window.showSuccessToast('Imported ' + (d.total_entities || 0) + ' entities.');
-        setStatus(st, 'Imported ' + (d.total_entities || 0) + ' entities.');
         setTimeout(() => {
           location.reload();
         }, 800);
       })
       .catch((err) => {
-        setStatus(st, 'Import failed.', true);
+        if (window.hideToast) window.hideToast('backup-import');
         if (window.showErrorToast) {
           window.showErrorToast('Import failed' + (err && err.message ? ': ' + err.message : ''));
         }
@@ -438,6 +433,9 @@
     const reqId = ++M._purge.reqId;
     const span = days === 1 ? '1 day' : days + ' days';
 
+    const customInput = document.getElementById('purge-days-custom');
+    if (customInput) customInput.classList.toggle('danger', days < 1);
+
     if (days < 1) {
       M._purge.count = 0;
       if (btn) btn.disabled = true;
@@ -534,12 +532,10 @@
             window.hideToast('clean-db');
             const detail = describeCounts(counts);
             window.showSuccessToast('Database cleaned' + detail);
-            setStatus(document.getElementById('backup-status'), 'Cleaned' + detail);
           })
           .catch(function (e) {
             window.hideToast('clean-db');
             window.showErrorToast('Clean failed: ' + e.message);
-            setStatus(document.getElementById('backup-status'), 'Clean failed.', true);
           })
           .finally(function () {
             if (btn) btn.disabled = false;
