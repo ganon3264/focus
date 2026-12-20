@@ -75,5 +75,5 @@ After using it for a few years I've come to realization that I don't even use va
 
 ## Support
 
-I wouldn't want to overpromise anything. I'm just a one person, but if you have a suggestion or a bug report feel free to open an issue. I should respond within a day or two.
-I also don't own a Windows or MacOS machines, so I don't have a good way of testing it there. Primarily built for Linux.
+I wouldn't want to overpromise anything. I'm just one person, but if you have a suggestion or a bug report feel free to open an issue. I should respond within a day or two.
+I also don't own a Windows or MacOS machine, so I don't have a good way of testing it there. Primarily built for Linux.
