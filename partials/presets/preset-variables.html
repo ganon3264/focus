@@ -1,13 +1,13 @@
 {% from "macros.html" import empty_state %}
-<div id="preset-variables-container-{{ preset_id }}" data-preset-id="{{ preset_id }}" style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
+<div id="preset-variables-container-{{ preset_id }}" class="preset-variables-container" data-preset-id="{{ preset_id }}">
   {% if var_groups %}
-    <div class="flex flex-col gap-1.5 overflow-y-auto scroll-fade" data-ui="var-groups-list scroll-fade" id="preset-variables-sortable-{{ preset_id }}" style="flex: 1; min-height: 0;">
+    <div class="preset-variables-list scroll-fade" data-ui="var-groups-list scroll-fade" id="preset-variables-sortable-{{ preset_id }}">
     {% for vname, vblocks in var_groups.items() %}
       {% include "presets/var-group.html" %}
     {% endfor %}
     </div>
   {% else %}
-    <div class="scroll-fade" data-ui="scroll-fade" style="flex: 1; min-height: 0; overflow-y: auto;">
+    <div class="preset-variables-body scroll-fade" data-ui="scroll-fade">
       {{ empty_state('No variables configured.') }}
     </div>
   {% endif %}

@@ -155,17 +155,14 @@
 /* A key on imagery: a scrim instead of a plate. It reads on any picture and
    lets the photo show through, and unlike .raised it never turns opaque under
    the pointer — the scrim just deepens. */
-.key.scrim,
-.key.scrim:hover {
-  background-image: none;
-}
-
 .key.scrim {
+  background-image: none;
   background-color: color-mix(in srgb, var(--bg) 72%, transparent);
   box-shadow: inset 0 0 0 var(--hair-w) var(--hair-strong);
 }
 
 .key.scrim:hover {
+  background-image: none;
   background-color: color-mix(in srgb, var(--bg) 86%, transparent);
   box-shadow: inset 0 0 0 var(--hair-w) var(--hair-strong);
 }
@@ -446,8 +443,6 @@
   line-height: var(--control-h-sm);
 }
 
-/* Numeric readouts are centred and intrinsic; a compact text field is not a
-   number and keeps the field's own left inset. */
 /* Numeric inputs are readouts: accent ink and a faint bloom make the value
    legible as a display rather than a hole in the plate. */
 .field.num {
@@ -510,14 +505,6 @@ textarea.field.sized {
 
 .field.ghost:is(:focus, :focus-visible) {
   box-shadow: inset 0 calc(-1 * var(--hair-w)) 0 var(--accent);
-}
-
-.field.swatch {
-  width: var(--control-h-lg);
-  height: var(--control-h-lg);
-  min-height: 0;
-  padding: var(--u);
-  cursor: pointer;
 }
 
 /* A colour well that fills its cell (a palette grid) rather than standing on its
@@ -847,10 +834,6 @@ textarea.field.sized {
 
 /* A settings line is not a list row: the control is the target, so the line
    keeps no hover band and no pointer of its own. */
-.row.setting {
-  cursor: default;
-}
-
 .row.setting:hover {
   background-color: transparent;
 }
@@ -883,7 +866,13 @@ textarea.field.sized {
    hover band needs margins around the caption instead of running edge to edge.
    Shared by every settings surface (samplers, provider form, retry, themes,
    tools). */
-.row.setting,
+.row.setting {
+  cursor: default;
+  --row-edge: none;
+  min-height: var(--control-h);
+  padding-inline: var(--gutter);
+}
+
 .field-row.setting {
   --row-edge: none;
   min-height: var(--control-h);
@@ -940,8 +929,6 @@ textarea.field.sized {
   text-overflow: ellipsis;
 }
 
-/* An icon inside a row title rides the text's centre line instead of opening a
-   taller line box — that is how a row stays 32px tall with or without one. */
 /* A caption that is prose (an extension parameter's description) wraps instead
    of clipping; the row grows to fit it. */
 .row-title.wrap {
@@ -951,6 +938,8 @@ textarea.field.sized {
   overflow-wrap: anywhere;
 }
 
+/* An icon inside a row title rides the text's centre line instead of opening a
+   taller line box — that is how a row stays 32px tall with or without one. */
 .row-title > svg {
   display: inline-block;
   flex: none;
@@ -1083,35 +1072,6 @@ textarea.field.sized {
     inset 0 0 0 var(--hair-w) var(--accent);
 }
 
-/* ── .staging-item — a file waiting to be sent ─────────────────────────────
-   A raised tile resting in the composer's recessed tray: thumb, name, and the
-   verb that removes it. */
-.staging-item {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: calc(var(--u) * 1.5);
-  flex: none;
-  height: var(--control-h-lg);
-  padding: var(--u);
-  border: none;
-  border-radius: var(--radius-control);
-  background-color: var(--surface);
-  background-image: var(--mat-raise-fill);
-  box-shadow: var(--mat-raise);
-}
-
-.staging-name {
-  max-width: calc(var(--u) * 32);
-  overflow: hidden;
-  font-family: var(--font-sans);
-  font-size: 11px;
-  line-height: var(--control-h-sm);
-  color: var(--text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* ── .frame — raised panel ─────────────────────────────────────────────────
    The one plate that casts: it sits on the page, not on a control's baseline. */
 .frame {
@@ -1140,6 +1100,14 @@ textarea.field.sized {
    off the rounded corners instead of flush with them. */
 .panel.menu {
   padding: var(--u);
+}
+
+.panel.menu.sort-menu {
+  min-width: calc(var(--u) * 30);
+}
+
+.panel.menu.filter-menu {
+  min-width: calc(var(--u) * 38);
 }
 
 /* ── .card — thumbnail + data ────────────────────────────────────────────── */
@@ -1286,10 +1254,7 @@ textarea.field.sized {
 
 /* `--edge` is the row's translucent hairline; a grip is a fill, so the system
    role takes the solid accent instead of washing out. */
-.grip.role-system {
-  background-color: var(--accent);
-}
-
+.grip.role-system,
 .grip.on {
   background-color: var(--accent);
 }
@@ -1512,18 +1477,6 @@ textarea.field.sized {
   animation: primitive-pulse 1.2s ease-in-out infinite;
 }
 
-@keyframes primitive-step {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes primitive-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation: none;
@@ -1679,10 +1632,6 @@ textarea.field.sized {
 
 /* ── .favorite-active — the one amber flag ────────────────────────────────
    The star carries both glyphs; the state decides which one is drawn. */
-.favorite-active {
-  color: var(--warning);
-}
-
 .fav-star {
   display: inline-flex;
   align-items: center;
@@ -1698,7 +1647,7 @@ textarea.field.sized {
   display: none;
 }
 
-.fav-star.favorite-active {
+.favorite-active {
   color: var(--warning);
 }
 

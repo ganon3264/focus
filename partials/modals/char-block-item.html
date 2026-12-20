@@ -46,7 +46,7 @@
     </div>
   </div>
 
-  <div x-show="expanded" x-transition.opacity.duration.200ms class="arranger-expand" style="display: none">
+  <div x-show="expanded" x-cloak x-transition.opacity.duration.200ms class="arranger-expand">
     <div class="arranger-body">
       <div class="arranger-select">
         {{ role_select(block, 'char-block-role-' ~ block.id, 'actionSetCharBlockRole(this)') }}
@@ -55,9 +55,8 @@
         <textarea
           name="content"
           id="char-block-content-{{ block.id }}"
-          class="field"
+          class="field sized"
           rows="4"
-          style="resize: none"
           data-ui="char-block-content"
           placeholder="Block content — injected as a {{ block.role }} turn"
           onchange="actionSetCharBlockContent(this)"

@@ -6,7 +6,7 @@
   data-char-image="{{ asset_url(character.image_path) if character and character.image_path else '' }}"
   data-persona-name="{{ persona.name if persona else 'You' }}"
   data-persona-avatar="{{ asset_url(persona.avatar_path) if persona and persona.avatar_path else '' }}"
-  style="display: none"
+  class="hidden"
 ></div>
 {# Each entry carries the global index and latest flag, so a render narrowed to
    the nodes a client marked stale produces exactly the nodes a full one would. #}

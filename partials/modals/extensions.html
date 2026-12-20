@@ -78,10 +78,9 @@
                             <span class="row-meta inline-flex transition-transform duration-200" :class="open ? 'rotate-180' : ''">{{ icon_chevron_down(12) }}</span>
                           </button>
                           <div
-                            x-show="open"
+                            x-show="open" x-cloak
                             x-transition.opacity.duration.200ms
                             class="panel menu absolute top-full left-0 right-0 mt-1 z-50 max-h-60 overflow-y-auto"
-                            style="display: none;"
                           >
                             <template x-for="opt in p.enum" :key="opt">
                               <div
@@ -300,7 +299,7 @@ document.addEventListener('alpine:init', function () {
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;');
         return esc.replace(/`([^`]+)`/g, function (_, code) {
-          return '<code style="color:var(--accent);background:var(--surface-3);padding:0 .25em;border-radius:4px;font-family:monospace;word-break:break-all">' + code + '</code>';
+          return '<code class="ext-param-code">' + code + '</code>';
         });
       },
 

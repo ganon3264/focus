@@ -1,13 +1,12 @@
 /* ── Animation keyframes (unlayered) ────────────────────────────────────────
-   Keyframes only. The overlays that use them (toast stack, hint tooltip,
-   lightbox) are primitives and live in primitives.css / surfaces/modals.css. */
+   Every keyframe in the app lives here; the elements that animate are styled in
+   primitives.css and the surface files. */
 @keyframes fade-in {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
-@keyframes gen-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.25; }
+@keyframes gen-pulse-blink {
+  50% { opacity: 0.3; }
 }
 /* Pending ticker: a cell holds lit for a quarter turn, then drops back to its
    recessed socket while the next one takes over. The lit hue is inherited from
@@ -54,14 +53,14 @@
     transform: translateY(-8px);
   }
 }
-@keyframes btn-pop-in {
-  from {
-    opacity: 0;
-    transform: scale(0.85);
-  }
+@keyframes primitive-step {
   to {
-    opacity: 1;
-    transform: scale(1);
+    transform: rotate(360deg);
+  }
+}
+@keyframes primitive-pulse {
+  50% {
+    opacity: 0.35;
   }
 }
 

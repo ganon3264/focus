@@ -22,16 +22,44 @@
   width: 100%;
 }
 
+.preset-variables-section {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+#preset-variables {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.preset-variables-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.preset-variables-list,
+.preset-variables-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.preset-variables-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
 /* ── Preset variables ──────────────────────────────────────────────────────
    A group is a row plus its own option list. Grooves are shared: the group's
    line and the rows under it paint one continuous ruled block. */
 .var-group {
   display: flex;
   flex-direction: column;
-}
-
-#preset-variables [data-ui~='var-groups-list'] {
-  gap: 0;
 }
 
 .var-group > .row {
@@ -43,6 +71,11 @@
 }
 
 .sortable-var-options {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
   gap: 0;
 }
 

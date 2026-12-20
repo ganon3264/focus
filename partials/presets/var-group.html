@@ -5,9 +5,9 @@
     <div class="hidden var-group-ids" data-ui="var-group-ids" data-ids="{{ vblocks | map(attribute='id') | join(',') }}"></div>
     <div class="row"
          @click="expanded = expandToggle('varGroups', $el.closest('[data-ui=var-group-container]').dataset.groupName)"
-         role="button" tabindex="0" aria-expanded="false" :aria-expanded="expanded ? 'true' : 'false'" style="cursor: pointer;">
+         role="button" tabindex="0" aria-expanded="false" :aria-expanded="expanded ? 'true' : 'false'">
       <div class="grip{% if selected %} on{% endif %}"></div>
-      <span class="caret-mark" data-ui="var-group-caret" :class="expanded ? 'rotate-90' : ''" aria-hidden="true"></span>
+      <span class="caret-mark" data-ui="var-group-caret" :class="expanded ? 'caret-open' : ''" aria-hidden="true"></span>
       <span class="row-title">{{ vname }}</span>
       <div class="row-actions">
         {% if selected %}
@@ -18,8 +18,8 @@
         {% endif %}
       </div>
     </div>
-    <div x-show="expanded" x-transition.opacity.duration.200ms @click.stop style="display: none;">
-      <div class="flex flex-col gap-1 items-stretch w-full min-w-0 sortable-var-options" data-ui="sortable-var-options">
+    <div x-show="expanded" x-cloak x-transition.opacity.duration.200ms @click.stop>
+      <div class="sortable-var-options" data-ui="sortable-var-options">
         {% for vb in vblocks %}
           {% set vlabel = vb.name.split(':', 1)[1] if ':' in vb.name else 'Option' %}
           <div class="row inset" data-ui="var-option-item" data-id="{{ vb.id }}">
@@ -27,7 +27,7 @@
                  data-var-id="{{ vb.id }}"
                  onclick="handleVarUpdate(this)">
             </div>
-            <span class="row-title" style="min-width: 0; cursor: pointer;" onclick="this.closest('[data-ui=var-option-item]').querySelector('[data-ui=radio-switch]').click()">{{ vlabel }}</span>
+            <span class="row-title" onclick="this.closest('[data-ui=var-option-item]').querySelector('[data-ui=radio-switch]').click()">{{ vlabel }}</span>
             <button type="button" class="key sm" title="Edit Option" aria-label="Edit option" data-var-id="{{ vb.id }}" data-var-name="{{ vname }}" data-var-label="{{ vlabel }}" onclick="openVarEditModal(this)">{{ icon_edit(12) }}</button>
             <button type="button" class="key sm danger" title="Delete Option" aria-label="Delete option" data-var-id="{{ vb.id }}" onclick="window.customConfirm('Delete variable option?', function(){ handleVarDelete(this); }.bind(this))">{{ icon_close(12) }}</button>
           </div>

@@ -705,12 +705,6 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
   animation: gen-pulse-blink 1.2s ease-in-out infinite;
 }
 
-@keyframes gen-pulse-blink {
-  50% {
-    opacity: 0.3;
-  }
-}
-
 /* ── Greeter (empty centre pane) ──────────────────────────────────────────── */
 .greeter-avatar {
   margin-bottom: calc(var(--u) * 6);
@@ -753,6 +747,34 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
   padding: var(--u);
   gap: calc(var(--u) * 1.5);
   pointer-events: auto;
+}
+
+/* A file waiting to be sent: a raised tile resting in the composer's recessed
+   tray, carrying its thumb, name and remove key. */
+.staging-item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.5);
+  flex: none;
+  height: var(--control-h-lg);
+  padding: var(--u);
+  border: none;
+  border-radius: var(--radius-control);
+  background-color: var(--surface);
+  background-image: var(--mat-raise-fill);
+  box-shadow: var(--mat-raise);
+}
+
+.staging-name {
+  max-width: calc(var(--u) * 32);
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: var(--control-h-sm);
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #standard-input-container {

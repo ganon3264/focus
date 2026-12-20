@@ -54,7 +54,7 @@
      additionally gets the JS edge fade; Tailwind padding/flex utilities live in
      a later layer, so an explicit `p-*`/`pr-*` still wins over this base rule. */
   .scroll-fade,
-  :where(.overflow-y-auto, .overflow-auto, .overflow-y-scroll) {
+  :where(.overflow-y-auto) {
     scrollbar-gutter: stable;
     padding-right: var(--scrollbar-gap);
   }
@@ -155,14 +155,6 @@
 .ext-icon > svg {
   width: 100%;
   height: 100%;
-}
-
-/* Machine text: schema, templates, prompt bodies, sample values. The UI face is
-   never used for something a user types into a parser. */
-.mono {
-  font-family: var(--font-mono-ui);
-  font-size: 12px;
-  line-height: calc(var(--u) * 5);
 }
 
 /* A sortable list's drag placeholder: the item keeps its slot, dimmed. */

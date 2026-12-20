@@ -136,8 +136,8 @@
 
   M.restore = function (backupId) {
     window.customConfirm(
-      '<div class="text-sm" style="color:var(--text);"><strong>Restore this backup?</strong></div>' +
-        '<div class="text-sm mt-2" style="color:var(--text-muted);">All data from the backup will be imported. Existing data is preserved.</div>',
+      '<div class="confirm-question"><strong>Restore this backup?</strong></div>' +
+        '<div class="confirm-detail">All data from the backup will be imported. Existing data is preserved.</div>',
       function () {
         hxJson(window.api.backupRestore(backupId), 'POST')
           .then((r) => {
@@ -163,8 +163,8 @@
 
   M.delete = function (backupId) {
     window.customConfirm(
-      '<div class="text-sm" style="color:var(--text);"><strong>Delete this backup?</strong></div>' +
-        '<div class="text-sm mt-2" style="color:var(--text-muted);">This cannot be undone.</div>',
+      '<div class="confirm-question"><strong>Delete this backup?</strong></div>' +
+        '<div class="confirm-detail">This cannot be undone.</div>',
       function () {
         hxJson(window.api.backupDelete(backupId), 'DELETE')
           .then((r) => {
@@ -476,12 +476,12 @@
     const count = M._purge.count;
     const span = days === 1 ? '1 day' : days + ' days';
     window.customConfirm(
-      '<div class="text-sm" style="color:var(--text);"><strong>Move ' +
+      '<div class="confirm-question"><strong>Move ' +
         count +
         ' ' +
         (count === 1 ? 'chat' : 'chats') +
         ' to Trash?</strong></div>' +
-        '<div class="text-sm mt-2" style="color:var(--text-muted);">Chats not updated in the last ' +
+        '<div class="confirm-detail">Chats not updated in the last ' +
         span +
         ' go to the Trash Bin, where each one can be restored. Clean DB deletes them for good.</div>',
       function () {
@@ -515,8 +515,8 @@
 
   M.cleanDatabase = function (el) {
     window.customConfirm(
-      '<div class="text-sm" style="color:var(--text);"><strong>Clean Database?</strong></div>' +
-        '<div class="text-sm mt-2" style="color:var(--text-muted);">Permanently deletes trashed characters, chats, and orphaned data. This cannot be undone.</div>',
+      '<div class="confirm-question"><strong>Clean Database?</strong></div>' +
+        '<div class="confirm-detail">Permanently deletes trashed characters, chats, and orphaned data. This cannot be undone.</div>',
       function () {
         const btn = el && typeof el.disabled === 'boolean' ? el : null;
         if (btn) btn.disabled = true;

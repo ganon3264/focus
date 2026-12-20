@@ -1,12 +1,12 @@
 {% from "macros.html" import icon_plus %}
-<div class="sidebar-section" style="flex: 1;">
+<div class="sidebar-section preset-variables-section">
   <div class="rail">
     <span>Preset Variables</span>
     <div class="rail-actions">
       <button type="button" id="preset-add-var-btn" class="key sm create{% if not preset %} hidden{% endif %}" onclick="openVarEditModal(this)" title="Add Variable" data-preset-id="{{ preset.id if preset else '' }}">{{ icon_plus(14) }}</button>
     </div>
   </div>
-  <div id="preset-variables" style="flex: 1; display: flex; flex-direction: column; min-height: 0;">
+  <div id="preset-variables">
     {% if preset %}
       {% with preset_id = preset.id, blocks = preset_blocks %}
         {% include "presets/preset-variables.html" %}

@@ -168,7 +168,7 @@ content_style='height:85vh;', overlay_class='modal-bands-shell') %}
 
   <div class="form-group">
     <span class="field-label">Summarization instruction</span>
-    <textarea id="summary-settings-instruction" rows="5" class="field" style="resize: vertical">{{ summary_settings.instruction }}</textarea>
+    <textarea id="summary-settings-instruction" rows="5" class="field">{{ summary_settings.instruction }}</textarea>
     <button type="button" class="link self-start" onclick="restoreSummaryInstruction()">
       Restore default wording
     </button>
@@ -224,7 +224,7 @@ content_style='height:85vh;', overlay_class='modal-bands-shell') %}
     <div class="flex items-center gap-1 mb-1">
       <label class="text-xs font-bold text-muted block">Value to Inject</label>
     </div>
-    <textarea id="var-modal-content" rows="6" class="field" style="resize:vertical;" placeholder="Enter the text to inject..."></textarea>
+    <textarea id="var-modal-content" rows="6" class="field" placeholder="Enter the text to inject..."></textarea>
   </div>
   {% call modal_footer() %}
     <button type="button" class="btn" data-action="actionCloseModal" data-modal-id="var-edit-modal">Cancel</button>

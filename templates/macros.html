@@ -62,11 +62,10 @@
      <span class="row-meta inline-flex transition-transform duration-200" :class="open ? 'rotate-180' : ''">{{ icon_chevron_down(12) }}</span>
    </button>
 
-   <div x-show="open" @click.away="open = false" x-transition.opacity.duration.200ms
+   <div x-show="open" x-cloak @click.away="open = false" x-transition.opacity.duration.200ms
         :class="dropUp ? 'bottom-full mb-1' : 'top-full mt-1'"
         :style="{ maxHeight: panelMax + 'px' }"
-        class="panel menu absolute left-0 right-0 z-50 overflow-y-auto"
-        style="display: none;">
+        class="panel menu absolute left-0 right-0 z-50 overflow-y-auto">
 
       {% for opt in options %}
       <div class="row"
@@ -122,9 +121,8 @@
     <span class="row-meta inline-flex transition-transform duration-200" :class="open ? 'rotate-180' : ''"
           >{{ icon_chevron_down(12) }}</span>
   </button>
-  <div x-show="open" @click.away="open = false" x-transition.opacity.duration.200ms
-       class="panel menu absolute top-full right-0 mt-1 z-50"
-               style="display: none; min-width: 120px;">
+  <div x-show="open" x-cloak @click.away="open = false" x-transition.opacity.duration.200ms
+       class="panel menu sort-menu absolute top-full right-0 mt-1 z-50">
     <div class="row"
          :class="{ 'active': active === 'newest' }"
          @click="select('newest')">Newest</div>
@@ -175,9 +173,8 @@
     <span class="row-meta inline-flex transition-transform duration-200" :class="open ? 'rotate-180' : ''"
           >{{ icon_chevron_down(12) }}</span>
   </button>
-  <div x-show="open" @click.away="open = false" x-transition.opacity.duration.200ms
-       class="panel menu absolute top-full right-0 mt-1 z-50 max-h-60 overflow-y-auto"
-       style="display: none; min-width: 150px;">
+  <div x-show="open" x-cloak @click.away="open = false" x-transition.opacity.duration.200ms
+       class="panel menu filter-menu absolute top-full right-0 mt-1 z-50 max-h-60 overflow-y-auto">
     <div class="row"
          :class="{ 'active': mode === 'all' }"
          @click="select('all')">All</div>

@@ -44,9 +44,8 @@
             </span>
             <span class="row-meta inline-flex transition-transform duration-200" :class="open ? 'rotate-180' : ''">{{ icon_chevron_down(12) }}</span>
           </button>
-          <div x-show="open" @click.away="open = false" x-transition.opacity.duration.200ms
-               class="panel menu absolute top-full right-0 mt-1 z-50"
-               style="display: none; min-width: 120px;">
+          <div x-show="open" x-cloak @click.away="open = false" x-transition.opacity.duration.200ms
+               class="panel menu sort-menu absolute top-full right-0 mt-1 z-50">
             <div class="row" :class="{ 'active': active === 'tokens' }" @click="select('tokens')">Tokens</div>
             <div class="row" :class="{ 'active': active === 'cost' }" @click="select('cost')">Cost</div>
           </div>

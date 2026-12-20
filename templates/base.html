@@ -63,7 +63,7 @@
   <body class="bg-dark text-light">
     {% from "macros.html" import icon_close, icon_music, icon_send, icon_regen, icon_crop,
     icon_copy, icon_check, icon_trash, icon_expand, modal_footer %}
-    <div style="display: none" aria-hidden="true" id="svg-sprite">
+    <div class="hidden" aria-hidden="true" id="svg-sprite">
       <svg data-svg-icon="close">{{ icon_close(16) }}</svg>
       <svg data-svg-icon="music">{{ icon_music(24) }}</svg>
       <svg data-svg-icon="send">{{ icon_send() }}</svg>
@@ -201,12 +201,11 @@
     <!-- Global Lightbox for Images -->
     <div
       id="lightbox"
-      class="modal-overlay hidden"
+      class="modal-overlay lightbox-overlay hidden"
       data-ui="modal-overlay"
       role="dialog"
       aria-modal="true"
       aria-label="Image lightbox"
-      style="z-index: var(--z-overlay)"
       data-action="actionCloseModal"
       data-modal-id="lightbox"
     >

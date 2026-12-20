@@ -79,7 +79,7 @@
 /* An inner scroll lane inside a modal keeps the stable gutter (so the bar never
    sits on the content) but not the app-wide breathing gap on top of it: the body
    already owns the inset. */
-.modal-body :where(.overflow-y-auto, .overflow-auto, .scroll-fade) {
+.modal-body :where(.overflow-y-auto, .scroll-fade) {
   padding-right: 0;
 }
 
@@ -181,12 +181,16 @@
   min-height: 0;
 }
 
+/* Every band owns its own air, so the stack needs no gaps: a band's content is
+   one --modal-pad from anything above it and anything below it. Bands pull out
+   to the panel's inner edges so their grooves run full width. */
 .modal-band-head,
 .modal-band-toolbar,
 .modal-band-lane,
 .modal-band-foot {
   margin-inline: calc(-1 * var(--modal-pad));
   padding-inline: var(--modal-pad);
+  padding-block: var(--modal-pad);
 }
 
 .modal-band-head,
@@ -195,19 +199,13 @@
   flex: none;
 }
 
-/* Every band owns its own air, so the stack needs no gaps: a band's content is
-   one --modal-pad from anything above it and anything below it. */
-.modal-band-head,
-.modal-band-toolbar,
-.modal-band-lane,
-.modal-band-foot {
-  padding-block: var(--modal-pad);
-}
-
 /* The head band already owns the air under itself, and there is no groove
    between the two: a toolbar that padded its top too would put 40 above its
    field and 20 below it, against the lane's edge. */
 .modal-band-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--gutter);
   padding-block: 0 var(--modal-pad);
 }
 
@@ -226,13 +224,7 @@
 
 /* The stack under a tabbed head: one banded chassis per tab, only the visible
    one in flow, each filling the body. */
-.modal-tabs {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
+.modal-tabs,
 .modal-tab {
   display: flex;
   flex-direction: column;
@@ -244,12 +236,6 @@
   flex: 1 1 auto;
   height: auto;
   min-height: 0;
-}
-
-.modal-band-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--gutter);
 }
 
 /* The search field takes every pixel the pickers do not need. */
@@ -266,7 +252,6 @@
   overflow-y: auto;
   scrollbar-gutter: auto;
   background-color: var(--surface);
-  padding-block: var(--modal-pad);
   box-shadow:
     inset 0 var(--hair-w) 0 var(--hair-dark),
     inset 0 calc(var(--hair-w) * 2) 0 var(--hair-lit);
@@ -1211,6 +1196,15 @@
   padding-block: var(--u);
 }
 
+.ext-param-code {
+  padding: 0 0.25em;
+  border-radius: var(--radius-control);
+  background: var(--surface-3);
+  font-family: var(--font-mono-ui);
+  color: var(--accent);
+  word-break: break-all;
+}
+
 /* ── Backups ──────────────────────────────────────────────────────────────
    Data rows, not cards: the date carries the ink, the size is the readout, the
    keys sit at the far edge. */
@@ -1369,16 +1363,28 @@
 }
 
 /* ── Confirm ───────────────────────────────────────────────────────────────*/
-.confirm-text {
+.confirm-text,
+.confirm-question {
   font-family: var(--font-sans);
   font-size: 13px;
   line-height: calc(var(--u) * 5);
   color: var(--text);
 }
 
+.confirm-detail {
+  margin-top: var(--gutter);
+  font-size: 12px;
+  line-height: calc(var(--u) * 5);
+  color: var(--text-muted);
+}
+
 /* ── Lightbox ─────────────────────────────────────────────────────────────
    Same chassis as every modal: the plate is the picture's frame, so the body
    drops its inset and the image takes the plate's whole width. */
+.modal-overlay.lightbox-overlay {
+  z-index: var(--z-overlay);
+}
+
 .lightbox-panel {
   width: auto;
 }
