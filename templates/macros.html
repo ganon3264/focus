@@ -552,7 +552,7 @@
    post-tool reasoning and regex display blocks (collapsible=True). #}
 {% macro reasoning_block(think_id, content='', title='Reasoning', collapsible=True) %}
 {% if collapsible %}
-<details class="disclosure reasoning-block" data-ui="reasoning-block" data-think-id="{{ think_id }}">
+<details class="disclosure inset reasoning-block" data-ui="reasoning-block" data-think-id="{{ think_id }}">
   <summary>
     <span class="caret-mark reasoning-chevron" aria-hidden="true"></span>
     <span class="disclosure-title">{{ title }}</span>
@@ -560,7 +560,7 @@
   <div class="disclosure-body reasoning-content markdown-content" data-ui="reasoning-content markdown-content">{{ content }}</div>
 </details>
 {% else %}
-<div class="disclosure reasoning-block headless" data-ui="reasoning-block" data-think-id="0">
+<div class="disclosure inset reasoning-block headless" data-ui="reasoning-block" data-think-id="0">
   <div class="disclosure-body reasoning-content markdown-content hidden" data-ui="reasoning-content markdown-content">{{ content }}</div>
 </div>
 {% endif %}
@@ -586,7 +586,7 @@
 {% endmacro %}
 
 {% macro tool_call_card(tc) %}
-<details class="disclosure tool-call">
+<details class="disclosure inset tool-call">
   <summary>
     <span class="caret-mark reasoning-chevron" aria-hidden="true"></span>
     <code class="disclosure-title" data-ui="tool-name">{{ tc.function.name }}</code>

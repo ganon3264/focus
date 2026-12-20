@@ -42,51 +42,53 @@
 }
 
 /* ── The frame ────────────────────────────────────────────────────────────
-   Messages carry more depth than the controls around them: a taller lift and a
-   deeper screen, so each turn reads as its own piece of gear. Tokens only, so
-   the primitive recipe still owns the shape. */
+   One neutral rack faceplate per turn: a touch more lift and shade than the
+   controls around it, with the speaker carried by a role LED edge — the same
+   cue rows, grips and itemizer bars use — so it follows the palette instead
+   of tinting itself. */
 .message {
   --msg-rail-h: calc(var(--u) * 8);
   --msg-frame-pad: var(--gutter);
   --msg-screen-pad: var(--inset);
-  --msg-tint: var(--surface);
-  --msg-surface: color-mix(in srgb, var(--surface) 92%, var(--msg-tint) 8%);
-  --mat-hi: color-mix(in srgb, var(--msg-surface), white 14%);
+
+  --msg-surface: var(--surface);
+  --msg-role: var(--text-muted);
+  --mat-hi: color-mix(in srgb, var(--msg-surface), white 18%);
   --mat-glow: color-mix(in srgb, var(--msg-surface), white 9%);
-  --mat-shade: color-mix(in srgb, var(--msg-surface), black 10%);
-  --mat-well: color-mix(in srgb, color-mix(in srgb, var(--msg-surface), var(--bg) 50%), black 6%);
+  --mat-shade: color-mix(in srgb, var(--msg-surface), black 14%);
+  --mat-lo: color-mix(in srgb, var(--msg-surface), black 26%);
+  --mat-well: color-mix(in srgb, color-mix(in srgb, var(--msg-surface), var(--bg) 46%), black 8%);
+  --mat-inset: inset 0 1px 2px color-mix(in srgb, black 52%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--msg-surface), white 8%);
+  --mat-lift: inset 0 1px 0 var(--mat-hi), inset 0 -1px 0 var(--mat-lo),
+    0 1px 0 var(--mat-edge);
 
   width: 100%;
 }
 
-/* A turn's plate is the role's own hue at a fixed tone-appropriate lightness,
-   not a mix with --surface: a white (or black) surface would wash the tint out
-   and an unconventional palette would change how much role colour survives. */
 html[data-tone='light'] .message {
-  --msg-surface: oklch(from var(--msg-tint) 93% min(calc(c * 0.35), 0.04) h);
-  --mat-hi: color-mix(in oklab, var(--msg-surface), black 2%);
+  --mat-hi: var(--msg-surface);
   --mat-glow: var(--msg-surface);
   --mat-shade: color-mix(in oklab, var(--msg-surface), black 4%);
-  --mat-lo: color-mix(in oklab, var(--msg-surface), black 8%);
-  --mat-well: color-mix(in oklab, var(--msg-surface), black 5%);
+  --mat-lo: color-mix(in oklab, var(--msg-surface), black 10%);
+  --mat-well: color-mix(in oklab, var(--msg-surface), black 6%);
   --mat-inset: inset 0 var(--hair-w) calc(var(--hair-w) * 2)
-      color-mix(in oklab, var(--msg-surface), black 18%),
+      color-mix(in oklab, var(--msg-surface), black 20%),
     inset 0 calc(-1 * var(--hair-w)) 0 color-mix(in oklab, var(--msg-surface), white 55%);
+  --mat-lift: inset 0 0 0 var(--hair-w) var(--mat-edge),
+    0 var(--hair-w) calc(var(--hair-w) * 2) var(--mat-shadow);
 }
 
-/* A turn carries its speaker's hue as a slight tint over the plate. The role
-   colours are theme tokens, so this follows every palette. */
 .message[data-role='user'] {
-  --msg-tint: var(--role-user);
+  --msg-role: var(--role-user);
 }
 
 .message[data-role='assistant'] {
-  --msg-tint: var(--role-assistant);
+  --msg-role: var(--role-assistant);
 }
 
-.message[data-role] {
-  background-color: var(--msg-surface);
-  background-image: linear-gradient(var(--mat-glow), var(--mat-shade));
+.message[data-role='system'] {
+  --msg-role: var(--accent);
 }
 
 .message:hover {
@@ -108,7 +110,8 @@ html[data-tone='light'] .message {
 
 /* ── Rail ─────────────────────────────────────────────────────────────────
    One height for every message. Avatar, author and model readout share a
-   baseline; the timestamp and the ordinal are pushed to the end. */
+   baseline; the timestamp and the ordinal are pushed to the end. No rule under
+   the rail — the recessed screen's own top edge already closes the band. */
 .message-rail {
   display: flex;
   align-items: center;
@@ -142,6 +145,7 @@ html[data-tone='light'] .message {
   line-height: calc(var(--u) * 4);
   white-space: nowrap;
   text-overflow: ellipsis;
+  color: color-mix(in oklab, var(--msg-role) 78%, var(--text));
 }
 
 .message-meta {
@@ -213,12 +217,12 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
 
 .message-index {
   font-family: var(--font-mono-ui);
-  font-size: 16px;
+  font-size: 10px;
   font-weight: 400;
   line-height: 1;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
+  color: var(--text-faint);
   white-space: nowrap;
 }
 
@@ -256,18 +260,29 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
    through a separator: the toolbar is one rhythm of 4px gaps. */
 
 /* ── Screen ───────────────────────────────────────────────────────────────
-   One well under the rail, inset by a gutter on the three sides the frame
-   still shows. */
+   A recessed glass display under the faceplate rail: neutral, inset by a
+   gutter, with a faint top glint. Panels inside it (disclosures, code,
+   attachments) sit one layer above the glass. */
 /* One rhythm for the whole screen: the children are a column with a single gap,
    so a block has the same space above it whether or not it is the first one, and
    a closed disclosure never leaves a margin behind. */
 .message-body {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--msg-screen-pad);
   margin: 0 var(--msg-frame-pad) var(--msg-frame-pad);
   padding: var(--msg-screen-pad);
   min-width: 0;
+}
+
+.message-body::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-control);
+  pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, white 5%, transparent), transparent 34%);
 }
 
 /* ── Prose scope ──────────────────────────────────────────────────────────
@@ -475,14 +490,13 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
 }
 
 /* The head pins to the scrollport while its own body scrolls under it. Its fill
-   repeats the plate's gradient so the seam never shows. */
+   is opaque and matches the card's own plate, so content never shows through. */
 .message .disclosure > summary {
   position: sticky;
   top: 0;
   z-index: 5;
-  /* Slightly stronger lift than the plate under it, so the strip reads as its
-     own raised band instead of a painted line. */
-  background-image: linear-gradient(var(--mat-hi), var(--mat-shade));
+  background-color: var(--mat-well);
+  background-image: none;
 }
 
 /* The pre-answer reasoning block is controlled from the rail, so it has no head
