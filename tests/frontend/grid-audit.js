@@ -720,11 +720,11 @@ async function measureOffbeat(page) {
   );
 
   // ── Modal chassis: one inset across head, body and panel edges ──
-  const modalPad = 24;
+  const modalPad = 20;
   if (mmEntity) {
     const p = mmEntity.panel;
     checkGrid('modal panel', p);
-    checkHeight('modal head', mmEntity.head, [64]);
+    checkHeight('modal head', mmEntity.head, [56]);
     check(
       'modal title is inset equally above and below',
       mmEntity.title.y - p.y === modalPad && mmEntity.head.bottom - (mmEntity.title.y + mmEntity.title.height) === modalPad,
@@ -1073,6 +1073,11 @@ async function measureOffbeat(page) {
     );
     // A tab strip lives inside the head row, centred against the title.
     if (b.tabs) {
+      check(
+        name + ': tabbed head matches an untabbed head height',
+        Math.abs(b.head.height - (modalPad * 2 + 16)) < 1,
+        `head=${b.head.height.toFixed(1)}`,
+      );
       check(
         name + ': tab strip rides the head row',
         b.tabs.y > b.head.y &&

@@ -21,7 +21,8 @@
 }
 
 .modal-panel {
-  --modal-pad: calc(var(--u) * 6);
+  --modal-pad: calc(var(--u) * 5);
+  --modal-head-h: calc(var(--modal-pad) * 2 + var(--u) * 4);
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -38,6 +39,7 @@
   justify-content: space-between;
   gap: var(--inset);
   flex: none;
+  min-height: var(--modal-head-h);
   padding: var(--modal-pad);
   box-shadow: inset 0 calc(-1 * var(--hair-w)) 0 var(--hair);
 }
@@ -115,7 +117,7 @@
    the tabs are labels on the head chrome, and the selected one is a plate
    (primitives own its look). */
 .modal-head-tabs {
-  padding-block: var(--modal-pad);
+  padding-block: calc((var(--modal-head-h) - var(--control-h-lg)) / 2);
 }
 
 .tab-bar {
@@ -203,8 +205,8 @@
 }
 
 /* The head band already owns the air under itself, and there is no groove
-   between the two: a toolbar that padded its top too would put 48 above its
-   field and 24 below it, against the lane's edge. */
+   between the two: a toolbar that padded its top too would put 40 above its
+   field and 20 below it, against the lane's edge. */
 .modal-band-toolbar {
   padding-block: 0 var(--modal-pad);
 }
