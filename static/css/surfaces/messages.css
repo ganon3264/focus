@@ -41,11 +41,6 @@
   pointer-events: none;
 }
 
-/* ── The frame ────────────────────────────────────────────────────────────
-   One neutral rack faceplate per turn: a touch more lift and shade than the
-   controls around it, with the speaker carried by a role LED edge — the same
-   cue rows, grips and itemizer bars use — so it follows the palette instead
-   of tinting itself. */
 .message {
   --msg-rail-h: calc(var(--u) * 8);
   --msg-frame-pad: var(--gutter);
@@ -267,22 +262,17 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
    so a block has the same space above it whether or not it is the first one, and
    a closed disclosure never leaves a margin behind. */
 .message-body {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--msg-screen-pad);
   margin: 0 var(--msg-frame-pad) var(--msg-frame-pad);
   padding: var(--msg-screen-pad);
   min-width: 0;
-}
-
-.message-body::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-control);
-  pointer-events: none;
-  background: linear-gradient(180deg, color-mix(in srgb, white 5%, transparent), transparent 34%);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, white 5%, transparent),
+    transparent 34%
+  );
 }
 
 /* ── Prose scope ──────────────────────────────────────────────────────────
