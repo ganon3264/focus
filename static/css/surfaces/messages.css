@@ -57,6 +57,17 @@
     inset 0 -1px 0 color-mix(in srgb, var(--msg-surface), white 8%);
   --mat-lift: inset 0 1px 0 var(--mat-hi), inset 0 -1px 0 var(--mat-lo),
     0 1px 0 var(--mat-edge);
+  --msg-wash:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      color-mix(in oklab, var(--msg-role) 8%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--msg-role) 4%, transparent) 0%,
+      transparent 48%
+    );
 
   width: 100%;
 }
@@ -72,6 +83,17 @@ html[data-tone='light'] .message {
     inset 0 calc(-1 * var(--hair-w)) 0 color-mix(in oklab, var(--msg-surface), white 55%);
   --mat-lift: inset 0 0 0 var(--hair-w) var(--mat-edge),
     0 var(--hair-w) calc(var(--hair-w) * 2) var(--mat-shadow);
+  --msg-wash:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      color-mix(in oklab, var(--msg-role) 18%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--msg-role) 9%, transparent) 0%,
+      transparent 48%
+    );
 }
 
 .message[data-role='user'] {
@@ -86,8 +108,12 @@ html[data-tone='light'] .message {
   --msg-role: var(--accent);
 }
 
-.message:hover {
-  background-image: linear-gradient(var(--mat-hi), var(--mat-shade));
+.message[data-role] {
+  background-image: var(--msg-wash), linear-gradient(var(--mat-glow), var(--mat-shade));
+}
+
+.message[data-role]:hover {
+  background-image: var(--msg-wash), linear-gradient(var(--mat-hi), var(--mat-shade));
 }
 
 .message-ancestor {
@@ -140,7 +166,6 @@ html[data-tone='light'] .message {
   line-height: calc(var(--u) * 4);
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: color-mix(in oklab, var(--msg-role) 78%, var(--text));
 }
 
 .message-meta {
@@ -261,7 +286,7 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
 /* One rhythm for the whole screen: the children are a column with a single gap,
    so a block has the same space above it whether or not it is the first one, and
    a closed disclosure never leaves a margin behind. */
-.message-body {
+.message .message-body {
   display: flex;
   flex-direction: column;
   gap: var(--msg-screen-pad);
