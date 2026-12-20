@@ -22,10 +22,6 @@
 
 .modal-panel {
   --modal-pad: calc(var(--u) * 6);
-  /* The chassis' one vertical number: a band insets its content by it above and
-     below (see the banded-body block comment). Horizontal insets stay
-     --modal-pad, which is what the panel edges use. */
-  --band-pad: calc(var(--u) * 4);
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -95,7 +91,7 @@
   align-items: center;
   gap: var(--gutter);
   margin: auto calc(-1 * var(--modal-pad)) 0;
-  padding: var(--band-pad) var(--modal-pad);
+  padding: var(--modal-pad);
   background-color: var(--surface-2);
   box-shadow: inset 0 var(--hair-w) 0 var(--hair);
 }
@@ -119,7 +115,7 @@
    the tabs are labels on the head chrome, and the selected one is a plate
    (primitives own its look). */
 .modal-head-tabs {
-  padding-block: var(--band-pad);
+  padding-block: var(--modal-pad);
 }
 
 .tab-bar {
@@ -153,13 +149,12 @@
    collection's verbs), an optional toolbar (search/filter/sort), the list lane,
    an optional foot. Only the lane scrolls.
 
-   ONE vertical rhythm: --band-pad is the air on each side of a groove or a
-   plane edge, and nothing else authors a vertical spacing. Two chrome bands
-   (head → toolbar) have no edge between them, so they share one pad instead of
-   stacking two: the air above the toolbar's field matches the air below it.
-   Every band pulls out to the panel's inner edges and pads back in, so a groove
-   or a plane change runs the full width while the content keeps the modal's one
-   inset.
+   ONE inset: --modal-pad is the air on every side of a band's content, and
+   nothing else authors a vertical spacing. Two chrome bands (head → toolbar)
+   have no edge between them, so they share one pad instead of stacking two: the
+   air above the toolbar's field matches the air below it. Every band pulls out
+   to the panel's inner edges and pads back in, so a groove or a plane change
+   runs the full width while the content keeps the modal's one inset.
 
    Chrome is one field: the shell tints the head and the body once, and every
    chrome band is transparent over that; the lane is the only thing that paints
@@ -171,8 +166,8 @@
 }
 
 /* The body's own inset belongs to the bands: the stack spans the panel, so the
-   head band can be one --band-pad under the title groove and the last band one
-   --band-pad above the floor. */
+   head band can be one --modal-pad under the title groove and the last band one
+   --modal-pad above the floor. */
 .modal-bands-shell > .modal-panel > .modal-body {
   padding-block: 0;
 }
@@ -188,7 +183,6 @@
 .modal-band-toolbar,
 .modal-band-lane,
 .modal-band-foot {
-  /* Horizontal is the panel inset; only the vertical rhythm is --band-pad. */
   margin-inline: calc(-1 * var(--modal-pad));
   padding-inline: var(--modal-pad);
 }
@@ -200,28 +194,28 @@
 }
 
 /* Every band owns its own air, so the stack needs no gaps: a band's content is
-   one --band-pad from anything above it and anything below it. */
+   one --modal-pad from anything above it and anything below it. */
 .modal-band-head,
 .modal-band-toolbar,
 .modal-band-lane,
 .modal-band-foot {
-  padding-block: var(--band-pad);
+  padding-block: var(--modal-pad);
 }
 
 /* The head band already owns the air under itself, and there is no groove
-   between the two: a toolbar that padded its top too would put 32 above its
-   field and 16 below it, against the lane's edge. */
+   between the two: a toolbar that padded its top too would put 48 above its
+   field and 24 below it, against the lane's edge. */
 .modal-band-toolbar {
-  padding-block: 0 var(--band-pad);
+  padding-block: 0 var(--modal-pad);
 }
 
 /* A non-band child of the stack carries the panel edge. */
 .modal-bands > :first-child {
-  padding-top: var(--band-pad);
+  padding-top: var(--modal-pad);
 }
 
 .modal-bands > :last-child {
-  padding-bottom: var(--band-pad);
+  padding-bottom: var(--modal-pad);
 }
 
 .modal-band-head > .rail {
@@ -270,7 +264,7 @@
   overflow-y: auto;
   scrollbar-gutter: auto;
   background-color: var(--surface);
-  padding-block: var(--band-pad);
+  padding-block: var(--modal-pad);
   box-shadow:
     inset 0 var(--hair-w) 0 var(--hair-dark),
     inset 0 calc(var(--hair-w) * 2) 0 var(--hair-lit);

@@ -93,15 +93,12 @@ like the message rail's reasoning toggle.
 
 ---
 
-## 3. Geometry — two numbers
+## 3. Geometry — one number
 
-`--modal-pad` **24** — the panel inset. Title bar padding, band horizontal
-padding, the modal foot's horizontal padding. Horizontal only.
-
-`--band-pad` **16** (`calc(var(--u) * 4)`, on `.modal-panel`) — the chassis'
-one **vertical** number. Every band pads its content 16 above and 16 below, and
-there are no gaps between bands. A band's content therefore always has the same
-air above it as below it, whatever it is next to.
+`--modal-pad` **24** — the panel inset. Head, body, foot and every band pad their
+content by it on all four sides, and there are no gaps between bands. A band's
+content therefore always has the same air above, below and beside it, whatever it
+is next to.
 
 ### Banded chassis (`.modal-bands`)
 
@@ -109,14 +106,14 @@ air above it as below it, whatever it is next to.
 .modal-bands-shell   (modal_shell overlay_class)  tints head + body chrome
   .modal-band-head        rail: the collection's readout and verbs
   .modal-band-toolbar     optional: search / filter / sort  (no vertical padding of its own — the bands around it supply it)
-  .modal-band-lane        the one scrolling plane, full-bleed groove, own 16 padding
+  .modal-band-lane        the one scrolling plane, full-bleed groove, own 24 padding
   .modal-band-foot        optional closing verb plate, right-aligned verbs
 ```
 
 - Bands pull out to the panel's inner edges (`margin-inline: -24; padding-inline:
   24`) so grooves and plane edges run full width while content keeps the inset.
 - The stack has **no gap**; the first and last children carry the panel edge
-  (`.modal-bands > :first-child { padding-top: 16 }` etc.).
+  (`.modal-bands > :first-child { padding-top: 24 }` etc.).
 - **Chrome is one tint.** The shell paints `--ink-1` on the head and the body
   *once*; bands are transparent over it. `--ink-1` is a translucent colour-mix —
   a band that paints it too doubles the layer and steps ~5 RGB lighter exactly
@@ -125,13 +122,12 @@ air above it as below it, whatever it is next to.
   nested modals (provider form inside the banded providers modal, retry modal
   inside that) otherwise inherit `padding-block: 0` and a doubled tint.
 - `.modal-head` is `padding: 24` (title inset equally above and below).
-  `.modal-foot` (a *footed, unbanded* modal) is `padding: 16 24`.
+  `.modal-foot` (a *footed, unbanded* modal) is `padding: 24`.
 - **Tabs live in the head, not in the chassis.** A tabbed modal
   (`.modal-head-tabs`, `head_extra=<tab_bar(...)>`) names two things on one
   faceplate row: the modal by its engraved title, the section by the strip
-  beside it — strip `flex: 1 1 auto`, close key `margin-left: auto`, and band
-  padding (`16`) instead of the head's `24` because the strip is the taller
-  line. The
+  beside it — strip `flex: 1 1 auto`, close key `margin-left: auto`, and the
+  same `24` padding as the head. The
   selection state sits on the overlay (`overlay_attrs`), which is what lets the
   head and the body share `tab`. The strip paints nothing: a tab is a bare
   label and the selected one is the `.chip.active` plate recipe, so the modal
@@ -357,8 +353,8 @@ Deliberately not banded: the stacked forms above (a form is not a collection).
 
 - **Symmetry over cleverness.** A band, a row, a caption gets the same air above
   as below, or it reads as a bug. Mixed 24/12 rhythms were rejected outright.
-- **One inset, one rhythm.** The modal inset is 24 horizontally; the chassis'
-  vertical rhythm is one number. Do not introduce a third.
+- **One inset.** Every modal region pads its content 24 on all four sides. Do
+  not introduce a second number.
 - **Hover and focus targets need margins around their text.** A highlight flush
   with the caption looks cheap.
 - **A caption is a caption.** Same size, weight and colour on every line of a

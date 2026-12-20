@@ -932,7 +932,7 @@ async function measureOffbeat(page) {
     check(
       'editor foot verb closes on the panel inset',
       Math.abs(p.right - mmEditor.footBtn.right - modalPad) < 1 &&
-        Math.abs(p.bottom - mmEditor.footBtn.bottom - 16) < 1,
+        Math.abs(p.bottom - mmEditor.footBtn.bottom - modalPad) < 1,
       `right=${(p.right - mmEditor.footBtn.right).toFixed(1)} bottom=${(p.bottom - mmEditor.footBtn.bottom).toFixed(1)}`,
     );
   }
@@ -953,7 +953,7 @@ async function measureOffbeat(page) {
     const lastBtn = expander.footButtons[expander.footButtons.length - 1];
     check(
       'text expander: foot closes on the panel inset',
-      lastBtn && Math.abs(p.right - lastBtn.right - modalPad) < 1 && Math.abs(p.bottom - lastBtn.bottom - 16) < 1,
+      lastBtn && Math.abs(p.right - lastBtn.right - modalPad) < 1 && Math.abs(p.bottom - lastBtn.bottom - modalPad) < 1,
       lastBtn ? `right=${(p.right - lastBtn.right).toFixed(1)} bottom=${(p.bottom - lastBtn.bottom).toFixed(1)}` : 'no foot verbs',
     );
   }
@@ -1027,14 +1027,14 @@ async function measureOffbeat(page) {
     const lastBtn = m.footButtons[m.footButtons.length - 1];
     check(
       'message editor: foot closes on the panel inset',
-      lastBtn && Math.abs(p.right - lastBtn.right - modalPad) < 1 && Math.abs(p.bottom - lastBtn.bottom - 16) < 1,
+      lastBtn && Math.abs(p.right - lastBtn.right - modalPad) < 1 && Math.abs(p.bottom - lastBtn.bottom - modalPad) < 1,
       lastBtn ? `right=${(p.right - lastBtn.right).toFixed(1)} bottom=${(p.bottom - lastBtn.bottom).toFixed(1)}` : 'no foot verbs',
     );
   }
 
   // ── Banded modal chassis: one vertical rhythm across every list modal ──
   // One number separates a band's content from anything above or below it.
-  const bandPad = 16;
+  const bandPad = modalPad;
   [
     ['characters', mmEntityBands],
     ['personas', mmPersonaBands],
