@@ -537,7 +537,18 @@ async def get_prompt_context(
             if row:
                 persona = dict(row)
 
-    macros = build_base_macros(char_data, persona)
+    model_name = ""
+    active_provider = await crud.get_active_provider(db)
+    if active_provider.get("provider_id"):
+        async with db.execute(
+            "SELECT model FROM providers WHERE id = ?",
+            (active_provider["provider_id"],),
+        ) as cur:
+            row = await cur.fetchone()
+            if row and row["model"]:
+                model_name = row["model"]
+
+    macros = build_base_macros(char_data, persona, model_name)
     macros["_chat_id"] = chat_id
 
     preset_blocks, preset_settings = await crud.get_preset_blocks_and_settings(

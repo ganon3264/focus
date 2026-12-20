@@ -98,7 +98,7 @@ def _resolve_cbs(full_key: str, macros: dict, chat_id: str | None) -> str | None
     return None
 
 
-def build_base_macros(card: dict, persona: dict | None = None) -> dict[str, str]:
+def build_base_macros(card: dict, persona: dict | None = None, model_name: str = "") -> dict[str, str]:
     now = datetime.now(UTC)
 
     hour = now.hour
@@ -114,6 +114,7 @@ def build_base_macros(card: dict, persona: dict | None = None) -> dict[str, str]
     macros = {
         "char": card.get("nickname") or card.get("name", "Assistant"),
         "user": persona["name"] if persona else "User",
+        "model_name": model_name.rsplit("/", 1)[-1],
         "persona": persona["description"] if persona else "",
         "persona_id": persona["id"] if persona else "",
         "description": card.get("description", ""),
@@ -135,6 +136,7 @@ def build_base_macros(card: dict, persona: dict | None = None) -> dict[str, str]
 MACRO_DEFINITIONS: dict[str, dict[str, str]] = {
     "char": {"description": "Character name (or nickname if set)", "source": "character card"},
     "user": {"description": "User/persona name", "source": "persona"},
+    "model_name": {"description": "Active model's name", "source": "system"},
     "persona": {"description": "Persona description text", "source": "persona"},
     "persona_id": {"description": "Persona unique ID", "source": "persona"},
     "description": {"description": "Character description", "source": "character card"},
