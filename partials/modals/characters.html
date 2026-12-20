@@ -7,7 +7,8 @@
   filter_dropdown, search_toolbar, empty_state %}
   <div class="modal-band-head">
     <div class="rail">
-      <span>{{ characters|length }} {{ 'character' if characters|length == 1 else 'characters' }}</span>
+      <span>Characters</span>
+      <span class="row-value">{{ characters|length }}</span>
       <div class="rail-actions flush">
         <form onsubmit="importCharModal(event)">
           <label class="key sm" title="Import character cards" aria-label="Import characters">

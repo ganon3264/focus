@@ -169,7 +169,7 @@ async function chatTrashRendersRowsAndAssetUrls() {
   assertEqual(textOf(rendered[1].querySelector('.row-title')), 'General', 'a nameless chat has a title');
   assertEqual(rendered[1].querySelector('img'), null, 'no image means no img node');
   assertEqual(textOf(rendered[1].querySelector('.avatar')), 'G', 'the avatar initial is used');
-  assertEqual(textOf(countEl), '2 items', 'the count shows how many chats are trashed');
+  assertEqual(textOf(countEl), '2', 'the count shows how many chats are trashed');
 }
 
 async function chatTrashEmptyState() {
@@ -178,7 +178,7 @@ async function chatTrashEmptyState() {
   var empty = h.parseHtmlTree(bodyEl.innerHTML).querySelector('.empty');
   assert(!!empty, 'an empty trash renders the empty state');
   assertEqual(textOf(empty), 'Trash is empty.', 'the empty state says the trash is empty');
-  assertEqual(textOf(countEl), 'Trash', 'the count falls back to Trash');
+  assertEqual(textOf(countEl), '0', 'an empty trash counts zero');
   assertEqual(openedModals[openedModals.length - 1], 'modal-trash', 'the modal still opens');
 }
 

@@ -5,7 +5,8 @@
   filter_dropdown, search_toolbar, empty_state %}
   <div class="modal-band-head">
     <div class="rail">
-      <span>{{ personas|length }} {{ 'persona' if personas|length == 1 else 'personas' }}</span>
+      <span>Personas</span>
+      <span class="row-value">{{ personas|length }}</span>
       <div class="rail-actions flush">
         <button
           type="button"

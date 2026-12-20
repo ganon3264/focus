@@ -1021,10 +1021,83 @@
 }
 
 /* ── Itemizer ─────────────────────────────────────────────────────────────
-   A token readout over the outbound prompt. The readout is a band rail, the
-   messages are the lane; each message expands to its parts. */
+   The prompt breakdown: a summary of where the tokens go by role, then the
+   message sequence. Each message expands to its parts; reasoning keeps its own
+   disclosure inside the body. */
 .itemizer-readout {
   color: var(--accent);
+}
+
+.itemizer-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--modal-pad);
+}
+
+.itemizer-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u);
+  padding: var(--gutter);
+}
+
+.itemizer-role-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gutter);
+  min-height: var(--control-h-sm);
+}
+
+.itemizer-role {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--u);
+  flex: none;
+  min-width: calc(var(--u) * 20);
+}
+
+.itemizer-role-pill {
+  flex: none;
+  width: calc(var(--u) * 2);
+  height: calc(var(--u) * 5);
+  border-radius: var(--radius-control);
+  background-color: var(--role-ink, var(--accent));
+  box-shadow:
+    inset 0 var(--hair-w) 0 color-mix(in srgb, white 18%, transparent),
+    inset 0 calc(-1 * var(--hair-w)) 0 color-mix(in srgb, black 35%, transparent);
+}
+
+.itemizer-role.role-user,
+.itemizer-role-pill.role-user { --role-ink: var(--role-user); }
+.itemizer-role.role-assistant,
+.itemizer-role-pill.role-assistant { --role-ink: var(--role-assistant); }
+.itemizer-role.role-tool,
+.itemizer-role-pill.role-tool { --role-ink: var(--text-faint); }
+
+.itemizer-role-name {
+  color: var(--text-muted);
+}
+
+.itemizer-row > .itemizer-role-name {
+  min-width: calc(var(--u) * 20);
+}
+
+.itemizer-role-row > .meter {
+  flex: 1 1 auto;
+}
+
+.meter-seg.itemizer-role-seg.role-user { --seg: var(--role-user); }
+.meter-seg.itemizer-role-seg.role-assistant { --seg: var(--role-assistant); }
+.meter-seg.itemizer-role-seg.role-tool { --seg: var(--text-faint); }
+
+.itemizer-role-row > .itemizer-role-tokens {
+  flex: 0 0 calc(var(--u) * 18);
+  justify-content: flex-end;
+}
+
+.itemizer-role-row > .itemizer-role-share {
+  flex: 0 0 calc(var(--u) * 10);
+  justify-content: flex-end;
 }
 
 .itemizer-list {
@@ -1036,6 +1109,28 @@
   display: flex;
   flex-direction: column;
   flex: none;
+}
+
+.itemizer-row {
+  cursor: pointer;
+}
+
+.itemizer-preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 400;
+}
+
+.itemizer-row > .itemizer-tokens {
+  flex: none;
+  min-width: calc(var(--u) * 16);
+  text-align: right;
+}
+
+.itemizer-row > .itemizer-share {
+  flex: none;
+  min-width: calc(var(--u) * 10);
+  justify-content: flex-end;
 }
 
 .itemizer-body {
@@ -1055,17 +1150,14 @@
   overflow-wrap: anywhere;
 }
 
-.itemizer-part {
-  align-self: flex-start;
-  max-width: 100%;
+.itemizer-reasoning {
+  color: var(--text-muted);
 }
 
-.itemizer-reasoning {
+.itemizer-part {
   display: flex;
-  flex-direction: column;
-  gap: var(--u);
-  padding-left: var(--gutter);
-  box-shadow: inset calc(var(--hair-w) * 2) 0 0 var(--hair);
+  align-items: center;
+  gap: var(--gutter);
 }
 
 /* ── Regex scripts ────────────────────────────────────────────────────────
@@ -1372,7 +1464,7 @@
   gap: var(--gutter);
 }
 
-.usage-meter {
+.meter {
   position: relative;
   display: block;
   flex: none;
@@ -1385,7 +1477,7 @@
     inset 0 0 0 var(--hair-w) var(--hair-strong);
 }
 
-.usage-fill {
+.meter-fill {
   position: absolute;
   inset: 0 auto 0 0;
   display: flex;
@@ -1397,7 +1489,7 @@
 
 /* The lit hairline and the shade ride an overlay, not the fill's own box: an
    inset shadow paints under children, and the segments are opaque. */
-.usage-fill::after {
+.meter-fill::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -1408,7 +1500,7 @@
     inset 0 calc(-1 * var(--hair-w)) 0 color-mix(in srgb, black 35%, transparent);
 }
 
-.usage-seg {
+.meter-seg {
   flex: var(--seg-grow, 1) 0 0;
   min-width: 2px;
   background-color: var(--seg, var(--accent));
@@ -1419,9 +1511,9 @@
   );
 }
 
-.usage-seg:nth-child(6n+1) { --seg: var(--series-1); }
-.usage-seg:nth-child(6n+2) { --seg: var(--series-2); }
-.usage-seg:nth-child(6n+3) { --seg: var(--series-3); }
-.usage-seg:nth-child(6n+4) { --seg: var(--series-4); }
-.usage-seg:nth-child(6n+5) { --seg: var(--series-5); }
-.usage-seg:nth-child(6n+6) { --seg: var(--series-6); }
+.meter-seg:nth-child(6n+1) { --seg: var(--series-1); }
+.meter-seg:nth-child(6n+2) { --seg: var(--series-2); }
+.meter-seg:nth-child(6n+3) { --seg: var(--series-3); }
+.meter-seg:nth-child(6n+4) { --seg: var(--series-4); }
+.meter-seg:nth-child(6n+5) { --seg: var(--series-5); }
+.meter-seg:nth-child(6n+6) { --seg: var(--series-6); }

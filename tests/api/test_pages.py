@@ -414,7 +414,7 @@ class TestModalPartials:
 
         resp = await client.get("/partials/secrets")
         assert resp.status_code == 200
-        assert "2 saved keys" in resp.text
+        assert 'data-ui="secret-count">2<' in resp.text
         assert "sk_long" in resp.text
         assert "abcd...wxyz" in resp.text
         # The value never reaches the page: only the masked preview does.
@@ -433,7 +433,7 @@ class TestModalPartials:
     async def test_secrets_partial_empty_library_has_no_rows(self, client):
         resp = await client.get("/partials/secrets")
         assert resp.status_code == 200
-        assert "0 saved keys" in resp.text
+        assert 'data-ui="secret-count">0<' in resp.text
         assert "No saved keys yet." in resp.text
         assert "secret-row" not in resp.text
 

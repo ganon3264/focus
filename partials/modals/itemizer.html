@@ -2,46 +2,83 @@
 <div x-data="itemizerModal()" @itemizer-open.window="load()" class="modal-bands">
   <div class="modal-band-head">
     <div class="rail">
-      <span>Prompt</span>
+      <span>Messages</span>
+      <span class="row-value" x-text="messages.length"></span>
       {{ hint_tooltip('Estimated prompt tokens using o200k_base; the provider tokenizer may differ.') }}
       <div class="rail-actions flush">
         <span class="row-label">tokens</span>
-        <span class="row-value itemizer-readout" x-text="totalTokens">…</span>
+        <span class="row-value itemizer-readout" x-text="formatTokens(totalTokens)">…</span>
         {{ reload_key('load()', 'loading', 'Refresh') }}
       </div>
     </div>
   </div>
 
-  <div class="modal-band-lane itemizer-list">
+  <div class="modal-band-lane">
     {{ empty_state('Generating estimate...', attrs='x-show="loading && messages.length === 0"') }}
+    {{ empty_state('No messages in this prompt.', attrs='x-show="!loading && messages.length === 0"') }}
 
-    <template x-for="(msg, i) in messages" :key="i">
-      <div x-data="{ expanded: false }" class="itemizer-item">
-        <div class="row" :class="'role-' + msg.role" @click="expanded = !expanded">
-          <span class="caret-mark" :class="expanded ? 'caret-open' : ''"></span>
-          <span class="row-title" x-text="msg.role"></span>
-          <span class="row-meta" x-text="msg.tokens + ' tk'"></span>
+    <template x-if="messages.length">
+      <div class="itemizer-content">
+        <div class="itemizer-summary well">
+          <template x-for="role in roleBreakdown" :key="role.role">
+            <div class="itemizer-role-row">
+              <span class="itemizer-role" :class="'role-' + role.role">
+                <span class="itemizer-role-pill" aria-hidden="true"></span>
+                <span class="row-label itemizer-role-name" x-text="role.role"></span>
+              </span>
+              <span class="meter" aria-hidden="true">
+                <span class="meter-fill" :style="'--share: ' + role.share + '%'">
+                  <span class="meter-seg itemizer-role-seg" :class="'role-' + role.role"></span>
+                </span>
+              </span>
+              <span class="row-meta itemizer-role-tokens" x-text="formatTokens(role.tokens) + ' tk'"></span>
+              <span class="row-meta itemizer-role-share" x-text="role.share.toFixed(1) + '%'"></span>
+            </div>
+          </template>
         </div>
 
-        <div x-show="expanded" x-collapse>
-          <div class="itemizer-body well">
-            <template x-for="(part, j) in msg.parts" :key="j">
-              <div
-                x-show="part.type !== 'reasoning'"
-                :class="part.type !== 'text' ? 'tag itemizer-part' : 'itemizer-text'"
-                x-text="part.type !== 'text' ? part.text + ' (' + part.tokens + ' tk)' : part.text"
-              ></div>
-            </template>
-            <template x-for="(part, j) in msg.parts" :key="'r'+j">
-              <div x-show="part.type === 'reasoning'" x-data="{ rOpen: false }" class="itemizer-reasoning">
-                <div class="link" @click="rOpen = !rOpen">
-                  <span class="caret-mark" :class="rOpen ? 'caret-open' : ''"></span>
-                  <span x-text="'reasoning (' + part.tokens + ' tk)'"></span>
+        <div class="itemizer-list">
+            <template x-for="(msg, i) in messages" :key="i">
+              <div class="itemizer-item" x-data="{ expanded: false }">
+                <div
+                  class="row itemizer-row"
+                  role="button"
+                  tabindex="0"
+                  :aria-expanded="expanded ? 'true' : 'false'"
+                  @click="expanded = !expanded"
+                  @keydown.enter.prevent="expanded = !expanded"
+                  @keydown.space.prevent="expanded = !expanded"
+                >
+                  <span class="itemizer-role-pill" :class="'role-' + msg.role" aria-hidden="true"></span>
+                  <span class="caret-mark" :class="expanded ? 'caret-open' : ''"></span>
+                  <span class="row-label itemizer-role-name" x-text="msg.role"></span>
+                  <span class="row-title itemizer-preview" x-text="preview(msg)"></span>
+                  <span class="row-value itemizer-tokens" x-text="formatTokens(msg.tokens) + ' tk'"></span>
+                  <span class="row-meta itemizer-share" x-text="shareLabel(msg.tokens)"></span>
                 </div>
-                <div x-show="rOpen" x-collapse class="note itemizer-text" x-text="part.text"></div>
+                <div x-show="expanded" x-collapse>
+                  <div class="itemizer-body well">
+                    <template x-for="(part, j) in msg.parts" :key="j">
+                      <div class="itemizer-part-root">
+                        <details x-show="part.type === 'reasoning'" class="disclosure">
+                          <summary>
+                            <span class="caret-mark reasoning-chevron" aria-hidden="true"></span>
+                            <span class="disclosure-title">Reasoning</span>
+                            <span class="disclosure-meta" x-text="formatTokens(part.tokens) + ' tk'"></span>
+                          </summary>
+                          <div class="disclosure-body itemizer-text itemizer-reasoning" x-text="part.text"></div>
+                        </details>
+                        <div x-show="part.type === 'text'" class="itemizer-text" x-text="part.text"></div>
+                        <div x-show="part.type !== 'text' && part.type !== 'reasoning'" class="itemizer-part">
+                          <span class="tag" x-text="part.type"></span>
+                          <span class="row-meta" x-text="formatTokens(part.tokens) + ' tk'"></span>
+                        </div>
+                      </div>
+                    </template>
+                  </div>
+                </div>
               </div>
             </template>
-          </div>
         </div>
       </div>
     </template>
@@ -55,6 +92,48 @@
       messages: [],
       totalTokens: 0,
 
+      formatTokens(n) {
+        return (Number(n) || 0).toLocaleString('en-US');
+      },
+
+      shareValue(tokens) {
+        return this.totalTokens ? (tokens / this.totalTokens) * 100 : 0;
+      },
+
+      shareLabel(tokens) {
+        return this.shareValue(tokens).toFixed(1) + '%';
+      },
+
+      get roleBreakdown() {
+        const totals = {};
+        for (const msg of this.messages) totals[msg.role] = (totals[msg.role] || 0) + msg.tokens;
+        const order = ['system', 'user', 'assistant', 'tool'];
+        return Object.keys(totals)
+          .sort((a, b) => {
+            const ai = order.indexOf(a);
+            const bi = order.indexOf(b);
+            return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+          })
+          .map((role) => ({
+            role,
+            tokens: totals[role],
+            share: Math.round(this.shareValue(totals[role]) * 10) / 10,
+          }));
+      },
+
+      preview(msg) {
+        const parts = msg.parts || [];
+        const text = parts
+          .filter((p) => p.type === 'text' && p.text)
+          .map((p) => p.text)
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (text) return text;
+        const first = parts[0];
+        return first ? '[' + first.type + ']' : '—';
+      },
+
       async load() {
         const chatId = window.location.pathname.split('/').pop();
         if (!chatId || chatId === 'chat') return;
@@ -67,7 +146,7 @@
               ? document.getElementById('chat-input').value
               : '',
             attachment_ids: [],
-            regenerate: false, // default estimate
+            regenerate: false,
           };
 
           const res = await fetch('/api/itemize', { // raw: slow token estimate

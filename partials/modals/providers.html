@@ -3,7 +3,8 @@
 <div class="modal-bands">
   <div class="modal-band-head">
     <div class="rail">
-      <span>{{ providers|length }} {{ 'provider' if providers|length == 1 else 'providers' }}</span>
+      <span>Providers</span>
+      <span class="row-value">{{ providers|length }}</span>
       <div class="rail-actions flush">
         {{ sort_dropdown(providers_sort, 'sortProviders', 'focus_providers_sort') }}
         <button type="button" class="btn sm" onclick="openSecretsManager()">{{ icon_key(14) }} Keys</button>
@@ -51,7 +52,8 @@
 <div class="modal-bands">
   <div class="modal-band-head">
     <div class="rail">
-      <span x-text="filtered.length + ' ' + (filtered.length === 1 ? 'model' : 'models')"></span>
+      <span>Models</span>
+      <span class="row-value" x-text="filtered.length"></span>
       <div class="rail-actions flush">
         <button type="button" class="key sm" data-action="actionRefreshModels" aria-label="Refresh model list" title="Refresh models" :disabled="loading">{{ icon_refresh(14) }}</button>
       </div>

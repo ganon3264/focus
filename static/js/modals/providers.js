@@ -1045,7 +1045,7 @@ function _getProviderKeys(prefix) {
 
 function _renderProviderKeys(prefix, refs) {
   const count = document.getElementById(prefix + '-key-count');
-  if (count) count.textContent = refs.length === 1 ? '1 key' : refs.length + ' keys';
+  if (count) count.textContent = String(refs.length);
   const container = document.getElementById(prefix + '-key-list');
   if (!container) return;
   container.innerHTML = '';

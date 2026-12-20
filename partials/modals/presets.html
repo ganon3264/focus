@@ -6,7 +6,8 @@
 <div class="modal-bands">
   <div class="modal-band-head">
     <div class="rail">
-      <span>{{ presets|length }} {{ 'preset' if presets|length == 1 else 'presets' }}</span>
+      <span>Presets</span>
+      <span class="row-value">{{ presets|length }}</span>
       <div class="rail-actions flush">
         <form onsubmit="importPreset(event)">
           <label class="key sm" title="Import a preset" aria-label="Import preset">

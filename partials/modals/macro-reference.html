@@ -23,7 +23,8 @@
     <div class="rail">
       <span>Available syntax</span>
       <div class="rail-actions flush">
-        <span class="row-meta" data-ui="macro-count" x-text="matchCount + ' / ' + totalCount"></span>
+        <span class="row-label">shown</span>
+        <span class="row-value" data-ui="macro-count" x-text="matchCount + ' / ' + totalCount"></span>
       </div>
     </div>
   </div>
@@ -36,7 +37,10 @@
     <div class="macro-group" data-ui="macro-group" x-show="filteredMacros.length > 0" x-cloak>
       <div class="rail">
         <span>Built-in macros</span>
-        <span class="rail-actions flush row-meta" x-text="filteredMacros.length + ' / ' + macros.length"></span>
+        <div class="rail-actions flush">
+          <span class="row-label">shown</span>
+          <span class="row-value" x-text="filteredMacros.length + ' / ' + macros.length"></span>
+        </div>
       </div>
       <div class="macro-list" data-ui="macro-list">
         <template x-for="item in filteredMacros" :key="item.syntax">
@@ -48,7 +52,10 @@
     <div class="macro-group" data-ui="token-group" x-show="filteredTokens.length > 0" x-cloak>
       <div class="rail">
         <span>Special tokens</span>
-        <span class="rail-actions flush row-meta" x-text="filteredTokens.length + ' / ' + tokens.length"></span>
+        <div class="rail-actions flush">
+          <span class="row-label">shown</span>
+          <span class="row-value" x-text="filteredTokens.length + ' / ' + tokens.length"></span>
+        </div>
       </div>
       <div class="macro-list" data-ui="token-list">
         <template x-for="item in filteredTokens" :key="item.syntax">

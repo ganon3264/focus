@@ -20,14 +20,14 @@
 
   function syncReadout() {
     if (!readout) return;
-    var node = lane.querySelector('[data-search-count]');
-    var n = node ? parseInt(node.getAttribute('data-search-count'), 10) || 0 : 0;
-    if (!n) {
-      readout.textContent = 'Messages';
+    if (!field.value.trim()) {
+      readout.textContent = '';
       return;
     }
-    var max = parseInt(node.getAttribute('data-search-max'), 10) || 0;
-    readout.textContent = n + (max && n >= max ? '+' : '') + (n === 1 ? ' result' : ' results');
+    var node = lane.querySelector('[data-search-count]');
+    var n = node ? parseInt(node.getAttribute('data-search-count'), 10) || 0 : 0;
+    var max = parseInt(node && node.getAttribute('data-search-max'), 10) || 0;
+    readout.textContent = n + (max && n >= max ? '+' : '');
   }
 
   function reset() {

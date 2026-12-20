@@ -2,10 +2,8 @@
   <div class="modal-band-head">
     <div class="rail">
       <span>Blocks</span>
+      <span class="row-value" data-ui="arranger-count">{{ (preset_blocks | default([])) | length }}</span>
       {{ hint_tooltip('Arrange the blocks that make up your preset. Sentinel blocks fill from the active character or persona.') }}
-      <div class="rail-actions flush">
-        <span class="row-meta" data-ui="arranger-count">{{ (preset_blocks | default([])) | length }}</span>
-      </div>
     </div>
   </div>
 

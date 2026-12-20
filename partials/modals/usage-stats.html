@@ -69,11 +69,11 @@
             <span class="row-value">{{ model.cost }}</span>
           </span>
         </span>
-        <span class="usage-meter" aria-hidden="true">
-          <span class="usage-fill" style="--share: {{ model.share }}%">
+        <span class="meter" aria-hidden="true">
+          <span class="meter-fill" style="--share: {{ model.share }}%">
             {% for part in model.providers %}
             <span
-              class="usage-seg"
+              class="meter-seg"
               data-ui="usage-seg"
               style="--seg-grow: {{ part.tokens }}"
               data-hint="{{ part.provider or '—' }}<br>{{ part.tokens_label }} tokens · {{ part.share_label }}<br>{{ part.cost }}"

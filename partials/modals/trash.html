@@ -4,7 +4,10 @@ z_index='var(--z-overlay)', overlay_class='modal-bands-shell',
 overlay_attrs='aria-label="Trash"') %}
 <div class="modal-bands">
   <div class="modal-band-head">
-    <div class="rail"><span data-ui="trash-count">Trash</span></div>
+    <div class="rail">
+      <span>Trash</span>
+      <span class="row-value" data-ui="trash-count"></span>
+    </div>
   </div>
   <div class="modal-band-lane" id="modal-trash-body"></div>
 </div>

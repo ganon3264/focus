@@ -46,12 +46,7 @@
         : items.map(function (item) { return trashRowHtml(item, cfg); }).join('');
     }
     var count = document.querySelector('#modal-trash [data-ui="trash-count"]');
-    if (count) {
-      count.textContent =
-        items.length === 0
-          ? 'Trash'
-          : items.length + (items.length === 1 ? ' item' : ' items');
-    }
+    if (count) count.textContent = String(items.length);
   }
 
   window.setupTrashModal = function (cfg) {

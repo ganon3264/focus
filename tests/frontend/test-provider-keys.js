@@ -71,7 +71,7 @@ function submittedKeys() {
   addProviderKey(PREFIX, 'SECRET:alpha');
   assertEqual(rows().length, 1, 'adding a key renders one row');
   assertEqual(rowLabels()[0], 'Saved Key: alpha', 'a saved key is named by its secret');
-  assertEqual(keyCount.textContent, '1 key', 'the rail counts one key');
+  assertEqual(keyCount.textContent, '1', 'the rail counts one key');
   assertDeepEqual(submittedKeys(), ['SECRET:alpha'], 'the form submits the key ref');
   assertEqual(legacyInput.value, 'SECRET:alpha', 'the first key is mirrored into the legacy field');
 })();
@@ -83,7 +83,7 @@ function submittedKeys() {
   assertDeepEqual(rowLabels(), ['Saved Key: alpha', 'Saved Key: beta'],
     'keys keep the order they were added in, without duplicates');
   assertEqual(rows().length, 2, 'the duplicate does not add a row');
-  assertEqual(keyCount.textContent, '2 keys', 'the rail counts both keys');
+  assertEqual(keyCount.textContent, '2', 'the rail counts both keys');
 })();
 
 // ── a raw key is masked in its row ──
@@ -101,7 +101,7 @@ function submittedKeys() {
   assertDeepEqual(rowLabels(), ['Saved Key: alpha', 'Raw Key (hidden)'],
     'removing a key drops exactly that row');
   assertDeepEqual(submittedKeys(), ['SECRET:alpha', 'sk-raw-value'], 'the form submits the rest');
-  assertEqual(keyCount.textContent, '2 keys', 'the rail follows the removal');
+  assertEqual(keyCount.textContent, '2', 'the rail follows the removal');
 })();
 
 (function () {
@@ -116,7 +116,7 @@ function submittedKeys() {
   assertEqual(rows().length, 0, 'no rows remain');
   assertDeepEqual(submittedKeys(), [], 'the form submits no keys');
   assertEqual(legacyInput.value, '', 'the legacy field is cleared');
-  assertEqual(keyCount.textContent, '0 keys', 'the rail counts zero keys');
+  assertEqual(keyCount.textContent, '0', 'the rail counts zero keys');
   assert(!!keyList.querySelector('.provider-keys-empty'), 'the empty hint is shown');
 })();
 
