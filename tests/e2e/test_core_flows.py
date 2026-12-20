@@ -152,8 +152,8 @@ async def test_add_provider_points_at_the_upstream(page, app, llm, db):
 
     await row.click()
     await close_modal(page, "modal-providers")
-    await expect(page.locator("#status-provider")).to_have_text(name)
-    await expect(page.locator("#status-provider")).to_have_attribute("title", f"{name} · openai_compat")
+    await expect(page.locator("#status-provider")).to_have_text("OpenAI Compatible")
+    await expect(page.locator("#status-provider")).to_have_attribute("title", "OpenAI Compatible")
     await expect(page.locator("#status-model")).to_have_text("fake-model")
     assert page.js_errors == []
 
@@ -174,7 +174,7 @@ async def test_chat_round_trip(page, app, llm, db):
     await describe_persona(page, app, "A traveller with a full water skin.")
 
     await start_chat_with(page, app, character, provider)
-    await expect(page.locator("#status-provider")).to_have_text(provider)
+    await expect(page.locator("#status-provider")).to_have_text("OpenAI Compatible")
 
     await page.locator("#chat-input").fill("Hello there")
     await page.locator("#send-btn").click()

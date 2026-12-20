@@ -67,9 +67,12 @@ function updateStatusPanel() {
     providerEl.title = 'None';
     modelEl.title = 'None';
   } else if (provider) {
-    providerEl.textContent = provider.name;
+    const label = window.ProviderSchema
+      ? ProviderSchema.typeLabel(provider.type)
+      : provider.type;
+    providerEl.textContent = label;
     modelEl.textContent = provider.model || 'Unknown';
-    providerEl.title = provider.name + ' · ' + provider.type;
+    providerEl.title = label;
     modelEl.title = provider.model || 'Unknown';
   } else {
     providerEl.textContent = 'Unknown';

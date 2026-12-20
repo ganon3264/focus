@@ -81,6 +81,8 @@ global.StateManager = {
   getAll: function () { return { character_id: null, persona_id: null, preset_id: null }; },
 };
 global.ProviderStore || eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'core', 'provider-store.js'), 'utf8'));
+global.PROVIDER_SCHEMA = { types: { openai_compat: { label: 'OpenAI Compatible' } } };
+eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'core', 'provider-schema.js'), 'utf8'));
 ProviderStore.init([
   { id: 'prov1', name: 'My Provider', type: 'openai_compat', model: 'gpt-4' },
 ]);
@@ -93,8 +95,8 @@ eval(src + '\nwindow.updateStatusPanel=updateStatusPanel;window.updateCacheTimer
 // ── updateStatusPanel shows provider info ──
 (function () {
   window.updateStatusPanel();
-  assertEqual(statusProvider.textContent, 'My Provider', 'provider name displayed');
-  assertEqual(statusProvider.title, 'My Provider · openai_compat', 'provider title carries the type');
+  assertEqual(statusProvider.textContent, 'OpenAI Compatible', 'provider type label displayed');
+  assertEqual(statusProvider.title, 'OpenAI Compatible', 'provider title matches the label');
   assertEqual(statusModel.textContent, 'gpt-4', 'model displayed');
 })();
 
@@ -161,6 +163,17 @@ eval(src + '\nwindow.updateStatusPanel=updateStatusPanel;window.updateCacheTimer
 
   window.updateStatusPanel();
   assertEqual(statusProvider.textContent, 'Unknown', 'missing provider: shows Unknown');
+  global.StateManager.get = oldGet;
+})();
+
+// ── unregistered provider type falls back to the raw slug ──
+(function () {
+  var oldGet = global.StateManager.get;
+  global.StateManager.get = function () { return 'prov-custom'; };
+  ProviderStore.init([{ id: 'prov-custom', name: 'Custom', type: 'some_backend', model: 'm' }]);
+  window.updateStatusPanel();
+  assertEqual(statusProvider.textContent, 'some_backend', 'unknown type falls back to slug');
+  ProviderStore.init([{ id: 'prov1', name: 'My Provider', type: 'openai_compat', model: 'gpt-4' }]);
   global.StateManager.get = oldGet;
 })();
 

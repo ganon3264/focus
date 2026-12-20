@@ -47,6 +47,10 @@
     return out;
   }
 
+  function typeLabel(providerType) {
+    return typeSchema(providerType).label || providerType || '';
+  }
+
   function capabilities(providerType) {
     return typeSchema(providerType).capabilities || {};
   }
@@ -74,6 +78,7 @@
     getSamplerDefaults: getSamplerDefaults,
     getSamplerEffortOptions: getSamplerEffortOptions,
     buildSamplers: buildSamplers,
+    typeLabel: typeLabel,
     capabilities: capabilities,
     formConfig: formConfig,
     fieldVisible: fieldVisible,

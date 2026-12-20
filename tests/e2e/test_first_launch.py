@@ -67,7 +67,7 @@ async def test_setup_checklist_tracks_what_the_user_just_did(page, fresh_app):
     await page.locator("#model-text-prov-form").fill("fake-model")
     await page.locator("#prov-form-submit-btn").click()
     await expect(step(page, "provider")).to_contain_text("Done")
-    await expect(page.locator("#status-provider")).to_have_text("First Provider")
+    await expect(page.locator("#status-provider")).to_have_text("OpenAI Compatible")
     await expect(checklist).to_contain_text("2/3")
     await page.keyboard.press("Escape")
 
