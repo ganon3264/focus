@@ -143,12 +143,20 @@ async function measureModal(page) {
     // A nested modal (retry, block edit) ships its own foot; only the one that
     // belongs to this panel counts.
     const foot = [...panel.querySelectorAll('.modal-foot')].find((f) => f.closest('.modal-panel') === panel);
+    const bodyCS = getComputedStyle(body);
+    const footCS = foot ? getComputedStyle(foot) : null;
+    const close = panel.querySelector(':scope > .modal-head > .key');
     return {
       panel: rect(panel),
       head: rect(head),
       title: rect(panel.querySelector('.modal-title')),
+      close: close ? rect(close) : null,
       body: rect(body),
-      bodyPad: getComputedStyle(body).paddingTop,
+      bodyPad: bodyCS.paddingTop,
+      bodyPadding: { top: bodyCS.paddingTop, right: bodyCS.paddingRight, bottom: bodyCS.paddingBottom, left: bodyCS.paddingLeft },
+      bodyKid: body.firstElementChild ? rect(body.firstElementChild) : null,
+      hasBands: !!panel.querySelector('.modal-bands'),
+      banded: !!panel.parentElement.classList.contains('modal-bands-shell'),
       firstKid: body.firstElementChild ? rect(body.firstElementChild) : null,
       entityRows: [...panel.querySelectorAll('.entity-row')].map(rect),
       entityAvatars: [...panel.querySelectorAll('.entity-row > .avatar')].map(rect),
@@ -162,7 +170,10 @@ async function measureModal(page) {
         return { field: rect(f), ctrl: rect(c) };
       }).filter(Boolean),
       foot: foot ? rect(foot) : null,
-      footButtons: foot ? [...foot.querySelectorAll('.btn, .key')].map(rect) : [],
+      footPadding: footCS
+        ? { top: footCS.paddingTop, right: footCS.paddingRight, bottom: footCS.paddingBottom, left: footCS.paddingLeft }
+        : null,
+      footButtons: foot ? [...foot.querySelectorAll('.btn, .key')].filter((b) => b.getBoundingClientRect().width > 0).map(rect) : [],
     };
   });
 }
@@ -404,7 +415,7 @@ async function measureBands(page) {
     // the chassis to measure.
     const scope = [...body.querySelectorAll('.modal-tabs > .modal-tab')].find(laidOut) || body;
     const container = scope.querySelector('.modal-bands');
-    const bands = container ? [...container.children] : [];
+    const bands = container ? [...container.children].filter((el) => !el.classList.contains('modal-foot')) : [];
     const rail = scope.querySelector('.modal-band-head .rail');
     const lane = scope.querySelector('.modal-band-lane');
     const foot = scope.querySelector('.modal-band-foot');
@@ -429,7 +440,7 @@ async function measureBands(page) {
     const footButtons = foot
       ? [...foot.querySelectorAll('.btn, .key')].filter((e) => e.getBoundingClientRect().width > 0)
       : [];
-    const modalFoot = panel.querySelector(':scope > .modal-foot');
+    const modalFoot = [...panel.querySelectorAll('.modal-foot')].find((f) => f.closest('.modal-panel') === panel);
     return {
       panel: rect(panel),
       head: rect(head),
@@ -603,6 +614,211 @@ async function measureOffbeat(page) {
   await sweep('themes');
   const mmTheme = await measureBands(page);
   const mmThemeBoard = await measureTheme(page);
+
+  // ── Every remaining overlay surface ─────────────────────────────────────
+  // The sweep above covers the main collection and form modals. These are the
+  // smaller dialogs, nested layers, alternate tabs and floating feedback; they
+  // share the chassis, so their geometry gets ruled too.
+  const extraModals = [];
+  const extraBands = [];
+  const closeEveryModal = async () => {
+    await page.evaluate(() => {
+      const open = [...document.querySelectorAll('.modal-overlay')].filter((e) => !e.classList.contains('hidden'));
+      open.reverse().forEach((e) => {
+        if (window.ModalController && window.ModalController.isOpen(e.id)) {
+          window.closeModal(e.id, { discard: true });
+        } else {
+          e.classList.add('hidden');
+        }
+      });
+      if (window.hideAllToasts) window.hideAllToasts();
+      if (window.hideHint) window.hideHint();
+    });
+    await page.waitForTimeout(150);
+  };
+  const sweepExtraModal = async (name, id, setup) => {
+    await closeEveryModal();
+    if (setup) await setup();
+    else await page.evaluate((modalId) => window.openModal(modalId), id);
+    await page.waitForTimeout(500);
+    await sweep(name);
+    const rec = await measureModal(page);
+    extraModals.push([name, rec]);
+    if (rec && rec.hasBands) {
+      const bands = await measureBands(page);
+      if (bands) extraBands.push([name, bands]);
+    }
+  };
+  const openProvidersThen = (targetId) => async () => {
+    await page.evaluate(() => window.openModal('modal-providers'));
+    await page.waitForTimeout(900);
+    await page.evaluate((target) => {
+      if (target === 'modal-provider-retry') window.openModal('modal-provider-create');
+      window.openModal(target);
+    }, targetId);
+    await page.waitForTimeout(300);
+  };
+
+  for (const [name, id] of [
+    ['confirm', 'global-confirm-modal'],
+    ['export', 'modal-export'],
+    ['entity-select', 'modal-entity-select'],
+    ['summary', 'modal-summary'],
+    ['message-usage', 'modal-message-usage'],
+    ['preset-name', 'modal-preset-name'],
+    ['block-edit', 'block-edit-modal'],
+    ['summary-settings', 'modal-summary-settings'],
+    ['var-edit', 'var-edit-modal'],
+    ['secret-new', 'modal-secret-new'],
+    ['theme-new', 'modal-theme-new'],
+    ['crop', 'crop-modal'],
+    ['macro-reference', 'macro-help-modal'],
+    ['chat-search', 'modal-chat-search'],
+    ['trash', 'modal-trash'],
+    ['option-picker', 'modal-select-option'],
+  ]) {
+    const setup = id === 'modal-secret-new' ? openProvidersThen(id) : null;
+    await sweepExtraModal(name, id, setup);
+  }
+  await sweepExtraModal('provider-retry', 'modal-provider-retry', openProvidersThen('modal-provider-retry'));
+  await sweepExtraModal('char-card-fields', 'modal-char-card-fields', async () => {
+    await page.evaluate(() => window.openModal('modal-characters'));
+    await page.waitForTimeout(900);
+    await page.locator('#char-modal-grid .entity-row [aria-label="Edit character"]').first().click();
+    await page.waitForTimeout(700);
+    await page.evaluate(() => window.openModal('modal-char-card-fields'));
+  });
+  await sweepExtraModal('char-blocks', 'modal-char-blocks', async () => {
+    const charId = await page.evaluate(async () => {
+      const res = await fetch('/api/characters');
+      if (!res.ok) return '';
+      const list = await res.json();
+      return Array.isArray(list) && list[0] ? list[0].id : '';
+    });
+    await page.evaluate((id) => {
+      const m = document.getElementById('modal-char-blocks');
+      if (m) m.dataset.charId = id;
+      window.openModal('modal-char-blocks');
+    }, charId);
+    await page.waitForTimeout(700);
+  });
+
+  // System + sampler tabs: every visible chassis, not just the default tab.
+  await closeEveryModal();
+  await page.evaluate(() => window.openModal('modal-system'));
+  await page.waitForTimeout(1200);
+  for (const label of ['Preferences', 'Tools', 'Extensions', 'Regex', 'Backups', 'Usage']) {
+    await page.locator('#modal-system .tab', { hasText: label }).click();
+    await page.waitForTimeout(350);
+    await sweep('system:' + label);
+    extraBands.push(['system:' + label, await measureBands(page)]);
+  }
+  await closeEveryModal();
+  await page.evaluate(() => window.openModal('modal-sampler'));
+  await page.waitForTimeout(900);
+  for (const label of ['Standard', 'Advanced', 'Custom Body']) {
+    await page.locator('#modal-sampler .tab', { hasText: label }).click();
+    await page.waitForTimeout(250);
+    await sweep('sampler:' + label);
+    extraBands.push(['sampler:' + label, await measureBands(page)]);
+  }
+
+  // Lightbox: a real image in the panel, so the frame is not collapsed.
+  await closeEveryModal();
+  await page.evaluate(() => {
+    const img = document.getElementById('lightbox-img');
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 360;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#345';
+    ctx.fillRect(0, 0, 640, 360);
+    img.src = canvas.toDataURL('image/png');
+    window.openModal('lightbox');
+  });
+  await page.waitForTimeout(500);
+  await sweep('lightbox');
+  const lightbox = await page.evaluate(() => {
+    const ov = document.getElementById('lightbox');
+    const rect = (el) => {
+      const b = el.getBoundingClientRect();
+      return { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height), right: Math.round(b.right), bottom: Math.round(b.bottom) };
+    };
+    const panel = ov.querySelector('.modal-panel');
+    const head = ov.querySelector('.modal-head');
+    const title = ov.querySelector('.modal-title');
+    const close = ov.querySelector('.modal-head > .key');
+    const body = ov.querySelector('.modal-body');
+    const img = document.getElementById('lightbox-img');
+    const bodyCS = getComputedStyle(body);
+    return {
+      panel: rect(panel),
+      head: rect(head),
+      title: rect(title),
+      close: rect(close),
+      body: rect(body),
+      image: rect(img),
+      bodyPadding: { top: bodyCS.paddingTop, right: bodyCS.paddingRight, bottom: bodyCS.paddingBottom, left: bodyCS.paddingLeft },
+    };
+  });
+
+  // Toasts: stacked feedback from the top inset.
+  await closeEveryModal();
+  await page.evaluate(() => {
+    window.showSuccessToast('Saved ok', { duration: 0 });
+    window.showErrorToast('Something failed badly', { duration: 0 });
+  });
+  await page.waitForTimeout(300);
+  const toasts = await page.evaluate(() => {
+    const container = document.getElementById('toast-container');
+    const rect = (el) => {
+      const b = el.getBoundingClientRect();
+      return { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height), right: Math.round(b.right), bottom: Math.round(b.bottom) };
+    };
+    const cards = [...container.children].map((card) => {
+      const cs = getComputedStyle(card);
+      return {
+        rect: rect(card),
+        type: card.dataset.toastType,
+        padding: { top: cs.paddingTop, right: cs.paddingRight, bottom: cs.paddingBottom, left: cs.paddingLeft },
+      };
+    });
+    const cs = getComputedStyle(container);
+    return {
+      rect: rect(container),
+      gap: parseFloat(cs.gap) || 0,
+      flexDirection: cs.flexDirection,
+      viewportWidth: window.innerWidth,
+      cards,
+    };
+  });
+
+  // Hint tooltip over a visible hint in the themes modal.
+  await closeEveryModal();
+  await page.evaluate(() => window.openModal('modal-themes'));
+  await page.waitForTimeout(500);
+  const tooltip = await page.evaluate(() => {
+    const hint = [...document.querySelectorAll('#modal-themes .hint-wrapper')].find((el) => el.getBoundingClientRect().width > 0);
+    if (!hint) return null;
+    window.showHint(hint);
+    const icon = hint.querySelector('[data-ui="hint-icon"]') || hint;
+    const tip = document.getElementById('hint-tooltip');
+    const r = (el) => {
+      const b = el.getBoundingClientRect();
+      return { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height), right: Math.round(b.right), bottom: Math.round(b.bottom) };
+    };
+    const cs = getComputedStyle(tip);
+    return {
+      hidden: tip.classList.contains('hidden'),
+      icon: r(icon),
+      tip: r(tip),
+      padding: { top: cs.paddingTop, right: cs.paddingRight, bottom: cs.paddingBottom, left: cs.paddingLeft },
+      maxWidth: parseFloat(cs.maxWidth) || 0,
+      lineHeight: cs.lineHeight,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    };
+  });
   await browser.close();
 
   const inset = 12;
@@ -1047,6 +1263,7 @@ async function measureOffbeat(page) {
     ['samplers', mmSampler],
     ['system', mmSystem],
     ['themes', mmTheme],
+    ...extraBands,
   ].forEach(([name, b]) => {
     if (!b) return;
     const p = b.panel;
@@ -1242,6 +1459,171 @@ async function measureOffbeat(page) {
       );
       checkHeight('modal foot button', last, [28]);
     }
+  }
+
+  // ── Extra modals: the same chassis on every smaller dialog ──
+  const px = (v) => parseFloat(v) || 0;
+  const padIs = (pad, top, right, bottom, left) =>
+    pad && px(pad.top) === top && px(pad.right) === right && px(pad.bottom) === bottom && px(pad.left) === left;
+  extraModals.forEach(([name, m]) => {
+    if (!m) {
+      check(name + ': modal measured', false, 'modal not open');
+      return;
+    }
+    const p = m.panel;
+    check(name + ' panel width sits on the 4px grid', p.width % 4 === 0, `w=${p.width}`);
+    check(name + ' head height', Math.abs(m.head.height - 56) < 1, `h=${m.head.height}`);
+    if (m.title) {
+      check(
+        name + ' title sits on the modal inset',
+        Math.abs(m.title.x - p.x - modalPad) < 1 &&
+          Math.abs(m.title.y - p.y - modalPad) < 1 &&
+          Math.abs(m.head.bottom - m.title.bottom - modalPad) < 1,
+        `title=${m.title.x - p.x},${m.title.y - p.y} below=${m.head.bottom - m.title.bottom}`,
+      );
+    }
+    if (m.close) {
+      check(
+        name + ' close key centres on the head',
+        Math.abs(m.close.y + m.close.height / 2 - (m.head.y + m.head.height / 2)) < 1,
+        `close=${m.close.y}..${m.close.bottom} head=${m.head.y}..${m.head.bottom}`,
+      );
+    }
+    if (m.banded) {
+      check(
+        name + ' banded body keeps the outside inset only',
+        padIs(m.bodyPadding, 0, modalPad, 0, modalPad),
+        JSON.stringify(m.bodyPadding),
+      );
+    } else {
+      check(
+        name + ' body has the modal inset',
+        padIs(m.bodyPadding, modalPad, modalPad, m.foot ? 0 : modalPad, modalPad),
+        JSON.stringify(m.bodyPadding),
+      );
+      if (m.bodyKid) {
+        check(
+          name + ' body content spans the inset',
+          Math.abs(m.bodyKid.x - (p.x + modalPad)) < 1 && Math.abs(m.bodyKid.right - (p.right - modalPad)) < 1,
+          `kid=${m.bodyKid.x}..${m.bodyKid.right} inset=${p.x + modalPad}..${p.right - modalPad}`,
+        );
+      }
+    }
+    if (m.foot) {
+      check(
+        name + ' foot pads on the modal inset',
+        padIs(m.footPadding, modalPad, modalPad, modalPad, modalPad),
+        JSON.stringify(m.footPadding),
+      );
+      check(
+        name + ' foot spans the panel floor',
+        m.foot.x === p.x && m.foot.right === p.right && m.foot.bottom === p.bottom,
+        `foot=${m.foot.x}..${m.foot.right},${m.foot.bottom} panel=${p.x}..${p.right},${p.bottom}`,
+      );
+      const last = m.footButtons[m.footButtons.length - 1];
+      if (last) {
+        check(
+          name + ' foot verb closes on the panel inset',
+          p.right - last.right === modalPad && p.bottom - last.bottom === modalPad,
+          `right=${p.right - last.right} bottom=${p.bottom - last.bottom}`,
+        );
+        check(
+          name + ' foot verb has the same air above as below',
+          Math.abs(last.y - m.foot.y - modalPad) < 1 && Math.abs(m.foot.bottom - last.bottom - modalPad) < 1,
+          `above=${last.y - m.foot.y} below=${m.foot.bottom - last.bottom}`,
+        );
+      }
+    }
+  });
+
+  const confirmModal = extraModals.find(([name]) => name === 'confirm');
+  if (confirmModal && confirmModal[1] && confirmModal[1].foot && confirmModal[1].bodyKid) {
+    check(
+      'confirm text clears the foot by one inset',
+      Math.abs(confirmModal[1].foot.y - confirmModal[1].bodyKid.bottom - modalPad) < 1,
+      `gap=${confirmModal[1].foot.y - confirmModal[1].bodyKid.bottom}`,
+    );
+  }
+
+  // ── Lightbox: the panel frames the image, so the body drops its inset ──
+  check('lightbox panel width sits on the 4px grid', lightbox.panel.width % 4 === 0, `w=${lightbox.panel.width}`);
+  check('lightbox head height', Math.abs(lightbox.head.height - 56) < 1, `h=${lightbox.head.height}`);
+  check(
+    'lightbox title sits on the modal inset',
+    Math.abs(lightbox.title.x - lightbox.panel.x - modalPad) < 1 &&
+      Math.abs(lightbox.title.y - lightbox.panel.y - modalPad) < 1 &&
+      Math.abs(lightbox.head.bottom - lightbox.title.bottom - modalPad) < 1,
+    `title=${lightbox.title.x - lightbox.panel.x},${lightbox.title.y - lightbox.panel.y}`,
+  );
+  check(
+    'lightbox close key centres on the head',
+    Math.abs(lightbox.close.y + lightbox.close.height / 2 - (lightbox.head.y + lightbox.head.height / 2)) < 1,
+    `close=${lightbox.close.y}..${lightbox.close.bottom}`,
+  );
+  check('lightbox body drops its inset', padIs(lightbox.bodyPadding, 0, 0, 0, 0), JSON.stringify(lightbox.bodyPadding));
+  check(
+    'lightbox image fills the body',
+    lightbox.image.x === lightbox.body.x &&
+      lightbox.image.y === lightbox.body.y &&
+      lightbox.image.width === lightbox.body.width &&
+      lightbox.image.height === lightbox.body.height,
+    `image=${lightbox.image.x}..${lightbox.image.right},${lightbox.image.height} body=${lightbox.body.x}..${lightbox.body.right},${lightbox.body.height}`,
+  );
+  check(
+    'lightbox panel centres in the viewport',
+    Math.abs(lightbox.panel.x + lightbox.panel.width / 2 - 800) <= 1 &&
+      Math.abs(lightbox.panel.y + lightbox.panel.height / 2 - 500) <= 1,
+    `centre=${lightbox.panel.x + lightbox.panel.width / 2},${lightbox.panel.y + lightbox.panel.height / 2}`,
+  );
+  check(
+    'lightbox panel stays inside the viewport',
+    lightbox.panel.x >= 0 && lightbox.panel.y >= 0 && lightbox.panel.right <= 1600 && lightbox.panel.bottom <= 1000,
+    `panel=${lightbox.panel.x}..${lightbox.panel.right},${lightbox.panel.y}..${lightbox.panel.bottom}`,
+  );
+
+  // ── Toasts: one stack from the top inset ──
+  check('toast stack starts on the top inset', toasts.rect.y === 12, `y=${toasts.rect.y}`);
+  check(
+    'toast stack centres on the viewport',
+    Math.abs(toasts.rect.x + toasts.rect.width / 2 - toasts.viewportWidth / 2) <= 1,
+    `centre=${toasts.rect.x + toasts.rect.width / 2} viewport=${toasts.viewportWidth}`,
+  );
+  check('toast stack is one vertical column', toasts.flexDirection === 'column' && toasts.gap === 8, `dir=${toasts.flexDirection} gap=${toasts.gap}`);
+  check('toast stack has two visible cards', toasts.cards.length >= 2, `count=${toasts.cards.length}`);
+  toasts.cards.forEach((t, i) => {
+    check(`toast ${i} height sits on the 4px grid`, t.rect.height % 4 === 0, `h=${t.rect.height}`);
+    check(`toast ${i} pads 8/12`, padIs(t.padding, 8, 12, 8, 12), JSON.stringify(t.padding));
+    check(`toast ${i} stays within the stack width`, t.rect.width <= 480 && t.rect.right <= toasts.viewportWidth && t.rect.x >= 0, `x=${t.rect.x} w=${t.rect.width}`);
+    check(
+      `toast ${i} centres in the stack`,
+      Math.abs(t.rect.x + t.rect.width / 2 - (toasts.rect.x + toasts.rect.width / 2)) <= 1,
+      `centre=${t.rect.x + t.rect.width / 2} stack=${toasts.rect.x + toasts.rect.width / 2}`,
+    );
+    if (i > 0) {
+      check(`toast ${i} sits one gutter below the previous`, t.rect.y - toasts.cards[i - 1].rect.bottom === toasts.gap, `gap=${t.rect.y - toasts.cards[i - 1].rect.bottom}`);
+    }
+  });
+
+  // ── Hint tooltip: anchored under its icon and inside the viewport ──
+  if (!tooltip) {
+    check('hint tooltip measured', false, 'no visible hint in themes modal');
+  } else {
+    check('hint tooltip is visible', !tooltip.hidden, 'still hidden');
+    check('hint tooltip drops one gutter under its icon', tooltip.tip.y === tooltip.icon.bottom + 4, `tip=${tooltip.tip.y} icon=${tooltip.icon.bottom}`);
+    check(
+      'hint tooltip centres on its icon',
+      Math.abs(tooltip.tip.x + tooltip.tip.width / 2 - (tooltip.icon.x + tooltip.icon.width / 2)) <= 1,
+      `tip=${tooltip.tip.x + tooltip.tip.width / 2} icon=${tooltip.icon.x + tooltip.icon.width / 2}`,
+    );
+    check('hint tooltip pads 4/8', padIs(tooltip.padding, 4, 8, 4, 8), JSON.stringify(tooltip.padding));
+    check('hint tooltip max width is 240', tooltip.maxWidth <= 240, `max=${tooltip.maxWidth}`);
+    check('hint tooltip line height is 16', parseFloat(tooltip.lineHeight) === 16, `lh=${tooltip.lineHeight}`);
+    check('hint tooltip height sits on the 4px grid', tooltip.tip.height % 4 === 0, `h=${tooltip.tip.height}`);
+    check(
+      'hint tooltip stays inside the viewport',
+      tooltip.tip.x >= 0 && tooltip.tip.y >= 0 && tooltip.tip.right <= tooltip.viewportWidth && tooltip.tip.bottom <= tooltip.viewportHeight,
+      `tip=${tooltip.tip.x}..${tooltip.tip.right},${tooltip.tip.y}..${tooltip.tip.bottom}`,
+    );
   }
 
   // ── Every modal: no box measures a fractional height ──

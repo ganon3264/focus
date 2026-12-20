@@ -21,9 +21,10 @@ uv run pytest tests/ -q                                    # backend + all front
 uv run pytest tests/frontend -q -p no:cacheprovider        # frontend only
 ```
 
-The ruler is the design gate: panes, chat rows, messages, the modal chassis,
-band rhythm, foot symmetry, the theme split. Run it after layout work, not after
-every colour tweak.
+The ruler is the design gate: panes, chat rows, messages, every modal chassis
+(including nested dialogs and alternate tabs), band rhythm, foot symmetry, the
+theme split, toasts, the hint tooltip and the lightbox. Run it after layout work,
+not after every colour tweak.
 
 Screenshot both schemes (`colorScheme` in Playwright) and **zoom in** — clip the
 panel, never the full page; 1–2px errors are invisible at 1600×1000.
@@ -376,9 +377,10 @@ Deliberately not banded: the stacked forms above (a form is not a collection).
 
 ## 8. Known debt
 
-1. **Overlay ruler gap** — `grid-audit.js` measures panes, chat rows, messages,
-   the modal chassis, band rhythm, foot symmetry and the theme split; toasts,
-   the hint tooltip and the lightbox are still eyeballed.
+1. **New overlays need a ruler hook** — `grid-audit.js` measures panes, chat
+   rows, messages, every modal layer, band rhythm, foot symmetry, the theme
+   split, toasts, the hint tooltip and the lightbox; a new surface needs its own
+   selectors and checks added there.
 2. **Form read/write** — ~15 implementations, ~100 hardcoded ids. Biggest churn,
    no visible payoff; leave it unless a feature needs it.
 3. **The retry modal's booleans are `.check`, every other setting is a
