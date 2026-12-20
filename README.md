@@ -16,7 +16,7 @@
 
 <p align="center">
   <img src="screenshots/tools.png" alt="System: Tools" height="340">
-  <img src="screenshots/prompt-arr.png.png" alt="Arranger" height="340">
+  <img src="screenshots/prompt-arr.png" alt="Arranger" height="340">
 </p>
 
 </details>
