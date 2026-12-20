@@ -191,6 +191,14 @@
         if (reload) return reload();
       },
     },
+    providers: {
+      deps: ['providers'],
+      when: function () { return modalOpen('modal-providers'); },
+      load: function () {
+        var reload = fn('reloadProvidersModal');
+        if (reload) return reload();
+      },
+    },
     themes: {
       deps: ['themes', 'settings'],
       load: function () {

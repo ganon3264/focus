@@ -1,4 +1,143 @@
 (function () {
+  var TRASH_MODAL_ID = 'modal-trash';
+
+  function trashRowHtml(item, cfg) {
+    var esc = window.escapeHtml;
+    var info = cfg.rowInfo
+      ? cfg.rowInfo(item)
+      : {
+          name: item.name || '',
+          image: cfg.imageField ? item[cfg.imageField] : '',
+          meta: '',
+        };
+    var name = info.name || '';
+    var initial = esc((name || '?').charAt(0));
+    var imageSrc = info.image ? window.assetUrl(info.image) : '';
+    var html = '<div class="row' + (info.meta ? ' entity-row trash-row' : '') + '">';
+    if (imageSrc) {
+      html += '<span class="avatar"><img src="' + esc(imageSrc) + '" loading="lazy" alt=""></span>';
+    } else {
+      html += '<span class="avatar">' + initial + '</span>';
+    }
+    if (info.meta) {
+      html +=
+        '<span class="entity-identity">' +
+        '<span class="row-title">' + esc(name) + '</span>' +
+        '<span class="row-meta">' + esc(info.meta) + '</span>' +
+        '</span>';
+    } else {
+      html += '<span class="row-title">' + esc(name) + '</span>';
+    }
+    html +=
+      '<span class="row-actions">' +
+      '<button type="button" class="btn sm" data-id="' + esc(item.id) + '" onclick="' + cfg.restoreFn + '(this)">Restore</button>' +
+      '<button type="button" class="btn sm danger" data-id="' + esc(item.id) + '" data-name="' + esc(name) + '" onclick="' + cfg.hardDeleteFn + '(this)" aria-label="Delete forever">' +
+      window.getSvgSprite('trash', 16) +
+      '</button>' +
+      '</span></div>';
+    return html;
+  }
+
+  function fillTrashModal(items, cfg) {
+    var body = document.getElementById('modal-trash-body');
+    if (body) {
+      body.innerHTML = items.length === 0
+        ? '<div class="empty">Trash is empty.</div>'
+        : items.map(function (item) { return trashRowHtml(item, cfg); }).join('');
+    }
+    var count = document.querySelector('#modal-trash [data-ui="trash-count"]');
+    if (count) {
+      count.textContent =
+        items.length === 0
+          ? 'Trash'
+          : items.length + (items.length === 1 ? ' item' : ' items');
+    }
+  }
+
+  window.setupTrashModal = function (cfg) {
+    var fnOpen = cfg.openFn;
+    var fnRestore = cfg.restoreFn;
+    var fnHardDelete = cfg.hardDeleteFn;
+
+    window[fnOpen] = function () {
+      return hxFetch(cfg.apiBase + '/trash')
+        .then(function (r) {
+          if (!r.ok) throw new Error('Failed to load trash');
+          return r.json();
+        })
+        .then(function (items) {
+          fillTrashModal(items || [], cfg);
+          window.openModal(TRASH_MODAL_ID);
+        })
+        .catch(function () {
+          if (window.showErrorToast) {
+            window.showErrorToast(cfg.loadError || 'Could not load trashed ' + cfg.entityLower + 's');
+          }
+        });
+    };
+
+    window[fnRestore] = function (el) {
+      var id = el.dataset ? el.dataset.id : el;
+      function doRestore(restoreChats) {
+        var url = cfg.apiBase + '/' + id + '/restore';
+        if (restoreChats !== undefined) {
+          url += '?restore_chats=' + restoreChats;
+        }
+        return hxJson(url, 'POST')
+          .then(function (r) {
+            if (!r.ok) throw new Error('Failed to restore ' + cfg.entityLower);
+            window.closeModal(TRASH_MODAL_ID, { discard: true });
+            window.showSuccessToast(cfg.entity + ' restored');
+            if (cfg.onRestored) return cfg.onRestored(id, el);
+          })
+          .catch(function (e) {
+            if (window.showErrorToast) {
+              window.showErrorToast((e && e.message) || 'Failed to restore ' + cfg.entityLower);
+            }
+          });
+      }
+
+      if (cfg.hasRestoreDialog) {
+        var html =
+          '<div class="confirm-text mb-2">Restore ' + cfg.entityLower + '?</div>' +
+          '<label class="row">' +
+          '<input type="checkbox" id="restore_chats_cb" checked class="check">' +
+          '<span class="row-title">Also restore conversations</span>' +
+          '<span class="row-meta">Brings back chats deleted with it</span></label>';
+        window.customConfirm(html, function () {
+          doRestore(document.getElementById('restore_chats_cb').checked);
+        }, { html: true });
+      } else {
+        doRestore();
+      }
+    };
+
+    window[fnHardDelete] = function (el) {
+      var id = el.dataset ? el.dataset.id : el;
+      var name = el.dataset ? el.dataset.name : '';
+      var message = name
+        ? 'Permanently delete <strong>' + window.escapeHtml(name) + '</strong>? This cannot be undone.'
+        : 'Permanently delete this ' + cfg.entityLower + '? This cannot be undone.';
+      window.customConfirm(message, function () {
+        hxJson(cfg.apiBase + '/' + id + '?hard=true', 'DELETE')
+          .then(function (r) {
+            if (!r.ok) throw new Error('Failed to delete ' + cfg.entityLower);
+            if (cfg.onHardDeleted) cfg.onHardDeleted(id, el);
+            window.closeModal(TRASH_MODAL_ID, { discard: true });
+            window.showSuccessToast(
+              cfg.hardDeleteToast ? cfg.hardDeleteToast(name) : name + ' permanently deleted',
+            );
+            window[fnOpen]();
+          })
+          .catch(function (e) {
+            if (window.showErrorToast) {
+              window.showErrorToast((e && e.message) || 'Failed to delete ' + cfg.entityLower);
+            }
+          });
+      }, { html: true });
+    };
+  };
+
   window.setupEntityModal = function (cfg) {
 
     function resolve(name, fallback) {
@@ -120,95 +259,21 @@
       }, { html: true });
     };
 
-    // ----- openTrashModal -----
-    window[fnOpenTrash] = function () {
-      hxFetch(cfg.apiBase + '/trash')
-        .then(function (r) { return r.json(); })
-        .then(function (items) {
-          var bodyHtml = '';
-          if (items.length === 0) {
-            bodyHtml += '<div class="empty">Trash is empty.</div>';
-          } else {
-            items.forEach(function (item) {
-              var imgUrl = item[cfg.imageField];
-              var initial = window.escapeHtml((item.name || '?').charAt(0));
-              bodyHtml += '<div class="row">';
-              if (imgUrl) {
-                bodyHtml += '<span class="avatar"><img src="/' + window.escapeHtml(imgUrl) + '" loading="lazy" alt=""></span>';
-              } else {
-                bodyHtml += '<span class="avatar">' + initial + '</span>';
-              }
-              bodyHtml +=
-                '<span class="row-title">' + window.escapeHtml(item.name) + '</span>' +
-                '<span class="row-actions">' +
-                '<button class="btn sm" data-id="' + window.escapeHtml(item.id) + '" onclick="' + fnRestore + '(this)">Restore</button>' +
-                '<button class="key sm danger" data-id="' + window.escapeHtml(item.id) + '" data-name="' + window.escapeHtml(item.name) + '" onclick="' + fnHardDelete + '(this)" aria-label="Delete forever">' + window.getSvgSprite('trash', 16) + '</button>' +
-                '</span></div>';
-            });
-          }
-          var body = document.getElementById('modal-trash-body');
-          body.innerHTML = bodyHtml;
-          var count = document.querySelector('#modal-trash [data-ui="trash-count"]');
-          if (count) {
-            count.textContent =
-              items.length === 0
-                ? 'Trash'
-                : items.length + (items.length === 1 ? ' item' : ' items');
-          }
-          window.openModal('modal-trash');
-        });
-    };
-
-    // ----- restore -----
-    window[fnRestore] = function (el) {
-      var id = el.dataset ? el.dataset.id : el;
-      function doRestore(restoreChats) {
-        var url = cfg.apiBase + '/' + id + '/restore';
-        if (restoreChats !== undefined) {
-          url += '?restore_chats=' + restoreChats;
-        }
-        hxJson(url, 'POST').then(function (r) {
-          if (!r.ok) return;
-          closeModal('modal-trash', { discard: true });
-          window.showSuccessToast(cfg.entity + ' restored');
-          insertEntityCards([id]);
-        });
-      }
-
-      if (cfg.hasRestoreDialog) {
-        var html =
-          '<div class="confirm-text mb-2">Restore ' + cfg.entityLower + '?</div>' +
-          '<label class="row">' +
-          '<input type="checkbox" id="restore_chats_cb" checked class="check">' +
-          '<span class="row-title">Also restore conversations</span>' +
-          '<span class="row-meta">Brings back chats deleted with it</span></label>';
-        window.customConfirm(html, function () {
-          doRestore(document.getElementById('restore_chats_cb').checked);
-        }, { html: true });
-      } else {
-        doRestore();
-      }
-    };
-
-    // ----- hardDelete -----
-    window[fnHardDelete] = function (el) {
-      var id = el.dataset ? el.dataset.id : el;
-      var name = el.dataset ? el.dataset.name : '';
-      window.customConfirm(
-        'Permanently delete <strong>' + window.escapeHtml(name) + '</strong>? This cannot be undone.',
-        function () {
-          hxJson(cfg.apiBase + '/' + id + '?hard=true', 'DELETE').then(function (r) {
-            if (r.ok) {
-              clearActiveSelection(id);
-              closeModal('modal-trash', { discard: true });
-              window.showSuccessToast(name + ' permanently deleted');
-              window[fnOpenTrash]();
-            }
-          });
-        },
-        { html: true },
-      );
-    };
+    // ----- trash modal -----
+    window.setupTrashModal({
+      entity: cfg.entity,
+      entityLower: cfg.entityLower,
+      apiBase: cfg.apiBase,
+      imageField: cfg.imageField,
+      openFn: fnOpenTrash,
+      restoreFn: fnRestore,
+      hardDeleteFn: fnHardDelete,
+      hasRestoreDialog: cfg.hasRestoreDialog,
+      onRestored: function (id) {
+        insertEntityCards([id]);
+      },
+      onHardDeleted: clearActiveSelection,
+    });
 
     // ----- select -----
     window[fnSelect] = function (el) {
@@ -253,4 +318,34 @@
       };
     }
   };
+
+  window.setupTrashModal({
+    entity: 'Chat',
+    entityLower: 'chat',
+    apiBase: '/api/chats',
+    openFn: 'openChatTrashModal',
+    restoreFn: 'restoreChat',
+    hardDeleteFn: 'hardDeleteChat',
+    loadError: 'Could not load trashed chats',
+    hardDeleteToast: function () { return 'Chat permanently deleted'; },
+    rowInfo: function (item) {
+      var date = item.updated_at ? String(item.updated_at).slice(0, 10) : '';
+      return {
+        name: item.character_name || 'General',
+        image: item.character_image || '',
+        meta: [item.last_message || 'New chat', date, item.persona_name || ''].filter(Boolean).join(' · '),
+      };
+    },
+    onRestored: function () {
+      if (window.Refresh) return window.Refresh.changed('chats');
+      if (window._refreshChatList) {
+        return window._refreshChatList(window.StateManager ? StateManager.get('chat_id') : null);
+      }
+    },
+    onHardDeleted: function (id) {
+      if (!window.StateManager || StateManager.get('chat_id') !== id) return;
+      var cid = StateManager.get('character_id');
+      window.location.href = cid ? '/chat?character_id=' + encodeURIComponent(cid) : '/chat';
+    },
+  });
 })();

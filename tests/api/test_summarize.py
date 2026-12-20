@@ -18,7 +18,7 @@ import pytest
 from PIL import Image
 
 from focus.core.paths import ATTACHMENTS_DIR
-from tests.helpers import create_character, create_chat, create_persona, create_preset
+from tests.helpers import create_character, create_chat, create_persona, create_preset, parse_html
 
 
 def _now_iso() -> str:
@@ -448,14 +448,22 @@ class TestSummarize:
         await client.put(f"/api/presets/{preset['id']}/settings", json={
             "summary": {"keep": 5, "provider_id": ""},
         })
+        chat = await create_chat(client, preset_id=preset["id"])
 
-        resp = await client.get(f"/partials/prompt-arranger/{preset['id']}")
+        resp = await client.get(f"/chat/{chat['id']}")
         assert resp.status_code == 200
-        assert "Summary" in resp.text
+        tree = parse_html(resp.text)
+        modal = tree.find(id="modal-summary-settings")
+        assert modal is not None
+        assert modal.find(id="summary-settings-keep").get("value") == "5"
         assert "Keep messages" in resp.text
         assert "Same as chat" in resp.text
         # The default prompt is prefilled, not hidden behind "empty".
         assert "Summarize the conversation so far" in resp.text
+
+        partial = await client.get(f"/partials/prompt-arranger/{preset['id']}")
+        assert partial.status_code == 200
+        assert parse_html(partial.text).find(id="modal-summary-settings") is None
 
     async def test_post_history_blocks_excluded_from_summarize(
         self, client, tmp_test_dir, patch_provider

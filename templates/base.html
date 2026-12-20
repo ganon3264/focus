@@ -97,7 +97,7 @@
         }
       };
 
-      /* ── Scroll Fade for [data-ui="scroll-fade"] containers ─────────────── */
+      /* ── Scroll Fade for [data-ui~="scroll-fade"] containers ────────────── */
       window.initScrollFade = function (el) {
         if (el._scrollFadeDone) return;
         el._scrollFadeDone = true;
@@ -147,10 +147,10 @@
       };
 
       window.domReady(function () {
-        document.querySelectorAll('[data-ui="scroll-fade"]').forEach(window.initScrollFade);
+        document.querySelectorAll('[data-ui~="scroll-fade"]').forEach(window.initScrollFade);
       });
       document.addEventListener('htmx:load', function (e) {
-        e.detail.elt.querySelectorAll('[data-ui="scroll-fade"]').forEach(window.initScrollFade);
+        e.detail.elt.querySelectorAll('[data-ui~="scroll-fade"]').forEach(window.initScrollFade);
       });
 
       /* ── Hint tooltip helpers ──────────────────────────────── */
@@ -261,6 +261,7 @@
     <script src="/static/js/core/selection.js"></script>
     <script src="/static/js/features/presets.js"></script>
     <script src="/static/js/features/preset-variables.js"></script>
+    <script src="/static/js/features/prompt-arranger.js"></script>
     <script src="/static/js/core/provider-schema.js"></script>
     <script src="/static/js/modals/sampler-defaults.js"></script>
     <script src="/static/js/ui/notifications.js"></script>

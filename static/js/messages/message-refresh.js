@@ -224,66 +224,6 @@
     window._refreshChatList(StateManager.get('chat_id'), page);
   };
 
-  function updateTrashCount(count) {
-    var el = document.querySelector('#modal-trash [data-ui="trash-count"]');
-    if (!el) return;
-    el.textContent = count === 0 ? 'Trash' : count + (count === 1 ? ' item' : ' items');
-  }
-
-  function _chatTrashId(el) {
-    if (!el) return '';
-    return el.dataset ? (el.dataset.chatId || el.dataset.id || '') : el;
-  }
-
-  window.openChatTrashModal = function () {
-    return hxFetch(api.chatTrash)
-      .then(function (r) {
-        if (!r.ok) throw new Error('Failed to load trash');
-        return r.json();
-      })
-      .then(function (chats) {
-        var esc = window.escapeHtml || function (v) { return v == null ? '' : String(v); };
-        var html = '<div class="flex flex-col gap-2 max-h-[60vh] overflow-y-auto pr-1">';
-        if (!chats || chats.length === 0) {
-          html += '<div class="text-muted text-center py-6 border border-dashed border-(--border) rounded-lg">Trash is empty.</div>';
-        } else {
-          chats.forEach(function (c) {
-            var initial = esc((c.character_name || '?')[0]);
-            var img = c.character_image ? esc(c.character_image) : '';
-            var preview = esc(c.last_message || 'New chat');
-            var name = esc(c.character_name || 'General');
-            var date = c.updated_at ? esc(c.updated_at.slice(0, 10)) : '';
-            var persona = c.persona_name ? ' · ' + esc(c.persona_name) : '';
-            var chatId = esc(c.id);
-            html +=
-              '<div class="flex items-center gap-3 p-3 border border-(--border) rounded-lg bg-(--surface-2)">' +
-              '<div class="w-10 h-10 rounded-sm overflow-hidden shrink-0 border border-(--border) flex items-center justify-center" style="background: var(--surface-3);">' +
-              (img
-                ? '<img src="/' + img + '" class="w-full h-full object-cover" loading="lazy" alt="" />'
-                : '<span class="text-sm font-bold text-muted">' + initial + '</span>') +
-              '</div>' +
-              '<div class="flex-1 min-w-0">' +
-              '<div class="font-bold text-sm truncate">' + name + '</div>' +
-              '<div class="text-xs truncate text-muted">' + preview + '</div>' +
-              '<div class="text-xs text-muted">' + date + persona + '</div>' +
-              '</div>' +
-              '<div class="flex gap-2 shrink-0">' +
-              '<button class="btn sm" data-chat-id="' + chatId + '" onclick="restoreChat(this)">Restore</button>' +
-              '<button class="btn sm danger" data-chat-id="' + chatId + '" onclick="hardDeleteChat(this)">Delete Forever</button>' +
-              '</div></div>';
-          });
-        }
-        html += '</div>';
-        var body = document.getElementById('modal-trash-body');
-        if (body) body.innerHTML = html;
-        updateTrashCount(chats ? chats.length : 0);
-        window.openModal('modal-trash');
-      })
-      .catch(function () {
-        if (window.showErrorToast) window.showErrorToast('Could not load trashed chats');
-      });
-  };
-
   window.deleteChat = function (btn) {
     var chatId = btn.dataset.chatId;
     window.customConfirm('Delete this chat?', function () {
@@ -300,38 +240,6 @@
           } else {
             window._refreshChatList(StateManager.get('chat_id'));
           }
-        })
-        .catch(function (e) {
-          window.showErrorToast((e && e.message) || 'Failed to delete chat');
-        });
-    });
-  };
-
-  window.restoreChat = function (el) {
-    var chatId = _chatTrashId(el);
-    if (!chatId) return;
-    hxJson(api.chatRestore(chatId), 'POST')
-      .then(function (r) {
-        if (!r.ok) throw new Error('Failed to restore chat');
-        closeModal('modal-trash', { discard: true });
-        window.showSuccessToast('Chat restored');
-        window._refreshChatList(StateManager.get('chat_id'));
-      })
-      .catch(function (e) {
-        window.showErrorToast((e && e.message) || 'Failed to restore chat');
-      });
-  };
-
-  window.hardDeleteChat = function (el) {
-    var chatId = _chatTrashId(el);
-    if (!chatId) return;
-    window.customConfirm('Permanently delete this chat? This cannot be undone.', function () {
-      hxJson(api.chat(chatId) + '?hard=true', 'DELETE')
-        .then(function (r) {
-          if (!r.ok) throw new Error('Failed to delete chat');
-          closeModal('modal-trash', { discard: true });
-          window.showSuccessToast('Chat permanently deleted');
-          window.openChatTrashModal();
         })
         .catch(function (e) {
           window.showErrorToast((e && e.message) || 'Failed to delete chat');

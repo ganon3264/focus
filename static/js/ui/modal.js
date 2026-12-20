@@ -262,7 +262,7 @@
 
   // Always-refresh loaders for the entity modal grids. Exposed so the Refresh
   // registry can re-render an open grid when its resource changes; the onOpen
-  // hooks call them too. Mirrors modal-providers (unconditional refetch).
+  // hooks call them too.
   window.reloadCharacterCards = function () {
     return hxGet(window.api.partials.charactersModal + '?current_character_id=' + (StateManager.get('character_id') || ''), { target: '#characters-modal-body-inner', swap: 'innerHTML' })
       .then(function () {
@@ -292,10 +292,7 @@
   });
 
   ModalController.onOpen('modal-providers', function () {
-    hxGet(window.api.partials.providersModal, { target: '#providers-modal-body-inner', swap: 'innerHTML' })
-      .then(function () {
-        if (window.syncProviderHighlight) window.syncProviderHighlight(StateManager.get('provider_id'));
-      });
+    Refresh.load('providers');
   });
 
   ModalController.onOpen('modal-system', function () {
@@ -315,16 +312,9 @@
 
   ModalController.onOpen('modal-arranger', function () {
     var pid = StateManager.get('preset_id');
-    var body = document.getElementById('arranger-modal-body');
-    if (!body) return;
-    if (!pid) {
-      if (document.querySelector('#arranger-modal-body [data-preset-id]')) {
-        body.innerHTML = '<div class="text-muted text-center mt-4">Select a preset first.</div>';
-      }
-      return;
-    }
-    var current = document.querySelector('#arranger-modal-body [data-preset-id]');
-    if (!current || current.dataset.presetId !== pid) {
+    if (!pid) return;
+    var list = document.querySelector('#modal-arranger [data-ui="arranger-list"]');
+    if (!list || list.dataset.presetId !== pid) {
       window.reloadPromptArranger(pid);
     }
   });

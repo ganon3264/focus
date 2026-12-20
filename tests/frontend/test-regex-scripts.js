@@ -139,6 +139,7 @@ function buildItem(id) {
   );
   realSetTimeout(function () {
     assertEqual(t.out.textContent, 'PREVIEW-OK', 'preview result written to output');
+    assert(!t.out.classList.contains('danger'), 'successful preview does not leave the error state');
     runLateTests();
   }, 0);
 })();
@@ -187,7 +188,20 @@ async function runLateTests() {
   window.previewRegexScript(p.item.querySelector('[data-ui="regex-pattern"]'));
   await tick();
   assert(p.out.textContent.trim() !== '', 'preview network failure fills output');
-  assert(p.out.classList.contains('regex-preview-error'), 'preview failure flagged as error');
+  assert(p.out.classList.contains('danger'), 'preview failure raises the error state');
+
+  // A rejected pattern comes back from the API with the same error state.
+  var r = buildItem('s-preview-invalid');
+  global.fetch = function () {
+    return Promise.resolve({
+      ok: false,
+      json: function () { return Promise.resolve({ detail: 'bad pattern' }); },
+    });
+  };
+  window.previewRegexScript(r.item.querySelector('[data-ui="regex-pattern"]'));
+  await tick();
+  assertEqual(r.out.textContent, 'bad pattern', 'invalid pattern detail written to output');
+  assert(r.out.classList.contains('danger'), 'invalid pattern raises the error state');
 
   h.printSummary();
 }

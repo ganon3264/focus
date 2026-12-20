@@ -694,7 +694,8 @@
 .backup-pane,
 .tool-category,
 .regex-group,
-.prefs-group {
+.prefs-group,
+.retry-rows {
   display: flex;
   flex-direction: column;
   gap: var(--inset);
@@ -985,18 +986,12 @@
 }
 
 /* A block's name is edited in place: the field is a line of text until it is
-   focused. */
+   focused. Editable field and read-only label take the same inline inset and
+   centre on the title group's line, so both keep one baseline down the list. */
 .arranger-input {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-/* align titles in arranger, why are they 1px off without this???*/*
-.arranger-title-group > input.arranger-input {
-  height: auto;
-  min-height: 0;
-  line-height: inherit;
-  padding-top: calc(var(--u) / 2);
+  padding-inline: var(--u);
 }
 
 .arranger-select {
@@ -1222,9 +1217,10 @@
 /* Two lines need a taller row; `.row` is 32 and arrives last, so the pair of
    classes carries the height (a lone `.provider-row` would lose the cascade).
    A row whose second line is a readout (provider type · model, a preset's
-   weight) uses the same identity stack. */
+   weight, a trashed chat's preview/date) uses the same identity stack. */
 .entity-row.provider-row,
-.entity-row.preset-row {
+.entity-row.preset-row,
+.entity-row.trash-row {
   min-height: calc(var(--u) * 12);
 }
 

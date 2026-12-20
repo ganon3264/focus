@@ -31,9 +31,9 @@
           —
           {% endif %}
         </span>
-        <span class="row-actions" onclick="event.stopPropagation()">
-          <button type="button" class="key sm" onclick="openProviderEditModal('{{ prov.id }}')" aria-label="Edit provider">{{ icon_edit() }}</button>
-          <button type="button" class="key sm danger entity-delete" hx-delete="/api/providers/{{ prov.id }}" hx-confirm="Delete?" hx-swap="none" hx-on:htmx:after-request="(window.ProviderStore ? ProviderStore.refresh() : Promise.resolve()).finally(function(){ hxGet('/partials/providers-modal',{target:'#providers-modal-body-inner',swap:'innerHTML'}) })" aria-label="Delete provider">{{ icon_close(16) }}</button>
+        <span class="row-actions">
+          <button type="button" class="key sm" onclick="event.stopPropagation(); openProviderEditModal('{{ prov.id }}')" aria-label="Edit provider">{{ icon_edit() }}</button>
+          <button type="button" class="key sm danger entity-delete" data-action="actionDeleteProvider" aria-label="Delete provider">{{ icon_close(16) }}</button>
         </span>
       </div>
       {% endfor %}

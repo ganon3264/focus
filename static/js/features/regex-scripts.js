@@ -285,15 +285,15 @@
       .then(function (res) {
         if (!res.ok) {
           out.textContent = (res.data && res.data.detail) || 'Invalid pattern';
-          out.classList.add('regex-preview-error');
+          out.classList.add('danger');
         } else {
           out.textContent = res.data.result;
-          out.classList.remove('regex-preview-error');
+          out.classList.remove('danger');
         }
       })
       .catch(function () {
         out.textContent = 'Preview request failed';
-        out.classList.add('regex-preview-error');
+        out.classList.add('danger');
       });
   };
 })();

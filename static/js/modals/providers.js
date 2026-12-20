@@ -578,13 +578,8 @@ function submitProviderForm(el, e) {
       }
       // Refresh the store before the new card is clickable, so selecting it can
       // never read a stale/absent record.
-      var storeReady = window.ProviderStore ? ProviderStore.refresh() : Promise.resolve();
-      storeReady.finally(function () {
-        hxGet(api.partials.providersModal, {
-          target: '#providers-modal-body-inner',
-          swap: 'innerHTML',
-        });
-      });
+      if (window.ProviderStore) ProviderStore.refresh();
+      else if (window.Refresh) Refresh.changed('providers');
       window.showSuccessToast(isEdit ? 'Provider updated' : 'Provider added');
     } else {
       var errBody;
@@ -870,6 +865,35 @@ async function fetchProviderBalances() {
     })
   );
 }
+
+window.reloadProvidersModal = function () {
+  return hxGet(api.partials.providersModal, {
+    target: '#providers-modal-body-inner',
+    swap: 'innerHTML',
+  });
+};
+
+window.actionDeleteProvider = function (el) {
+  var row = el.closest('[data-ui="entity-row"]');
+  var id = row && row.dataset.provId;
+  if (!id) return;
+  var name = row.dataset.provName || '';
+  window.customConfirm('Delete provider “' + (name || 'provider') + '”?', function () {
+    Refresh.mutate(api.provider(id), { method: 'DELETE' }, { changed: ['providers'] })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (window.ProviderStore) {
+          if (ProviderStore.remove) ProviderStore.remove(id);
+          else ProviderStore.refresh();
+        }
+        window.showSuccessToast('Provider deleted');
+      })
+      .catch(function (err) {
+        console.error('Provider delete failed:', err);
+        window.showErrorToast('Could not delete provider');
+      });
+  }, { text: true });
+};
 
 // The modal body is swapped in by htmx on open (see modal.js), so this must run
 // per swap — not once at script load, when no provider cards exist yet.

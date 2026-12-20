@@ -1,0 +1,53 @@
+{% from "macros.html" import hint_tooltip, icon_plus, empty_state %}
+  <div class="modal-band-head">
+    <div class="rail">
+      <span>Blocks</span>
+      {{ hint_tooltip('Arrange the blocks that make up your preset. Sentinel blocks fill from the active character or persona.') }}
+      <div class="rail-actions flush">
+        <span class="row-meta" data-ui="arranger-count">{{ (preset_blocks | default([])) | length }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="arranger-content" class="modal-band-lane">
+    {% if preset %}
+      {% with preset_id = preset.id, blocks = preset_blocks %}
+        {% include "presets/prompt-arranger.html" %}
+      {% endwith %}
+    {% else %}
+      {{ empty_state('Select a preset first.') }}
+    {% endif %}
+  </div>
+
+  {% if preset %}
+  <div class="modal-band-foot">
+    <div x-data="{ open: false }" data-preset-id="{{ preset.id }}" class="relative flex">
+      <button type="button" class="btn create" @click="open = !open">
+        {{ icon_plus(14) }} Add Block
+      </button>
+
+      <div
+        x-show="open" x-cloak
+        @click.away="open = false"
+        x-transition.opacity.duration.200ms
+        class="panel absolute bottom-full right-0 mb-2 p-2 z-50 arranger-add-menu"
+        style="display: none"
+      >
+        <div class="rail">Block type</div>
+        <div class="arranger-add-buttons">
+          {% for type, label, name in [
+            ('text', 'Text (Custom Prompt)', ''),
+            ('char_description', 'Character Description', ''),
+            ('char_personality', 'Character Personality', ''),
+            ('char_blocks', 'Character Blocks', ''),
+            ('user_persona', 'User Persona', ''),
+            ('chat_history', 'Chat History', ''),
+            ('summary', 'Summary', 'Summary'),
+          ] %}
+          <button type="button" class="btn sm justify-start" @click="open = false; addBlock($el.closest('[data-preset-id]').dataset.presetId, '{{ type }}'{% if name %}, '{{ name }}'{% endif %})">{{ label }}</button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}

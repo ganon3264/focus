@@ -1,4 +1,3 @@
-{% from "macros.html" import hint_tooltip, empty_state %}
 <div id="preset-selector" hx-swap-oob="innerHTML">
   {% include "presets/preset-selector.html" %}
 </div>
@@ -19,20 +18,8 @@
 </div>
 {% endif %}
 
-<div id="arranger-modal-body" hx-swap-oob="innerHTML">
-  <div class="note flex items-center gap-1 mb-2">
-    Arrange and configure prompt blocks that make up your preset.
-    {{ hint_tooltip('Text blocks are freeform. Sentinel blocks (Character Description, Personality, User Persona, Chat History, Character Blocks) fill from the active character or persona.') }}
-  </div>
-  <div id="arranger-content" style="flex: 1; min-height: 0; display: flex; flex-direction: column;">
-    {% if preset %}
-      {% with preset_id = preset.id, blocks = preset_blocks %}
-        {% include "presets/prompt-arranger.html" %}
-      {% endwith %}
-    {% else %}
-      {{ empty_state('Select a preset first.', extra_classes='mt-4') }}
-    {% endif %}
-  </div>
+<div id="arranger-modal-body" class="modal-bands" hx-swap-oob="innerHTML">
+  {% include "presets/prompt-arranger-body.html" %}
 </div>
 
 <div id="right-chat-action" class="rail-actions flush" hx-swap-oob="innerHTML">

@@ -162,7 +162,7 @@ async def _theme_context(db: aiosqlite.Connection, character: dict | None) -> di
 
 
 def _summary_ctx(preset: dict | None) -> dict:
-    """Summary settings + defaults for the arranger partial."""
+    """Summary settings + defaults for the host-page summary modal."""
     preset = preset or {}
     return {
         "summary_settings": summary_config(preset.get("blocks"), preset.get("settings_json")),
@@ -572,7 +572,6 @@ async def selection_state_partial(
             "active_provider_id": active_provider["provider_id"],
             "active_provider_type": active_provider["provider_type"],
             "include_setup": bool(setup),
-            **_summary_ctx(preset),
         },
     )
 
@@ -656,19 +655,8 @@ async def prompt_arranger_partial(
     db: aiosqlite.Connection = Depends(get_db),
 ):
     blocks = await crud.get_preset_blocks(db, preset_id)
-
     counts = await crud.get_counts(db, character_id or None, persona_id or None)
-
     regular_blocks = [b for b in blocks if b["block_type"] != "variable"]
-
-    async with db.execute(
-        "SELECT settings_json FROM presets WHERE id = ?", (preset_id,)
-    ) as cur:
-        preset_row = await cur.fetchone()
-    summary_settings = summary_config(
-        blocks, preset_row["settings_json"] if preset_row else None
-    )
-
     return templates.TemplateResponse(
         request,
         "presets/prompt-arranger.html",
@@ -676,12 +664,6 @@ async def prompt_arranger_partial(
             "blocks": regular_blocks,
             "preset_id": preset_id,
             "counts": counts,
-            "providers": await crud.get_providers(db),
-            "macro_definitions": MACRO_DEFINITIONS,
-            "special_tokens": SPECIAL_TOKENS,
-            "summary_settings": summary_settings,
-            "default_summary_instruction": DEFAULT_SUMMARY_INSTRUCTION,
-            "default_summary_template": DEFAULT_SUMMARY_TEMPLATE,
         },
     )
 

@@ -85,5 +85,15 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'messages'
   assertIncludes(html, 'code', 'renderMessage: code content preserved');
 })();
 
+// ── renderMessage — external image becomes a load placeholder ──
+(function () {
+  var tree = h.parseHtmlTree(window.renderMessage('<img src="https://example.com/cat.png" alt="cat">'));
+  var placeholder = tree.querySelectorAll('[data-ui="external-media-placeholder"]')[0];
+  assert(placeholder && placeholder.dataset.src === 'https://example.com/cat.png', 'renderMessage: external image swapped for a load placeholder');
+  var btn = placeholder.querySelectorAll('button')[0];
+  assert(btn && btn.dataset.action === 'loadExternalMedia', 'renderMessage: placeholder carries the load action');
+  assert(btn.classList.contains('btn'), 'renderMessage: load action is a button primitive');
+})();
+
 // ── Result ──
 h.printSummary();

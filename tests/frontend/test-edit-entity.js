@@ -58,41 +58,13 @@ global.localStorage = h.createMockLocalStorage();
 var submitPromise = null;
 var submitFetchFn = null;
 
-// Load queue (reloadPromptArranger now goes through hxGet)
+// Request helpers used by the entity modules
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'core', 'hx-queue.js'), 'utf8'));
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 'entity-media.js'), 'utf8'));
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 'greeting-editor.js'), 'utf8'));
 
 // Load module
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'modals', 'edit-entity.js'), 'utf8'));
-
-// ── reloadPromptArranger reloads #arranger-content with query params ──
-(function () {
-  var captured = null;
-  var oldHxGet = window.hxGet;
-  window.hxGet = function (url, opts) {
-    captured = { url: url, opts: opts };
-    return Promise.resolve();
-  };
-
-  // reloadPromptArranger guards on #arranger-content
-  var targetEl = makeElement('div');
-  targetEl.id = 'arranger-content';
-  doc._body.appendChild(targetEl);
-  var origGet = doc.getElementById;
-  doc.getElementById = function (id) {
-    if (id === 'arranger-content') return targetEl;
-    return origGet ? origGet(id) : null;
-  };
-
-  window.reloadPromptArranger('preset-1');
-  assert(!!captured, 'hxGet called');
-  assertEqual(captured.url, '/partials/prompt-arranger/preset-1', 'arranger URL without params');
-  assertEqual(captured.opts.target, '#arranger-content', 'arranger target');
-
-  doc.getElementById = origGet;
-  window.hxGet = oldHxGet;
-})();
 
 // ── Greeting editor: local state populated from the card dataset ──
 (function () {

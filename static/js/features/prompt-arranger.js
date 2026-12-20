@@ -1,0 +1,294 @@
+(function () {
+  var activeSummaryPresetId = '';
+
+  function summaryForm() {
+    return document.querySelector('[data-ui="summary-settings-form"]');
+  }
+
+  function summaryDefaults() {
+    var form = summaryForm();
+    return {
+      instruction: form ? form.dataset.defaultInstruction || '' : '',
+      template: form ? form.dataset.defaultTemplate || '' : '',
+    };
+  }
+
+  var defaults = summaryDefaults();
+  window.SUMMARY_DEFAULT_INSTRUCTION = defaults.instruction;
+  window.SUMMARY_DEFAULT_TEMPLATE = defaults.template;
+
+  function currentPresetId() {
+    if (window.StateManager) {
+      var id = StateManager.get('preset_id');
+      if (id) return id;
+    }
+    var list = document.querySelector('#modal-arranger [data-ui="arranger-list"]');
+    if (list && list.dataset.presetId) return list.dataset.presetId;
+    return window.ARRANGER_PRESET_ID || '';
+  }
+
+  function arrangerBlockRef(el) {
+    var item = el
+      ? el.matches('[data-ui="arranger-item"]')
+        ? el
+        : el.closest('[data-ui="arranger-item"]')
+      : null;
+    return {
+      presetId: item ? item.dataset.presetId : '',
+      blockId: item ? item.dataset.blockId : '',
+    };
+  }
+
+  window.reloadPromptArranger = function (presetId) {
+    if (!document.getElementById('arranger-content')) return Promise.resolve();
+    window.ARRANGER_PRESET_ID = presetId;
+    var url = '/partials/prompt-arranger/' + presetId;
+    var params = new URLSearchParams();
+    if (StateManager.get('character_id'))
+      params.append('character_id', StateManager.get('character_id'));
+    if (StateManager.get('persona_id'))
+      params.append('persona_id', StateManager.get('persona_id'));
+    var query = params.toString();
+    if (query) url += '?' + query;
+    return hxGet(url, { target: '#arranger-content', swap: 'innerHTML' });
+  };
+
+  window.refreshSingleBlock = function (presetId, blockId) {
+    var url = '/partials/prompt-arranger/' + presetId + '/block/' + blockId;
+    var params = new URLSearchParams();
+    if (StateManager.get('character_id'))
+      params.append('character_id', StateManager.get('character_id'));
+    if (StateManager.get('persona_id'))
+      params.append('persona_id', StateManager.get('persona_id'));
+    var qs = params.toString();
+    if (qs) url += '?' + qs;
+    hxGet(url, {
+      target: '[data-ui="arranger-item"][data-block-id="' + blockId + '"]',
+      swap: 'outerHTML',
+    });
+  };
+
+  function initArrangerSortable(list) {
+    if (!list || typeof Sortable === 'undefined') return;
+    if (list._sortable) list._sortable.destroy();
+    var presetId = list.dataset.presetId || window.ARRANGER_PRESET_ID || '';
+    if (!presetId) return;
+    list._sortable = new Sortable(list, {
+      animation: 150,
+      ghostClass: 'sortable-ghost',
+      handle: '.arranger-handle',
+      onEnd: function () {
+        var ids = Array.from(list.children)
+          .map(function (c) {
+            return c.dataset.blockId;
+          })
+          .filter(Boolean);
+        var body = ids.map(function (id, idx) {
+          return { id: id, position: idx };
+        });
+        hxJson(api.presetBlocks(presetId), 'PUT', { blocks: body }).then(function () {
+          window.reloadPromptArranger(presetId);
+        });
+      },
+    });
+  }
+
+  function initArranger(root) {
+    if (!root) return;
+    var lists = [];
+    if (root.matches && root.matches('[data-ui="arranger-list"]')) lists.push(root);
+    if (root.querySelectorAll) {
+      lists = lists.concat(Array.prototype.slice.call(root.querySelectorAll('[data-ui="arranger-list"]')));
+    }
+    lists.forEach(initArrangerSortable);
+    if (root.id === 'arranger-content' || root.id === 'arranger-modal-body') {
+      var scope = root.id === 'arranger-modal-body' ? root : document.getElementById('modal-arranger');
+      var label = scope && scope.querySelector ? scope.querySelector('[data-ui="arranger-count"]') : null;
+      if (label) label.textContent = root.querySelectorAll('[data-ui="arranger-item"]').length;
+    }
+  }
+
+  function afterSwap(e) {
+    var detail = (e && e.detail) || {};
+    var target = detail.target || detail.elt || (e && e.target);
+    if (!target || !target.id) return;
+    if (
+      target.id === 'arranger-content' ||
+      target.id === 'arranger-modal-body' ||
+      (target.querySelector && target.querySelector('[data-ui="arranger-list"]'))
+    ) {
+      initArranger(target);
+    }
+  }
+
+  if (document.addEventListener) {
+    document.addEventListener('htmx:afterSwap', afterSwap);
+    document.addEventListener('htmx:oobAfterSwap', afterSwap);
+  }
+
+  window.addBlock = function (pid, type, nameOverride = null, contentOverride) {
+    if (!pid) return;
+    type = type || 'text';
+    if (contentOverride === undefined) {
+      contentOverride = type === 'summary' ? summaryDefaults().template : '';
+    }
+    var name = nameOverride || type;
+    hxJson(api.presetBlocks(pid), 'POST', {
+      name: name,
+      block_type: type,
+      content: contentOverride,
+      role: 'system',
+    }).then(function () {
+      window.reloadPromptArranger(pid);
+    });
+  };
+
+  function setSummaryEnabled(enabled) {
+    var hidden = document.getElementById('summary-settings-enabled');
+    if (hidden) hidden.value = enabled ? '1' : '0';
+    var sw = document.querySelector('[data-ui="summary-enabled"]');
+    if (sw) {
+      sw.classList.toggle('active', !!enabled);
+      sw.setAttribute('aria-checked', enabled ? 'true' : 'false');
+    }
+  }
+
+  function setSummaryProvider(value) {
+    var hidden = document.getElementById('summary-settings-provider');
+    if (!hidden) return;
+    hidden.value = value || '';
+    var scope = document.querySelector('[data-ui="summary-provider-field"]');
+    var label = '';
+    if (scope && scope.querySelectorAll) {
+      scope.querySelectorAll('[data-value]').forEach(function (opt) {
+        if ((opt.dataset.value || '') === (value || '')) label = opt.textContent.trim();
+      });
+    }
+    var root = hidden.closest ? hidden.closest('[x-data]') : null;
+    if (root && root.dispatchEvent && typeof CustomEvent !== 'undefined') {
+      root.dispatchEvent(new CustomEvent('custom-select:set', { detail: { value: value || '', label: label } }));
+    }
+  }
+
+  function fillSummarySettings(settings) {
+    settings = settings || {};
+    setSummaryEnabled(settings.active);
+    var instruction = document.getElementById('summary-settings-instruction');
+    if (instruction) instruction.value = settings.instruction || '';
+    var keep = document.getElementById('summary-settings-keep');
+    if (keep) keep.value = settings.keep != null ? settings.keep : '';
+    var maxTokens = document.getElementById('summary-settings-max-tokens');
+    if (maxTokens) maxTokens.value = settings.max_tokens != null ? settings.max_tokens : '';
+    setSummaryProvider(settings.provider_id || '');
+  }
+
+  window.openSummarySettings = function () {
+    var presetId = currentPresetId();
+    if (!presetId) return;
+    activeSummaryPresetId = presetId;
+    hxFetch(api.presetSettings(presetId))
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        fillSummarySettings((data && data.summary) || {});
+        window.openModal('modal-summary-settings');
+      })
+      .catch(function (e) {
+        window.showErrorToast('Could not load summary settings: ' + e.message);
+      });
+  };
+
+  window.toggleSummarySetting = function (el) {
+    var hidden = document.getElementById('summary-settings-enabled');
+    var next = hidden && hidden.value === '1' ? '0' : '1';
+    if (hidden) {
+      hidden.value = next;
+      if (hidden.dispatchEvent && typeof Event !== 'undefined')
+        hidden.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    el.classList.toggle('active', next === '1');
+    el.setAttribute('aria-checked', next === '1' ? 'true' : 'false');
+  };
+
+  window.restoreSummaryInstruction = function () {
+    var ta = document.getElementById('summary-settings-instruction');
+    if (!ta) return;
+    ta.value = summaryDefaults().instruction || window.SUMMARY_DEFAULT_INSTRUCTION || '';
+    if (ta.dispatchEvent && typeof Event !== 'undefined')
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  window.saveSummarySettings = function () {
+    var presetId = activeSummaryPresetId || currentPresetId();
+    if (!presetId) return;
+    var payload = {
+      summary: {
+        enabled: document.getElementById('summary-settings-enabled').value === '1',
+        instruction: document.getElementById('summary-settings-instruction').value,
+        keep: parseInt(document.getElementById('summary-settings-keep').value, 10) || 0,
+        max_tokens: parseInt(document.getElementById('summary-settings-max-tokens').value, 10) || 0,
+        provider_id: document.getElementById('summary-settings-provider').value,
+      },
+    };
+    hxJson(api.presetSettings(presetId), 'PUT', payload)
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function () {
+        window.closeModal('modal-summary-settings', { discard: true });
+        window.reloadPromptArranger(presetId);
+        window.showSuccessToast('Summary settings saved');
+      })
+      .catch(function (e) {
+        window.showErrorToast('Could not save summary settings: ' + e.message);
+      });
+  };
+
+  window.uploadBlockMedia = function (input) {
+    const { presetId, blockId } = arrangerBlockRef(input);
+    if (!presetId || !blockId || !input.files || !input.files[0]) return;
+    const formData = new FormData();
+    formData.append('file', input.files[0]);
+    hxFetch(api.presetBlockImages(presetId, blockId), {
+      method: 'POST',
+      body: formData,
+    }).then(function () {
+      window.refreshSingleBlock(presetId, blockId);
+    });
+  };
+
+  window.deleteBlockMedia = function (el) {
+    const container = el.closest ? el.closest('[data-image-id]') : null;
+    const imageId = container ? container.dataset.imageId : '';
+    const { presetId, blockId } = arrangerBlockRef(container);
+    if (!presetId || !blockId || !imageId) return;
+    hxJson(api.presetBlockImage(presetId, blockId, imageId), 'DELETE').then(function () {
+      window.refreshSingleBlock(presetId, blockId);
+    });
+  };
+
+  window.handleArrangerBlockUpdate = function (el, payload) {
+    const { presetId, blockId } = arrangerBlockRef(el);
+    if (!presetId || !blockId) return;
+    hxJson(api.presetBlock(presetId, blockId), 'PATCH', payload).then(function () {
+      window.refreshSingleBlock(presetId, blockId);
+    });
+  };
+
+  window.handleArrangerBlockDelete = function (el) {
+    const { presetId, blockId } = arrangerBlockRef(el);
+    if (!presetId || !blockId) return;
+    window.customConfirm('Delete block?', function () {
+      hxJson(api.presetBlock(presetId, blockId), 'DELETE').then(function (r) {
+        if (r.ok) window.reloadPromptArranger(presetId);
+      });
+    });
+  };
+
+  if (document.getElementById) {
+    initArranger(document.getElementById('modal-arranger'));
+  }
+})();

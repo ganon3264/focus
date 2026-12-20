@@ -1,29 +1,4 @@
 (function () {
-  // The arranger's rail count lives outside #arranger-content (the swap target),
-  // so it is re-read after the swap, never from the hxGet promise.
-  document.addEventListener('htmx:afterSwap', function (e) {
-    var target = e.detail && e.detail.target;
-    if (!target || target.id !== 'arranger-content') return;
-    var label = document.querySelector('#modal-arranger [data-ui="arranger-count"]');
-    if (!label) return;
-    label.textContent = target.querySelectorAll('[data-ui="arranger-item"]').length;
-  });
-
-  window.reloadPromptArranger = function (presetId) {
-    // The arranger content lives inside a stable #arranger-content wrapper
-    // (header hint stays outside it), so reloading only swaps the content.
-    if (!document.getElementById('arranger-content')) return Promise.resolve();
-    var url = '/partials/prompt-arranger/' + presetId;
-    var params = new URLSearchParams();
-    if (StateManager.get('character_id'))
-      params.append('character_id', StateManager.get('character_id'));
-    if (StateManager.get('persona_id'))
-      params.append('persona_id', StateManager.get('persona_id'));
-    var query = params.toString();
-    if (query) url += '?' + query;
-    return hxGet(url, { target: '#arranger-content', swap: 'innerHTML' });
-  };
-
   window.createEditModalHandlers = function (cfg) {
     var P = cfg.dataPrefix;
     var eid = function (suf) {

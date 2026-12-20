@@ -548,14 +548,14 @@
 {% endmacro %}
 
 {% macro message_content(content='', processed=False) %}
-<div class="message-content markdown-content{{ ' processed' if processed }} pl-stream" data-ui="message-content markdown-content">{{ content }}</div>
+<div class="message-content markdown-content{{ ' processed' if processed }}" data-ui="message-content markdown-content">{{ content }}</div>
 {% endmacro %}
 
 {# reasoning_block — pre-answer reasoning (collapsible=False, no own toggle),
    post-tool reasoning and regex display blocks (collapsible=True). #}
 {% macro reasoning_block(think_id, content='', title='Reasoning', collapsible=True) %}
 {% if collapsible %}
-<details class="disclosure reasoning-block pl-stream" data-ui="reasoning-block" data-think-id="{{ think_id }}">
+<details class="disclosure reasoning-block" data-ui="reasoning-block" data-think-id="{{ think_id }}">
   <summary>
     <span class="caret-mark reasoning-chevron" aria-hidden="true"></span>
     <span class="disclosure-title">{{ title }}</span>
@@ -563,7 +563,7 @@
   <div class="disclosure-body reasoning-content markdown-content" data-ui="reasoning-content markdown-content">{{ content }}</div>
 </details>
 {% else %}
-<div class="disclosure reasoning-block headless pl-stream" data-ui="reasoning-block" data-think-id="0">
+<div class="disclosure reasoning-block headless" data-ui="reasoning-block" data-think-id="0">
   <div class="disclosure-body reasoning-content markdown-content hidden" data-ui="reasoning-content markdown-content">{{ content }}</div>
 </div>
 {% endif %}
@@ -585,7 +585,7 @@
 {% endmacro %}
 
 {% macro attachment_row() %}
-<div class="attachment-row pl-stream">{{ caller() if caller is defined }}</div>
+<div class="attachment-row">{{ caller() if caller is defined }}</div>
 {% endmacro %}
 
 {% macro tool_call_card(tc) %}
@@ -608,5 +608,5 @@
 {% endmacro %}
 
 {% macro tool_calls_section(calls) %}
-<div class="tool-calls-section pl-stream" data-ui="tool-calls-section">{% for tc in calls %}{{ tool_call_card(tc) }}{% endfor %}</div>
+<div class="tool-calls-section" data-ui="tool-calls-section">{% for tc in calls %}{{ tool_call_card(tc) }}{% endfor %}</div>
 {% endmacro %}

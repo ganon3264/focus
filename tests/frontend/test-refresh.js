@@ -11,7 +11,7 @@ h.setupBrowserGlobals(global);
 
 var counters = {};
 function resetCounters() {
-  counters = { selection: 0, messages: 0, chatList: 0, regex: 0, themes: 0, charCards: 0, personaCards: 0 };
+  counters = { selection: 0, messages: 0, chatList: 0, regex: 0, themes: 0, charCards: 0, personaCards: 0, providersModal: 0 };
   lastChatId = null;
 }
 var lastChatId = null;
@@ -30,6 +30,7 @@ global.reloadRegexScripts = function () { counters.regex++; return Promise.resol
 global.refreshThemes = function () { counters.themes++; return Promise.resolve(); };
 global.reloadCharacterCards = function () { counters.charCards++; return Promise.resolve(); };
 global.reloadPersonaCards = function () { counters.personaCards++; return Promise.resolve(); };
+global.reloadProvidersModal = function () { counters.providersModal++; return Promise.resolve(); };
 
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'core', 'refresh.js'), 'utf8'));
 
@@ -80,6 +81,16 @@ async function main() {
   openModals['modal-personas'] = true;
   await Refresh.changed('personas');
   assertEqual(counters.personaCards, 1, 'personas -> personaCards when modal open');
+  openModals = {};
+
+  // ── providers surface is gated on the providers modal.
+  resetCounters();
+  openModals = {};
+  await Refresh.changed('providers');
+  assertEqual(counters.providersModal, 0, 'providersModal skipped while its modal is closed');
+  openModals['modal-providers'] = true;
+  await Refresh.changed('providers');
+  assertEqual(counters.providersModal, 1, 'providers -> providersModal when modal open');
   openModals = {};
 
   // ── themes surface is driven purely by its resources.

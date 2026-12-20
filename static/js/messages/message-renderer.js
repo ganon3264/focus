@@ -52,7 +52,7 @@ window.renderMessage = function (text) {
     /<img\s[^>]*?src\s*=\s*"((?:https?:)?\/\/[^"]*)"([^>]*?)(\/?\s*>)/gi,
     function (match, src, rest, closing) {
       var alt = (match.match(/alt\s*=\s*"([^"]*)"/i) || [])[1] || '';
-      return '<span class="external-media-placeholder" data-ui="external-media-placeholder" data-src="' + src.replace(/"/g, '&quot;') + '" data-alt="' + alt.replace(/"/g, '&quot;') + '"><span class="external-media-label">External media</span><button class="external-media-btn" data-action="loadExternalMedia">Load</button></span>';
+      return '<span class="external-media-placeholder" data-ui="external-media-placeholder" data-src="' + src.replace(/"/g, '&quot;') + '" data-alt="' + alt.replace(/"/g, '&quot;') + '"><span class="external-media-label">External media</span><button class="btn sm" data-action="loadExternalMedia">Load</button></span>';
     }
   );
 

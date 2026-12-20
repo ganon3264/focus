@@ -1,4 +1,4 @@
-{% from "macros.html" import hint_tooltip, modal_footer, tab_bar, icon_plus, empty_state %}
+{% from "macros.html" import hint_tooltip, modal_footer, tab_bar, icon_plus, empty_state, icon_chevron_left, icon_chevron_right, custom_select, row_label, toggle %}
 {% from "modal-shell.html" import modal_shell %}
 
 <!-- MAIN MODALS -->
@@ -96,58 +96,111 @@
 {% call modal_shell('modal-arranger', 'Prompt Arranger', max_width='600px', width='90vw',
 content_style='height:85vh;', overlay_class='modal-bands-shell') %}
 <div id="arranger-modal-body" class="modal-bands">
-  <div class="modal-band-head">
-    <div class="rail">
-      <span>Blocks</span>
-      {{ hint_tooltip('Arrange the blocks that make up your preset. Sentinel blocks fill from the active character or persona.') }}
-      <div class="rail-actions flush">
-        <span class="row-meta" data-ui="arranger-count">{{ (preset_blocks | default([])) | length }}</span>
-      </div>
-    </div>
-  </div>
+  {% include "presets/prompt-arranger-body.html" %}
+</div>
+{% endcall %}
 
-  <div id="arranger-content" class="modal-band-lane">
-    {% if preset %}
-      {% with preset_id = preset.id, blocks = preset_blocks %}
-        {% include "presets/prompt-arranger.html" %}
-      {% endwith %}
-    {% else %}
-      {{ empty_state('Select a preset first.') }}
-    {% endif %}
-  </div>
-
-  {% if preset %}
-  <div class="modal-band-foot">
-    <div x-data="{ open: false }" data-preset-id="{{ preset.id }}" class="relative flex">
-      <button type="button" class="btn create" @click="open = !open">
-        {{ icon_plus(14) }} Add Block
-      </button>
-
-      <div
-        x-show="open" x-cloak
-        @click.away="open = false"
-        x-transition.opacity.duration.200ms
-        class="panel absolute bottom-full right-0 mb-2 p-2 z-50 arranger-add-menu"
-        style="display: none"
-      >
-        <div class="rail">Block type</div>
-        <div class="arranger-add-buttons">
-          {% for type, label, suffix in [
-            ('text', 'Text (Custom Prompt)', ''),
-            ('char_description', 'Character Description', ''),
-            ('char_personality', 'Character Personality', ''),
-            ('char_blocks', 'Character Blocks', ''),
-            ('user_persona', 'User Persona', ''),
-            ('chat_history', 'Chat History', ''),
-            ('summary', 'Summary', ", 'Summary', window.SUMMARY_DEFAULT_TEMPLATE"),
-          ] %}
-          <button type="button" class="btn sm justify-start" @click="open = false; addBlock($el.closest('[data-preset-id]').dataset.presetId, '{{ type }}'{{ suffix }})">{{ label }}</button>
-          {% endfor %}
+<!-- BLOCK EDIT MODAL -->
+{% call modal_shell('block-edit-modal', 'Edit Block Content', max_width='896px', width='90vw', foot=true, content_style='height:85vh;', z_index='200', overlay_close=true, dirty_fields='#block-modal-textarea,#block-modal-reasoning', dirty_label='this block') %}
+<div class="stacked-form">
+  <div class="msg-blocks">
+    <section class="msg-block" id="block-modal-content-block">
+      <div class="rail">
+        <span>Text</span>
+        <span class="tag role-system" data-ui="block-role-tag">System</span>
+        <span class="row-value" data-ui="block-count"></span>
+        <span class="row-value" data-ui="block-sep" aria-hidden="true">·</span>
+        <span class="row-value" data-ui="block-index"></span>
+        <div class="rail-actions flush">
+          <button type="button" class="key sm" data-ui="block-modal-prev" onclick="switchBlockModal(-1)" title="Previous block" aria-label="Previous block">
+            {{ icon_chevron_left(14) }}
+          </button>
+          <button type="button" class="key sm" data-ui="block-modal-next" onclick="switchBlockModal(1)" title="Next block" aria-label="Next block">
+            {{ icon_chevron_right(14) }}
+          </button>
         </div>
       </div>
+      <textarea id="block-modal-textarea" class="field sized msg-block-text" placeholder="Enter block content…"></textarea>
+    </section>
+    <section class="msg-block hidden" id="block-modal-reasoning-block">
+      <div class="rail">
+        <span class="tag active">Reasoning</span>
+        <span class="tag role-system" data-ui="block-role-tag">System</span>
+        <span class="row-value" data-ui="block-count"></span>
+        <span class="row-value" data-ui="block-sep" aria-hidden="true">·</span>
+        <span class="row-value" data-ui="block-index"></span>
+        <div class="rail-actions flush">
+          <button type="button" class="key sm" data-ui="block-modal-prev" onclick="switchBlockModal(-1)" title="Previous block" aria-label="Previous block">
+            {{ icon_chevron_left(14) }}
+          </button>
+          <button type="button" class="key sm" data-ui="block-modal-next" onclick="switchBlockModal(1)" title="Next block" aria-label="Next block">
+            {{ icon_chevron_right(14) }}
+          </button>
+        </div>
+      </div>
+      <textarea id="block-modal-reasoning" class="field sized msg-block-text" placeholder="Enter reasoning content that will be prefilled before the model response…"></textarea>
+    </section>
+  </div>
+  {% call modal_footer() %}
+  <button type="button" class="key" onclick="openMacroHelp()" title="Macro reference" aria-label="Macro reference">
+    <span class="hint-glyph">?</span>
+  </button>
+  <button type="button" class="btn" data-action="actionCloseModal" data-modal-id="block-edit-modal">Cancel</button>
+  <button type="button" class="btn primary" id="block-modal-save" data-dirty-save onclick="saveBlockModal()">Save</button>
+  {% endcall %}
+</div>
+{% endcall %}
+
+<!-- SUMMARY SETTINGS MODAL -->
+{% set provider_options = [{"value": "", "label": "Same as chat"}] %}
+{% for p in (providers | default([])) %}
+{% set _ = provider_options.append({"value": p.id, "label": p.name}) %}
+{% endfor %}
+{% call modal_shell('modal-summary-settings', 'Summary Settings', max_width='640px', foot=true, z_index='1000', overlay_close=true, dirty_fields='#summary-settings-enabled,#summary-settings-instruction,#summary-settings-keep,#summary-settings-max-tokens,#summary-settings-provider', dirty_label='summary settings') %}
+<div class="flex flex-col gap-3" data-ui="summary-settings-form" data-default-instruction="{{ default_summary_instruction | e }}" data-default-template="{{ default_summary_template | e }}">
+  <div class="row flat">
+    {{ row_label('Enabled') }}
+    <span class="row-actions">
+      <input type="hidden" id="summary-settings-enabled" value="{{ 1 if summary_settings.active else 0 }}" />
+      {{ toggle('data-ui="summary-enabled" title="Toggle Summary" onclick="toggleSummarySetting(this)"', active=summary_settings.active) }}
+    </span>
+  </div>
+
+  <div class="form-group">
+    <span class="field-label">Summarization instruction</span>
+    <textarea id="summary-settings-instruction" rows="5" class="field" style="resize: vertical">{{ summary_settings.instruction }}</textarea>
+    <button type="button" class="link self-start" onclick="restoreSummaryInstruction()">
+      Restore default wording
+    </button>
+  </div>
+
+  <div class="field-row flex-wrap">
+    <label class="field-inline gap-1">
+      <span class="field-label inline-flex items-center gap-1">Keep messages
+      {{ hint_tooltip('Recent messages carried verbatim into the forked chat.') }}</span>
+      <input id="summary-settings-keep" type="text" inputmode="numeric" value="{{ summary_settings.keep }}" class="field sm num" />
+    </label>
+    <label class="field-inline gap-1">
+      <span class="field-label inline-flex items-center gap-1">Max tokens
+      {{ hint_tooltip('Summary token budget; 0 = provider default.') }}</span>
+      <input id="summary-settings-max-tokens" type="text" inputmode="numeric" value="{{ summary_settings.max_tokens }}" class="field sm num" />
+    </label>
+    <div class="field-row flex-1" data-ui="summary-provider-field">
+      <span class="field-label">Provider</span>
+      {{ custom_select( name="summary-provider", id="summary-settings-provider", options=provider_options, selected=(summary_settings.provider_id or ""), extra_classes="arranger-select" ) }}
     </div>
   </div>
-  {% endif %}
+
+  <p class="note">
+    The <strong>Summary</strong> block is injected only in chats that have been summarized. Edit its content to place
+    <code>{{ '{{summary}}' }}</code>, <code>{{ '{{summary_pins}}' }}</code>, <code>{{ '{{summary_messages}}' }}</code> or
+    <code>{{ '{{summary_media}}' }}</code>.
+  </p>
+
+  {% call modal_footer() %}
+  <button type="button" class="btn" data-action="actionCloseModal" data-modal-id="modal-summary-settings">Cancel</button>
+  <button type="button" class="btn primary" data-dirty-save onclick="saveSummarySettings()">Save</button>
+  {% endcall %}
 </div>
 {% endcall %}
 

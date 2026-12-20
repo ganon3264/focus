@@ -135,6 +135,18 @@ class TestChatPage:
         assert resp.status_code in (302, 307)
         assert resp.headers["location"] == "/chat"
 
+    async def test_arranger_modals_live_on_the_host_page(self, client):
+        chat, _, _, _ = await _seed_chat(client)
+        resp = await client.get(f"/chat/{chat['id']}")
+        assert resp.status_code == 200
+        tree = parse_html(resp.text)
+        ids = [el.get("id") for el in tree.walk() if el.get("id")]
+        assert ids.count("block-edit-modal") == 1
+        assert ids.count("modal-summary-settings") == 1
+        lane = tree.find(id="arranger-content")
+        assert lane.find(id="block-edit-modal") is None
+        assert lane.find(id="modal-summary-settings") is None
+
     async def test_chat_html_is_gzipped(self, client):
         chat, _, _, _ = await _seed_chat(client)
         resp = await client.get(
@@ -333,6 +345,32 @@ class TestPresetPartials:
         assert "preset-selector" in _oob_targets(resp.text)
         assert "Select a preset to edit variables." in resp.text
         assert "Select a preset first." in resp.text
+        body = parse_html(resp.text).find(id="arranger-modal-body")
+        assert body.find(**{"class": "modal-band-head"}) is not None
+        assert body.find(id="arranger-content").find(**{"class": "empty"}) is not None
+
+    async def test_selection_state_keeps_banded_arranger_chassis(self, client):
+        chat, char, persona, preset = await _seed_chat(client)
+        resp = await client.get(
+            f"/partials/selection-state?chat_id={chat['id']}"
+            f"&preset_id={preset['id']}&character_id={char['id']}&persona_id={persona['id']}"
+        )
+        assert resp.status_code == 200
+        body = parse_html(resp.text).find(id="arranger-modal-body")
+        assert "modal-bands" in body.classes
+        assert body.find(**{"class": "modal-band-head"}).find(**{"data-ui": "arranger-count"}) is not None
+        assert body.find(**{"class": "modal-band-lane"}).get("id") == "arranger-content"
+        assert body.find(**{"class": "modal-band-foot"}) is not None
+        assert body.find(**{"data-ui": "arranger-list"}).get("data-preset-id") == preset["id"]
+
+    async def test_prompt_arranger_partial_is_list_only(self, client):
+        _, _, _, preset = await _seed_chat(client)
+        resp = await client.get(f"/partials/prompt-arranger/{preset['id']}")
+        assert resp.status_code == 200
+        tree = parse_html(resp.text)
+        assert tree.find(id="block-edit-modal") is None
+        assert tree.find(id="modal-summary-settings") is None
+        assert tree.find(**{"data-ui": "arranger-list"}) is not None
 
     async def test_selection_state_reflects_persona_after_patch(self, client):
         chat, char, _, preset = await _seed_chat(client)

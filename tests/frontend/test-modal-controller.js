@@ -438,6 +438,18 @@ eval(fs.readFileSync(MODAL_JS, 'utf8'));
   assert(ov.classList.contains('hidden'), 'no dirty fields: closes');
 })();
 
+// ── opening the providers modal asks the Refresh surface to load it ──
+(function () {
+  var loaded = [];
+  global.Refresh = { load: function (name) { loaded.push(name); return Promise.resolve(); } };
+  var ov = makeModal('modal-providers');
+  window.openModal('modal-providers');
+  assertEqual(loaded.length, 1, 'providers modal open loads one surface');
+  assertEqual(loaded[0], 'providers', 'providers modal open loads the providers surface');
+  window.closeModal('modal-providers', { discard: true });
+  global.Refresh = undefined;
+})();
+
 // ── overlay replaced by htmx swap re-registers (providers modal body) ──
 (function () {
   var ov = makeModal('modal-swapped', '.edit-field');

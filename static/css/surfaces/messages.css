@@ -63,7 +63,6 @@
    not a mix with --surface: a white (or black) surface would wash the tint out
    and an unconventional palette would change how much role colour survives. */
 html[data-tone='light'] .message {
-  --msg-surface: color-mix(in oklab, var(--surface) 78%, var(--msg-tint) 22%);
   --msg-surface: oklch(from var(--msg-tint) 93% min(calc(c * 0.35), 0.04) h);
   --mat-hi: color-mix(in oklab, var(--msg-surface), black 2%);
   --mat-glow: var(--msg-surface);
@@ -208,7 +207,7 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
 
 @media (max-width: 639px) {
   .meta-right {
-    display: none !important;
+    display: none;
   }
 }
 
@@ -269,10 +268,6 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
   margin: 0 var(--msg-frame-pad) var(--msg-frame-pad);
   padding: var(--msg-screen-pad);
   min-width: 0;
-}
-
-.pl-stream {
-  padding-left: 0;
 }
 
 /* ── Prose scope ──────────────────────────────────────────────────────────
