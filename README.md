@@ -9,13 +9,14 @@
 <br>
 
 <p align="center">
-  <img src="screenshots/prompt-arr.png" alt="Prompt arranger" height="340">
+  <img src="screenshots/providers.png" alt="Providers" height="340">
+  <img src="screenshots/usage.png" alt="System: Usage" height="340">
   <img src="screenshots/samplers.png" alt="Samplers" height="340">
 </p>
 
 <p align="center">
   <img src="screenshots/tools.png" alt="System: Tools" height="340">
-  <img src="screenshots/providers.png" alt="Providers" height="340">
+  <img src="screenshots/prompt-arr.png.png" alt="Arranger" height="340">
 </p>
 
 </details>
