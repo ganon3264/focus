@@ -13,7 +13,14 @@ import focus.db.themes as db_themes
 from focus.core.database import get_db
 from focus.core.greetings import greetings_from_card
 from focus.core.logger import DEBUG_MODE
-from focus.core.macros import MACRO_DEFINITIONS, SPECIAL_TOKENS, apply_macros, build_base_macros, variable_group_name
+from focus.core.macros import (
+    MACRO_DEFINITIONS,
+    SPECIAL_TOKENS,
+    apply_macros,
+    build_base_macros,
+    variable_group_name,
+    with_macro_time,
+)
 from focus.core.media import asset_url as media_asset_url
 from focus.core.message_render import render_message_segments
 from focus.core.regex_scripts import apply_to_display_messages
@@ -33,14 +40,14 @@ from focus.providers.schema import provider_schema, provider_type_options
 router = APIRouter()
 
 
-def _resolve_macros_for_display(messages, char, persona, preset_blocks=None):
+def _resolve_macros_for_display(messages, char, persona, preset_blocks=None, chat_created_at=None):
     """Apply macros to message content for display resolution (greetings etc.)."""
     if not char:
         return
     card = char.get("card")
     if card is None:
         return
-    macros = build_base_macros(card, persona)
+    macros = build_base_macros(card, persona, at=chat_created_at)
 
     if preset_blocks:
         variables = [b for b in preset_blocks if b["block_type"] == "variable"]
@@ -48,8 +55,15 @@ def _resolve_macros_for_display(messages, char, persona, preset_blocks=None):
 
     for msg in messages:
         if isinstance(msg.get("content"), str):
-            msg["content"] = apply_macros(msg["content"], macros)
-            msg["segments"] = render_message_segments(msg["content"], msg.get("variant_meta"), msg.get("segments_json"))
+            msg_macros = with_macro_time(macros, msg.get("created_at"))
+            msg["content"] = apply_macros(msg["content"], msg_macros)
+            stored_segments = msg.get("segments_json")
+            segments = render_message_segments(msg["content"], msg.get("variant_meta"), stored_segments)
+            if stored_segments:
+                for seg in segments:
+                    if seg.get("type") == "text" and isinstance(seg.get("content"), str):
+                        seg["content"] = apply_macros(seg["content"], msg_macros)
+            msg["segments"] = segments
 
 
 async def _apply_display_regex(db: aiosqlite.Connection, chat_id: str, messages: list) -> None:
@@ -61,6 +75,7 @@ async def _apply_display_regex(db: aiosqlite.Connection, chat_id: str, messages:
 
 
 async def _chat_context(db: aiosqlite.Connection, chat_id: str):
+    chat: dict = {}
     char = None
     persona = None
     preset_blocks: list[dict] = []
@@ -72,7 +87,7 @@ async def _chat_context(db: aiosqlite.Connection, chat_id: str):
         persona = await crud.get_persona(db, chat.get("persona_id"))
         preset = await crud.get_preset(db, chat.get("preset_id"))
         preset_blocks = preset["blocks"] if preset else []
-    return char, persona, preset_blocks
+    return chat, char, persona, preset_blocks
 
 
 templates = Jinja2Templates(directory="templates")
@@ -264,7 +279,7 @@ async def chat_page(request: Request, chat_id: str, db: aiosqlite.Connection = D
 
     _, regular_blocks, var_groups = partition_blocks(preset_blocks)
 
-    _resolve_macros_for_display(messages, char, persona, preset_blocks)
+    _resolve_macros_for_display(messages, char, persona, preset_blocks, chat.get("created_at"))
     await _apply_display_regex(db, chat_id, messages)
 
     counts = await crud.get_counts(
@@ -333,9 +348,9 @@ async def message_list_partial(
     db: aiosqlite.Connection = Depends(get_db),
 ):
     messages = await crud.get_lineage_messages(db, chat_id)
-    char, persona, preset_blocks = await _chat_context(db, chat_id)
+    chat, char, persona, preset_blocks = await _chat_context(db, chat_id)
 
-    _resolve_macros_for_display(messages, char, persona, preset_blocks)
+    _resolve_macros_for_display(messages, char, persona, preset_blocks, chat.get("created_at"))
     await _apply_display_regex(db, chat_id, messages)
     enabled_extensions = await db_extensions.get_enabled_extensions(db, chat_id)
     rendered_messages, message_order = _render_set(messages, ids)
@@ -385,9 +400,9 @@ async def single_message_partial(
     if not message:
         raise HTTPException(404, "Message not found")
 
-    char, persona, preset_blocks = await _chat_context(db, chat_id)
+    chat, char, persona, preset_blocks = await _chat_context(db, chat_id)
 
-    _resolve_macros_for_display([message], char, persona, preset_blocks)
+    _resolve_macros_for_display([message], char, persona, preset_blocks, chat.get("created_at"))
     await _apply_display_regex(db, chat_id, [message])
     enabled_extensions = await db_extensions.get_enabled_extensions(db, chat_id)
 

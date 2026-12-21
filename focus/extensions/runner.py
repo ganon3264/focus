@@ -11,7 +11,7 @@ import aiosqlite
 from fastapi import HTTPException
 
 import focus.crud as crud
-from focus.core.macros import apply_macros, build_base_macros
+from focus.core.macros import apply_macros, build_base_macros, with_macro_time
 from focus.core.message_render import render_message_segments
 from focus.db import extensions as ext_db
 from focus.db.chats import bind_attachments_to_message, create_attachment, edit_message_create_variant
@@ -90,9 +90,9 @@ async def build_envelope(
 
     char_card = (char or {}).get("card")
     raw_content = target.get("content", "")
-    macros = build_base_macros(char_card or {}, persona)
+    macros = build_base_macros(char_card or {}, persona, at=chat.get("created_at"))
     macros["_chat_id"] = chat_id
-    content = apply_macros(raw_content, macros)
+    content = apply_macros(raw_content, with_macro_time(macros, target.get("created_at")))
 
     active_provider = await crud.get_active_provider(db)
 

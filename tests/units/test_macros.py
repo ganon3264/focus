@@ -74,6 +74,26 @@ class TestBuildBaseMacros:
         assert ":" in macros["time"]
         assert "-" in macros["date"]
 
+    def test_clock_can_be_anchored_to_a_timestamp(self):
+        from datetime import datetime
+
+        macros = build_base_macros({}, at=datetime(2025, 3, 4, 18, 45))
+        assert macros["time"] == "18:45"
+        assert macros["date"] == "2025-03-04"
+        assert macros["weekday"] == "Tuesday"
+        assert macros["time_of_day"] == "evening"
+
+    def test_message_clock_overrides_only_time_keys(self):
+        from focus.core.macros import with_macro_time
+
+        base = build_base_macros({"name": "Bot"}, at="2025-03-04T08:00:00+00:00")
+        later = with_macro_time(base, "2025-03-05T22:30:00+00:00")
+        assert later["char"] == "Bot"
+        assert base["time"] == "08:00"
+        assert later["time"] == "22:30"
+        assert later["date"] == "2025-03-05"
+        assert later["time_of_day"] == "night"
+
 
 class TestConditionals:
     """SillyTavern presets gate their module payloads on variable truthiness."""

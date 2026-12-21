@@ -354,6 +354,35 @@ class TestSectionTokens:
         assert "\x00" not in messages[0]["reasoning"]
 
 
+class TestMacroClock:
+    @staticmethod
+    def _block(block_id, content, position):
+        return {
+            "id": block_id, "block_type": "text", "name": block_id, "content": content,
+            "role": "system", "enabled": 1, "position": position,
+            "injection_depth": None, "injection_order": 0,
+        }
+
+    async def test_blocks_use_system_clock_and_messages_use_their_own(self):
+        from focus.core.macros import build_base_macros
+
+        macros = build_base_macros({}, at="2025-03-04T08:00:00+00:00")
+        messages = await assemble_prompt(
+            [self._block("sys", "system {{time}}", 0)],
+            [
+                {"role": "user", "content": "user {{time}}", "_macro_time": "2025-03-04T09:15:00+00:00"},
+                {"role": "assistant", "content": "bot {{date}}", "_macro_time": "2025-03-05T22:30:00+00:00"},
+            ],
+            {"name": "C"}, [], macros,
+        )
+        assert [m["content"] for m in messages] == [
+            "system 08:00",
+            "user 09:15",
+            "bot 2025-03-05",
+        ]
+        assert all("_macro_time" not in m for m in messages)
+
+
 class TestBlockWhitespace:
     """Block text is authored verbatim; newlines are how blocks are spaced."""
 

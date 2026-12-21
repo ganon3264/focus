@@ -98,9 +98,22 @@ def _resolve_cbs(full_key: str, macros: dict, chat_id: str | None) -> str | None
     return None
 
 
-def build_base_macros(card: dict, persona: dict | None = None, model_name: str = "") -> dict[str, str]:
-    now = datetime.now(UTC)
+def _resolve_clock(at: datetime | str | None) -> datetime:
+    if at is None:
+        return datetime.now(UTC)
+    if isinstance(at, datetime):
+        value = at
+    else:
+        try:
+            value = datetime.fromisoformat(str(at))
+        except (TypeError, ValueError):
+            return datetime.now(UTC)
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
+
+def _time_macros(now: datetime) -> dict[str, str]:
     hour = now.hour
     if 5 <= hour < 12:
         time_of_day = "morning"
@@ -110,7 +123,28 @@ def build_base_macros(card: dict, persona: dict | None = None, model_name: str =
         time_of_day = "evening"
     else:
         time_of_day = "night"
+    return {
+        "time": now.strftime("%H:%M"),
+        "date": now.strftime("%Y-%m-%d"),
+        "weekday": now.strftime("%A"),
+        "time_of_day": time_of_day,
+    }
 
+
+def with_macro_time(macros: dict[str, str], at: datetime | str | None) -> dict[str, str]:
+    if not at:
+        return macros
+    updated = dict(macros)
+    updated.update(_time_macros(_resolve_clock(at)))
+    return updated
+
+
+def build_base_macros(
+    card: dict,
+    persona: dict | None = None,
+    model_name: str = "",
+    at: datetime | str | None = None,
+) -> dict[str, str]:
     macros = {
         "char": card.get("nickname") or card.get("name", "Assistant"),
         "user": persona["name"] if persona else "User",
@@ -121,10 +155,7 @@ def build_base_macros(card: dict, persona: dict | None = None, model_name: str =
         "personality": card.get("personality", ""),
         "scenario": card.get("scenario", ""),
         "mes_example": card.get("mes_example", ""),
-        "time": now.strftime("%H:%M"),
-        "date": now.strftime("%Y-%m-%d"),
-        "weekday": now.strftime("%A"),
-        "time_of_day": time_of_day,
+        **_time_macros(_resolve_clock(at)),
         "summary": "",
         "summary_pins": "",
         "summary_messages": "",

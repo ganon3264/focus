@@ -15,7 +15,8 @@ from PIL import Image
 import focus.crud as crud
 import focus.db.regex_scripts as regex_db
 from focus.core.card_parser import safe_load_card
-from focus.core.macros import apply_macros, build_base_macros
+from focus.core.clock import now_iso
+from focus.core.macros import apply_macros, build_base_macros, with_macro_time
 from focus.core.media import tool_image_data_url
 from focus.core.models import StreamRequest
 from focus.core.summary import (
@@ -84,7 +85,7 @@ def _has_media(msg: dict) -> bool:
     return any(p.get("type") in ("image_url", "input_audio") for p in content)
 
 
-def _transcript_text(messages: list[dict], media: list[dict]) -> str:
+def _transcript_text(messages: list[dict], media: list[dict], macros: dict[str, str] | None = None) -> str:
     """Render messages as a ``role: text`` transcript with media markers.
 
     Media parts are replaced by ``{{media:N}}`` markers and appended to the
@@ -103,9 +104,12 @@ def _transcript_text(messages: list[dict], media: list[dict]) -> str:
         if role not in ("user", "assistant"):
             continue
         content = msg.get("content")
+        msg_macros = with_macro_time(macros, msg.get("_macro_time")) if macros is not None else None
         if isinstance(content, str):
             text = content.strip()
             if text:
+                if msg_macros is not None:
+                    text = apply_macros(text, msg_macros)
                 lines.append(f"{role}: {text}")
             continue
         if not isinstance(content, list):
@@ -116,6 +120,8 @@ def _transcript_text(messages: list[dict], media: list[dict]) -> str:
             if ptype == "text":
                 text = (part.get("text") or "").strip()
                 if text:
+                    if msg_macros is not None:
+                        text = apply_macros(text, msg_macros)
                     pieces.append(text)
             elif ptype in ("image_url", "input_audio"):
                 media.append(part)
@@ -172,18 +178,16 @@ async def _summary_sections(
         pins.extend(m for m in hist if m.get("_pinned"))
 
     older_media: list[dict] = []
-    media_text = _transcript_text([m for m in older if _has_media(m)], older_media)
+    media_text = _transcript_text([m for m in older if _has_media(m)], older_media, macros)
     window_media: list[dict] = []
-    window_text = _transcript_text(window, window_media)
+    window_text = _transcript_text(window, window_media, macros)
     pins_media: list[dict] = []
-    pins_text = _transcript_text(pins, pins_media)
+    pins_text = _transcript_text(pins, pins_media, macros)
 
     async def _parts(text: str, media: list[dict]) -> list[dict]:
         if not text:
             return []
-        if macros is not None:
-            text = strip_section_tokens(apply_macros(text, macros))
-        built = await build_content(text, media)
+        built = await build_content(strip_section_tokens(text), media)
         if isinstance(built, list):
             return built
         return [{"type": "text", "text": built}]
@@ -298,6 +302,7 @@ async def _append_history_with_tool_calls(
     """Append a history entry for *row*, potentially followed by synthetic
     tool-role messages if the original assistant message had tool_calls."""
     content_text = row["content"].strip()
+    macro_time = row.get("created_at")
 
     # Attach tool_calls if this assistant message had them (keyed by variant_id)
     tcs = tool_calls_by_variant.get(row["variant_id"], [])
@@ -326,7 +331,7 @@ async def _append_history_with_tool_calls(
         ):
             await _append_segmented_tool_history(
                 history, segments, tcs, variant_meta=variant_meta, model_name=row.get("model_name"),
-                pinned=bool(row.get("pinned")),
+                pinned=bool(row.get("pinned")), macro_time=macro_time,
             )
             return
 
@@ -336,6 +341,8 @@ async def _append_history_with_tool_calls(
         "role": row["role"],
         "content": content,
     }
+    if macro_time:
+        entry["_macro_time"] = macro_time
     if row["role"] == "assistant":
         attach_to_message(entry, variant_meta)
         entry["_src_model"] = row.get("model_name")
@@ -352,7 +359,7 @@ async def _append_history_with_tool_calls(
     # Insert synthetic tool-role messages after the assistant message,
     # interleaved with any extra_message user messages (e.g. images)
     for tc in tcs:
-        await _append_tool_messages(history, tc, tc.get("provider_call_id") or tc["id"])
+        await _append_tool_messages(history, tc, tc.get("provider_call_id") or tc["id"], macro_time)
 
 
 def _tool_calls_payload(tc: dict, call_id: str) -> dict:
@@ -366,23 +373,27 @@ def _tool_calls_payload(tc: dict, call_id: str) -> dict:
     }
 
 
-async def _append_tool_messages(history: list, tc: dict, call_id: str) -> None:
+async def _append_tool_messages(history: list, tc: dict, call_id: str, macro_time: str | None = None) -> None:
     """Append a synthetic tool-role message for *tc*, followed by its
     extra_message user message (e.g. a tool-returned image) if present.
 
     *call_id* is the id the provider issued, which is the one both this
     message and the assistant ``tool_calls`` entry must repeat.
     """
-    history.append({
+    tool_time = tc.get("created_at") or macro_time
+    tool_entry = {
         "role": "tool",
         "tool_call_id": call_id,
         "content": tc["result"] or "",
-    })
+    }
+    if tool_time:
+        tool_entry["_macro_time"] = tool_time
+    history.append(tool_entry)
     if tc.get("result_image_path"):
         data_url = await tool_image_data_url(tc["result_image_path"])
         if data_url:
             name = tc.get("tool_name", "tool")
-            history.append({
+            user_entry = {
                 "role": "user",
                 "content": [
                     {"type": "text", "text": f"<{name}>"},
@@ -390,14 +401,20 @@ async def _append_tool_messages(history: list, tc: dict, call_id: str) -> None:
                     {"type": "text", "text": f"</{name}>"},
                 ],
                 "internal": True,
-            })
+            }
+            if tool_time:
+                user_entry["_macro_time"] = tool_time
+            history.append(user_entry)
     elif tc.get("extra_message_json"):
-        history.append(json.loads(tc["extra_message_json"]))
+        extra = json.loads(tc["extra_message_json"])
+        if tool_time:
+            extra.setdefault("_macro_time", tool_time)
+        history.append(extra)
 
 
 async def _append_segmented_tool_history(
     history: list, segments: list, tcs: list, variant_meta: dict | None = None, model_name: str | None = None,
-    pinned: bool = False,
+    pinned: bool = False, macro_time: str | None = None,
 ) -> None:
     """Rebuild per-iteration history from stored segments.
 
@@ -431,6 +448,8 @@ async def _append_segmented_tool_history(
         if not text and not reasoning and not group:
             return
         entry: dict = {"role": "assistant", "content": text}
+        if macro_time:
+            entry["_macro_time"] = macro_time
         if reasoning:
             entry["reasoning"] = reasoning
         if pinned:
@@ -443,7 +462,7 @@ async def _append_segmented_tool_history(
             entry["tool_calls"] = [_tool_calls_payload(tc, call_id) for tc, call_id in group]
         history.append(entry)
         for tc, call_id in group or []:
-            await _append_tool_messages(history, tc, call_id)
+            await _append_tool_messages(history, tc, call_id, macro_time)
         text_parts.clear()
         reasoning_parts.clear()
 
@@ -548,7 +567,7 @@ async def get_prompt_context(
             if row and row["model"]:
                 model_name = row["model"]
 
-    macros = build_base_macros(char_data, persona, model_name)
+    macros = build_base_macros(char_data, persona, model_name, at=chat.get("created_at"))
     macros["_chat_id"] = chat_id
 
     preset_blocks, preset_settings = await crud.get_preset_blocks_and_settings(
@@ -619,7 +638,11 @@ async def get_prompt_context(
                     else:
                         new_attachments = []
 
-                    history.append({"role": "user", "content": await build_content(user_message, new_attachments)})
+                    history.append({
+                        "role": "user",
+                        "content": await build_content(user_message, new_attachments),
+                        "_macro_time": now_iso(),
+                    })
                     logger.debug(
                         "get_prompt_context: appended user msg to history, history now has %d messages",
                         len(history),
@@ -645,7 +668,11 @@ async def get_prompt_context(
                         [*attachment_ids, chat_id],
                     ) as cur:
                         new_attachments = [dict(r) for r in await cur.fetchall()]
-                history.append({"role": "user", "content": await build_content(user_message, new_attachments)})
+                history.append({
+                    "role": "user",
+                    "content": await build_content(user_message, new_attachments),
+                    "_macro_time": now_iso(),
+                })
 
     all_block_ids = [b["id"] for b in preset_blocks] + [b["id"] for b in char_own_blocks]
     if chat["character_id"]:

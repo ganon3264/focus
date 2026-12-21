@@ -162,6 +162,36 @@ class TestChatPage:
         assert resp.headers["content-type"].startswith("text/event-stream")
         assert "content-encoding" not in resp.headers
 
+    async def test_message_time_macro_freezes_to_message_timestamp(self, client, tmp_test_dir):
+        chat, _, _, _ = await _seed_chat(client)
+        db_path = os.path.join(tmp_test_dir, "test.db")
+        async with aiosqlite.connect(db_path) as db:
+            await db.execute(
+                "UPDATE chats SET created_at = ? WHERE id = ?",
+                ("2025-03-04T08:00:00+00:00", chat["id"]),
+            )
+            await db.commit()
+        msg_id = str(uuid.uuid4())
+        async with aiosqlite.connect(db_path) as db:
+            await db.execute(
+                "INSERT INTO messages (id, chat_id, role, position, active_index, created_at)"
+                " VALUES (?, ?, 'user', 1, 0, ?)",
+                (msg_id, chat["id"], "2025-03-05T22:30:00+00:00"),
+            )
+            await db.execute(
+                "INSERT INTO message_variants"
+                " (id, message_id, variant_index, content, created_at, model_name)"
+                " VALUES (?, ?, 0, ?, ?, 'fake-model')",
+                (str(uuid.uuid4()), msg_id, "at {{time}} on {{date}}", "2025-03-05T22:30:00+00:00"),
+            )
+            await db.commit()
+
+        resp = await client.get(f"/chat/{chat['id']}")
+        assert resp.status_code == 200
+        node = parse_html(resp.text).find(**{"data-message-id": msg_id})
+        assert node is not None
+        assert node.get("data-raw-content") == "at 22:30 on 2025-03-05"
+
     async def test_message_list_partial(self, client):
         chat, _, _, _ = await _seed_chat(client)
         resp = await client.get(f"/partials/message-list/{chat['id']}")

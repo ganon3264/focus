@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from focus.core.macros import MACRO_MAX_PASSES, apply_macros, variable_group_name
+from focus.core.macros import MACRO_MAX_PASSES, apply_macros, variable_group_name, with_macro_time
 from focus.core.media import load_media
 from focus.core.regex_scripts import apply_to_prompt_history
 from focus.core.tracked_fields import TRACKED_FIELDS
@@ -455,12 +455,13 @@ async def assemble_prompt(
     cleaned_history = []
     for msg in chat_history:
         cleaned_msg = dict(msg)
+        msg_macros = with_macro_time(macros, cleaned_msg.pop("_macro_time", None))
         if isinstance(cleaned_msg.get("content"), str):
             # History text is macro-expanded like block text, so summary
             # section macros splice here too; with no section they resolve to
             # nothing instead of leaking the internal token.
             cleaned_msg["content"] = _splice_sections(
-                apply_macros(cleaned_msg["content"], macros), sections
+                apply_macros(cleaned_msg["content"], msg_macros), sections
             )
         if cleaned_msg.get("role") == "assistant" and isinstance(cleaned_msg.get("content"), str):
             content = cleaned_msg["content"]
