@@ -425,6 +425,14 @@
 <svg {{ _icon_svg_base(size, extra_attrs) | safe }}><path d="m9 18 6-6-6-6"/></svg>
 {% endmacro %}
 
+{% macro icon_chevron_first(size=16, extra_attrs='') %}
+<svg {{ _icon_svg_base(size, extra_attrs) | safe }}><path d="m17 18-6-6 6-6"/><path d="M7 6v12"/></svg>
+{% endmacro %}
+
+{% macro icon_chevron_last(size=16, extra_attrs='') %}
+<svg {{ _icon_svg_base(size, extra_attrs) | safe }}><path d="m7 18 6-6-6-6"/><path d="M17 6v12"/></svg>
+{% endmacro %}
+
 {% macro icon_arrow_right(size=16, extra_attrs='') %}
 <svg {{ _icon_svg_base(size, extra_attrs) | safe }}><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
 {% endmacro %}

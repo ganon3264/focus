@@ -1,31 +1,55 @@
-{% from "macros.html" import icon_chevron_left, icon_chevron_right %}
+{% from "macros.html" import icon_chevron_left, icon_chevron_right, icon_chevron_first, icon_chevron_last %}
 {% if pagination and pagination.total_pages > 1 %}
-<nav class="pager" aria-label="Chat pages">
-  <button
-    type="button"
-    class="key sm"
-    onclick="goToChatPage({{ pagination.page - 1 }})"
-    {% if pagination.page <= 1 %}disabled{% endif %}
-    aria-label="Previous page"
-  >
-    {{ icon_chevron_left(14) }}
-  </button>
-  {% for n in pagination.page_numbers %}
-  <button
-    type="button"
-    class="btn{% if n == pagination.page %} primary{% endif %}"
-    onclick="goToChatPage({{ n }})"
-    {% if n == pagination.page %}aria-current="page"{% endif %}
-  >{{ n }}</button>
-  {% endfor %}
-  <button
-    type="button"
-    class="key sm"
-    onclick="goToChatPage({{ pagination.page + 1 }})"
-    {% if pagination.page >= pagination.total_pages %}disabled{% endif %}
-    aria-label="Next page"
-  >
-    {{ icon_chevron_right(14) }}
-  </button>
+<nav class="pager well" aria-label="Chat pages">
+  <div class="pager-edge">
+    <button
+      type="button"
+      class="key sm"
+      onclick="goToChatPage(1)"
+      {% if pagination.page <= 1 %}disabled{% endif %}
+      aria-label="First page"
+    >
+      {{ icon_chevron_first(14) }}
+    </button>
+    <button
+      type="button"
+      class="key sm"
+      onclick="goToChatPage({{ pagination.page - 1 }})"
+      {% if pagination.page <= 1 %}disabled{% endif %}
+      aria-label="Previous page"
+    >
+      {{ icon_chevron_left(14) }}
+    </button>
+  </div>
+  <div class="pager-pages">
+    {% for n in pagination.page_numbers %}
+    <button
+      type="button"
+      class="{% if n == pagination.page %}btn sm primary{% else %}key sm{% endif %} pager-num"
+      onclick="goToChatPage({{ n }})"
+      {% if n == pagination.page %}aria-current="page"{% endif %}
+    >{{ n }}</button>
+    {% endfor %}
+  </div>
+  <div class="pager-edge end">
+    <button
+      type="button"
+      class="key sm"
+      onclick="goToChatPage({{ pagination.page + 1 }})"
+      {% if pagination.page >= pagination.total_pages %}disabled{% endif %}
+      aria-label="Next page"
+    >
+      {{ icon_chevron_right(14) }}
+    </button>
+    <button
+      type="button"
+      class="key sm"
+      onclick="goToChatPage({{ pagination.total_pages }})"
+      {% if pagination.page >= pagination.total_pages %}disabled{% endif %}
+      aria-label="Last page"
+    >
+      {{ icon_chevron_last(14) }}
+    </button>
+  </div>
 </nav>
 {% endif %}

@@ -1616,25 +1616,37 @@ textarea.field.sized {
   font-size: 24px;
 }
 
-/* ── .pager — three controls on one row ──────────────────────────────────── */
+/* ── .pager — one recessed strip of page keys ───────────────────────────── */
 .pager {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--u);
+  height: var(--control-h-lg);
+  padding: var(--u);
+}
+
+.pager-edge,
+.pager-pages {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--gutter);
-  height: var(--control-h);
+  gap: var(--u);
 }
 
-.pager > .key {
-  width: var(--control-h);
-  height: var(--control-h);
+.pager-edge.end {
+  justify-content: flex-end;
 }
 
-/* Page numbers are the same plated control as a chevron key, just wide enough
-   for digits: unselected sit raised, the current page takes the primary tint. */
-.pager > .btn {
-  min-width: var(--control-h);
-  padding: 0 var(--u);
+.pager .key {
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+}
+
+/* A page number is the same 24px control as a chevron: bare until hovered,
+   the current page alone carries the primary plate. */
+.pager .pager-num {
+  min-width: var(--control-h-sm);
+  padding: 0;
   font-variant-numeric: tabular-nums;
 }
 

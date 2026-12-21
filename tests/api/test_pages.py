@@ -260,6 +260,19 @@ class TestChatPagination:
         assert long_text[:400] in resp.text
         assert long_text[:401] not in resp.text
 
+    async def test_selected_chat_is_on_the_page_rendered_for_it(self, client):
+        char = await create_character(client, "Paged6")
+        chats = await self._seed(client, 60, char["id"])
+        client.cookies.set("focus_chat_page_size", "50")
+        selected = chats[20]
+
+        resp = await client.get(f"/chat/{selected['id']}")
+
+        assert resp.status_code == 200
+        rows = _chat_rows(resp.text)
+        assert selected["id"] in rows
+        assert "active" in rows[selected["id"]].classes
+
     async def test_selection_state_preserves_page(self, client):
         char = await create_character(client, "Paged5")
         await self._seed(client, 16, char["id"])

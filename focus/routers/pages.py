@@ -274,11 +274,13 @@ async def chat_page(request: Request, chat_id: str, db: aiosqlite.Connection = D
     presets = await crud.get_presets(db)
     providers = await crud.get_providers(db)
 
+    page_size = _chat_page_size(request)
     chat_list = await crud.get_chats_sidebar(
         db,
         chat.get("character_id"),
-        page=_requested_page(request) or await crud.get_chat_page(db, chat_id, chat.get("character_id")),
-        page_size=_chat_page_size(request),
+        page=_requested_page(request)
+        or await crud.get_chat_page(db, chat_id, chat.get("character_id"), page_size),
+        page_size=page_size,
     )
 
     has_chars = await crud.has_characters(db)
