@@ -191,15 +191,47 @@ document.addEventListener('click', function (e) {
   }, 2000);
 });
 
-// Initial render for server-side markdown that ships unprocessed.
-document.addEventListener('DOMContentLoaded', function () {
-  var els = document.querySelectorAll('[data-ui~="markdown-content"]:not(.processed)');
-  for (var i = 0; i < els.length; i++) {
-    els[i].innerHTML = window.renderMessage(els[i].textContent || '');
-    els[i].classList.add('processed');
-  }
-  if (window.syncReasoningButtons) window.syncReasoningButtons(document);
+window.renderMarkdownEl = function (el) {
+  if (!el || el.classList.contains('processed')) return;
+  el.innerHTML = window.renderMessage(el.textContent || '');
+  el.classList.add('processed');
+};
 
+// Initial render for server-side markdown that ships unprocessed. The newest
+// messages are rendered synchronously so the landing view is complete; older
+// ones are processed in short chunks after paint.
+document.addEventListener('DOMContentLoaded', function () {
+  var els = Array.prototype.slice.call(
+    document.querySelectorAll('[data-ui~="markdown-content"]:not(.processed)'),
+  );
   var ml = document.getElementById('message-list');
   if (ml) ml.classList.add('ready');
+
+  var INITIAL = 24;
+  if (els.length <= INITIAL) {
+    for (var i = 0; i < els.length; i++) window.renderMarkdownEl(els[i]);
+    if (window.syncReasoningButtons) window.syncReasoningButtons(document);
+    return;
+  }
+
+  window._markdownRendering = true;
+  var split = els.length - INITIAL;
+  for (var j = split; j < els.length; j++) window.renderMarkdownEl(els[j]);
+  if (window.syncReasoningButtons) window.syncReasoningButtons(document);
+
+  var queue = els.slice(0, split);
+  function step() {
+    var deadline = Date.now() + 8;
+    while (queue.length && Date.now() < deadline) {
+      window.renderMarkdownEl(queue.pop());
+    }
+    if (queue.length) {
+      setTimeout(step, 0);
+      return;
+    }
+    window._markdownRendering = false;
+    if (window.syncReasoningButtons) window.syncReasoningButtons(document);
+    if (window.pruneMessages) window.pruneMessages();
+  }
+  setTimeout(step, 0);
 });

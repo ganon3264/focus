@@ -40,6 +40,19 @@ from focus.providers.schema import provider_schema, provider_type_options
 router = APIRouter()
 
 
+def static_url(path: str) -> str:
+    """Version a /static URL by the file's mtime so browsers can cache it hard
+    while an edit still busts the cache on the next render."""
+    if not path.startswith("/static/"):
+        return path
+    file_path = Path("static") / path.removeprefix("/static/")
+    try:
+        version = file_path.stat().st_mtime_ns
+    except OSError:
+        return path
+    return f"{path}?v={version}"
+
+
 def _resolve_macros_for_display(messages, char, persona, preset_blocks=None, chat_created_at=None):
     """Apply macros to message content for display resolution (greetings etc.)."""
     if not char:
@@ -95,6 +108,7 @@ if isinstance(templates.env.loader, FileSystemLoader):
     templates.env.loader.searchpath.append(str(Path("partials").resolve()))
 templates.env.globals["debug"] = DEBUG_MODE
 templates.env.globals["asset_url"] = media_asset_url
+templates.env.globals["static_url"] = static_url
 templates.env.globals["greetings_from_card"] = greetings_from_card
 templates.env.globals["macro_definitions"] = MACRO_DEFINITIONS
 templates.env.globals["special_tokens"] = SPECIAL_TOKENS
@@ -162,6 +176,48 @@ def _render_set(messages: list[dict], ids: str | None = None) -> tuple[list[dict
         if wanted is None or str(m.get("id")) in wanted
     ]
     return rendered, order
+
+
+CHAT_INITIAL_MESSAGES = 20
+
+
+def _message_window(messages: list[dict], at: str | None = None) -> tuple[int, int] | None:
+    total = len(messages)
+    if total <= CHAT_INITIAL_MESSAGES:
+        return None
+    start = total - CHAT_INITIAL_MESSAGES
+    if at:
+        target = next((i for i, m in enumerate(messages) if str(m.get("id")) == at), None)
+        if target is not None:
+            start = max(0, min(target - CHAT_INITIAL_MESSAGES // 2, total - CHAT_INITIAL_MESSAGES))
+    return start, start + CHAT_INITIAL_MESSAGES
+
+
+def _placeholder_height(message: dict) -> int:
+    content = message.get("content") or ""
+    lines = content.count("\n") + 1
+    return min(1200, 96 + (len(content) // 80 + lines) * 24)
+
+
+def _message_slots(messages: list[dict], rendered_messages: list[dict], window: tuple[int, int] | None):
+    if window is None:
+        return None
+    start, _ = window
+    rendered = {str(item["message"]["id"]): item for item in rendered_messages}
+    total = len(messages)
+    slots = []
+    for index, message in enumerate(messages, start=1):
+        item = rendered.get(str(message.get("id")))
+        if item is not None:
+            slots.append({"placeholder": False, **item})
+        else:
+            slots.append({
+                "placeholder": True,
+                "id": message["id"],
+                "index": index,
+                "height": _placeholder_height(message),
+            })
+    return slots
 
 
 async def _theme_context(db: aiosqlite.Connection, character: dict | None) -> dict:
@@ -303,7 +359,14 @@ async def chat_page(request: Request, chat_id: str, db: aiosqlite.Connection = D
     enabled_extensions = await db_extensions.get_enabled_extensions(db, chat_id)
 
     theme_ctx = await _theme_context(db, char)
-    rendered_messages, message_order = _render_set(messages)
+    window = _message_window(messages, request.query_params.get("at"))
+    if window is None:
+        rendered_messages, message_order = _render_set(messages)
+    else:
+        start, end = window
+        wanted = ",".join(str(m.get("id")) for m in messages[start:end])
+        rendered_messages, message_order = _render_set(messages, wanted)
+    message_slots = _message_slots(messages, rendered_messages, window)
 
     return templates.TemplateResponse(
         request,
@@ -314,6 +377,7 @@ async def chat_page(request: Request, chat_id: str, db: aiosqlite.Connection = D
             "current_chat_id": chat_id,
             "messages": messages,
             "rendered_messages": rendered_messages,
+            "message_slots": message_slots,
             "message_order": message_order,
             "character": char,
             "persona": persona,

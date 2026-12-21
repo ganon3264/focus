@@ -7,12 +7,32 @@
   data-persona-name="{{ persona.name if persona else 'You' }}"
   data-persona-avatar="{{ asset_url(persona.avatar_path) if persona and persona.avatar_path else '' }}"
   class="hidden"
+  data-chat-id="{{ chat_id }}"
 ></div>
 {# Each entry carries the global index and latest flag, so a render narrowed to
    the nodes a client marked stale produces exactly the nodes a full one would. #}
+{% if message_slots %}
+{% for slot in message_slots %}
+{% if slot.placeholder %}
+<div
+  class="message-placeholder"
+  data-ui="message-placeholder"
+  data-msg-id="{{ slot.id }}"
+  data-msg-index="{{ slot.index }}"
+  style="height: {{ slot.height }}px"
+></div>
+{% else %}
+{% set message = slot.message %}
+{% set is_latest = slot.is_latest %}
+{% set msg_index = slot.index %}
+{% include "chat/message.html" %}
+{% endif %}
+{% endfor %}
+{% else %}
 {% for item in rendered_messages %}
 {% set message = item.message %}
 {% set is_latest = item.is_latest %}
 {% set msg_index = item.index %}
 {% include "chat/message.html" %}
 {% endfor %}
+{% endif %}

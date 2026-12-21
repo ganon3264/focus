@@ -49,6 +49,11 @@ class RevalidatedStaticFiles(StaticFiles):
         request_headers = Headers(scope=scope)
         if_none_match = request_headers.get("if-none-match")
         if_modified_since = request_headers.get("if-modified-since")
+        versioned = b"v=" in scope.get("query_string", b"")
+        if versioned and self._cache_control != "public, max-age=31536000, immutable":
+            cache_control = "public, max-age=31536000, immutable"
+        else:
+            cache_control = self._cache_control
 
         if if_none_match or if_modified_since:
             try:
@@ -63,7 +68,7 @@ class RevalidatedStaticFiles(StaticFiles):
                         return Response(
                             status_code=304,
                             headers={
-                                "Cache-Control": self._cache_control,
+                                "Cache-Control": cache_control,
                                 "ETag": etag,
                                 "Last-Modified": last_modified,
                             }
@@ -72,7 +77,7 @@ class RevalidatedStaticFiles(StaticFiles):
                 pass
 
         response = await super().get_response(path, scope)
-        response.headers["Cache-Control"] = self._cache_control
+        response.headers["Cache-Control"] = cache_control
         return response
 
 
@@ -121,7 +126,7 @@ gzip_middleware.DEFAULT_EXCLUDED_CONTENT_TYPES = (
     "application/octet-stream",
     "application/pdf",
 )
-app.add_middleware(gzip_middleware.GZipMiddleware, minimum_size=1024, compresslevel=6)
+app.add_middleware(gzip_middleware.GZipMiddleware, minimum_size=1024, compresslevel=1)
 
 for _suffix, _type in SUFFIX_MIME_MAP.items():
     mimetypes.add_type(_type, _suffix)

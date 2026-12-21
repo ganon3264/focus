@@ -192,6 +192,27 @@ class TestChatPage:
         assert node is not None
         assert node.get("data-raw-content") == "at 22:30 on 2025-03-05"
 
+    async def test_long_chat_windows_old_messages_and_keeps_search_target(
+        self, client, tmp_test_dir
+    ):
+        chat, _, _, _ = await _seed_chat(client)
+        db_path = os.path.join(tmp_test_dir, "test.db")
+        ids = []
+        for pos in range(1, 31):
+            ids.append(await _seed_message(db_path, chat["id"], "user", pos, f"turn {pos}"))
+
+        page = await client.get(f"/chat/{chat['id']}")
+        tree = parse_html(page.text)
+        assert tree.find(**{"data-message-id": ids[0]}) is None
+        assert any(
+            el.get("data-ui") == "message-placeholder" and el.get("data-msg-id") == ids[0]
+            for el in tree.walk()
+        )
+        assert tree.find(**{"data-message-id": ids[-1]}) is not None
+
+        hit = await client.get(f"/chat/{chat['id']}?at={ids[0]}")
+        assert parse_html(hit.text).find(**{"data-message-id": ids[0]}) is not None
+
     async def test_message_list_partial(self, client):
         chat, _, _, _ = await _seed_chat(client)
         resp = await client.get(f"/partials/message-list/{chat['id']}")
@@ -525,6 +546,11 @@ class TestStaticCachePolicy:
         resp = await client.get("/static/css/primitives.css")
         assert resp.status_code == 200
         assert resp.headers["cache-control"] == "public, no-cache"
+
+    async def test_versioned_assets_are_immutable(self, client):
+        resp = await client.get("/static/css/primitives.css?v=123")
+        assert resp.status_code == 200
+        assert resp.headers["cache-control"] == "public, max-age=31536000, immutable"
 
 
 class TestHealth:

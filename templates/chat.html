@@ -19,10 +19,10 @@ window.PREFS = {{ prefs | tojson | safe }};
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/features/backup-manager.js"></script>
+<script src="{{ static_url('/static/js/features/backup-manager.js') }}"></script>
 
-<script src="/static/js/ui/option-picker.js"></script>
-<script src="/static/js/ui/theme-manager.js"></script>
+<script src="{{ static_url('/static/js/ui/option-picker.js') }}"></script>
+<script src="{{ static_url('/static/js/ui/theme-manager.js') }}"></script>
 <script>
 StateManager.on('provider-changed', function() {
   if (window.updateContinueButtons) window.updateContinueButtons();
@@ -43,26 +43,26 @@ function toggleSidebar(side) {
 }
 </script>
 
-<script src="/static/js/modals/shared-entity-modal.js"></script>
+<script src="{{ static_url('/static/js/modals/shared-entity-modal.js') }}"></script>
 
-<script src="/static/js/modals/char-edit.js"></script>
+<script src="{{ static_url('/static/js/modals/char-edit.js') }}"></script>
 
-<script src="/static/js/modals/persona-edit.js"></script>
+<script src="{{ static_url('/static/js/modals/persona-edit.js') }}"></script>
 
-<script src="/static/js/modals/block-editor.js"></script>
+<script src="{{ static_url('/static/js/modals/block-editor.js') }}"></script>
 
-<script src="/static/js/modals/char-blocks.js"></script>
+<script src="{{ static_url('/static/js/modals/char-blocks.js') }}"></script>
 
-<script src="/static/js/modals/providers.js"></script>
+<script src="{{ static_url('/static/js/modals/providers.js') }}"></script>
 
 <script>
 // Seed the client-side provider store (single source of truth for provider records).
 ProviderStore.init({{ providers | tojson | safe }});
 </script>
 
-<script src="/static/js/ui/status-panel.js"></script>
-<script src="/static/js/messages/message-pruner.js"></script>
-<script src="/static/js/features/extensions.js"></script>
-<script src="/static/js/features/chat-search.js"></script>
-<script src="/static/js/features/regex-scripts.js"></script>
+<script src="{{ static_url('/static/js/ui/status-panel.js') }}"></script>
+<script src="{{ static_url('/static/js/messages/message-pruner.js') }}"></script>
+<script src="{{ static_url('/static/js/features/extensions.js') }}"></script>
+<script src="{{ static_url('/static/js/features/chat-search.js') }}"></script>
+<script src="{{ static_url('/static/js/features/regex-scripts.js') }}"></script>
 {% endblock %}
