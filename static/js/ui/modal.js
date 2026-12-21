@@ -218,6 +218,13 @@
   window.ModalController = ModalController;
 
   window.openModal = function (id) {
+    if (!window.Alpine && window.ensureAlpine) {
+      window.ensureAlpine().then(
+        function () { ModalController.open(id); },
+        function () { ModalController.open(id); },
+      );
+      return;
+    }
     ModalController.open(id);
   };
 

@@ -51,13 +51,40 @@
     <link rel="stylesheet" href="{{ static_url('/static/fonts.css') }}" />
     <link rel="stylesheet" href="{{ static_url('/static/tailwind.css') }}" />
     <script src="{{ static_url('/static/vendor/htmx2.min.js') }}"></script>
-    <script defer src="{{ static_url('/static/vendor/alpine-collapse.min.js') }}"></script>
-    <script defer src="{{ static_url('/static/vendor/alpine.min.js') }}"></script>
+    <script>
+      window._alpineScripts = [
+        {{ static_url('/static/vendor/alpine-collapse.min.js') | tojson }},
+        {{ static_url('/static/vendor/alpine.min.js') | tojson }},
+      ];
+      window.ensureAlpine = function () {
+        if (window._alpinePromise) return window._alpinePromise;
+        window._alpinePromise = new Promise(function (resolve, reject) {
+          var scripts = window._alpineScripts;
+          var index = 0;
+          (function next() {
+            if (index >= scripts.length) {
+              resolve();
+              return;
+            }
+            var el = document.createElement('script');
+            el.src = scripts[index++];
+            el.async = false;
+            el.onload = next;
+            el.onerror = function () { reject(new Error('Failed to load Alpine')); };
+            document.head.appendChild(el);
+          })();
+        });
+        return window._alpinePromise;
+      };
+      window.addEventListener('load', function () {
+        setTimeout(function () { if (!window.Alpine) window.ensureAlpine(); }, 0);
+      });
+    </script>
     <script src="{{ static_url('/static/vendor/sortable.min.js') }}"></script>
     <script src="{{ static_url('/static/vendor/marked.umd.js') }}"></script>
     <script src="{{ static_url('/static/vendor/remend.js') }}"></script>
     <script src="{{ static_url('/static/vendor/purify.min.js') }}"></script>
-    <script src="{{ static_url('/static/vendor/cropper.min.js') }}"></script>
+    <meta name="cropper-src" content="{{ static_url('/static/vendor/cropper.min.js') }}" />
     {% block head %}{% endblock %}
   </head>
   <body class="bg-dark text-light">

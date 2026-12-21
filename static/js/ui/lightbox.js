@@ -4,7 +4,6 @@ function openLightbox(src) {
   window.ModalController.open('lightbox');
 }
 
-const Cropper = window.Cropper.default;
 const CROP_MAX_EDGE = 2048;
 const CROP_WORKER_URL = '/static/js/ui/crop-worker.js';
 
@@ -13,6 +12,35 @@ let currentCropCallback = null;
 let currentCropOptions = null;
 let currentCropUrl = null;
 let currentCropFile = null;
+
+function cropperConstructor() {
+  const c = window.Cropper;
+  return c ? c.default || c : null;
+}
+
+let cropperLoader = null;
+
+function ensureCropper() {
+  if (!cropperLoader) {
+    cropperLoader = new Promise((resolve, reject) => {
+      const meta = document.querySelector('meta[name="cropper-src"]');
+      const script = document.createElement('script');
+      script.src = (meta && meta.content) || '/static/vendor/cropper.min.js';
+      script.async = true;
+      script.onload = () => {
+        const ctor = cropperConstructor();
+        if (ctor) resolve(ctor);
+        else reject(new Error('Cropper failed to load'));
+      };
+      script.onerror = () => {
+        cropperLoader = null;
+        reject(new Error('Cropper failed to load'));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return cropperLoader;
+}
 
 function cropInWorker(file, rect, size, type, quality) {
   return new Promise((resolve, reject) => {
@@ -50,69 +78,83 @@ function openCropModal(file, callback, options = {}) {
   window.ModalController.open('crop-modal');
   _cropSaveBtn.disabled = false;
 
-  if (cropper) {
-    cropper.destroy();
-  }
-
-  const aspectRatio = options.aspectRatio !== undefined ? options.aspectRatio : 1;
-  const aspectAttr = aspectRatio > 0 ? ` aspect-ratio="${aspectRatio}"` : '';
-  const template =
-    '<cropper-canvas>' +
-    '<cropper-image></cropper-image>' +
-    '<cropper-shade hidden></cropper-shade>' +
-    '<cropper-handle action="select" plain></cropper-handle>' +
-    `<cropper-selection initial-coverage="0.8" movable resizable${aspectAttr}>` +
-    '<cropper-grid role="grid" bordered covered></cropper-grid>' +
-    '<cropper-crosshair centered></cropper-crosshair>' +
-    '<cropper-handle action="move" theme-color="rgba(255, 255, 255, 0.35)"></cropper-handle>' +
-    '<cropper-handle action="n-resize"></cropper-handle>' +
-    '<cropper-handle action="e-resize"></cropper-handle>' +
-    '<cropper-handle action="s-resize"></cropper-handle>' +
-    '<cropper-handle action="w-resize"></cropper-handle>' +
-    '<cropper-handle action="ne-resize"></cropper-handle>' +
-    '<cropper-handle action="nw-resize"></cropper-handle>' +
-    '<cropper-handle action="se-resize"></cropper-handle>' +
-    '<cropper-handle action="sw-resize"></cropper-handle>' +
-    '</cropper-selection>' +
-    '</cropper-canvas>';
-
-  const image = new Image();
-  image.src = url;
-  image.alt = 'Image to crop';
-
-  cropper = new Cropper(image, { container, template });
-
-  const canvas = cropper.getCropperCanvas();
-  const cropperImage = cropper.getCropperImage();
-  const selection = cropper.getCropperSelection();
-
-  cropperImage.$ready(() => {
-    const box = canvas.getBoundingClientRect();
-    const fit = cropperImage.getBoundingClientRect();
-    let x = fit.left - box.left;
-    let y = fit.top - box.top;
-    let width = fit.width;
-    let height = fit.height;
-
-    if (aspectAttr) {
-      if (width / height > aspectRatio) {
-        const fitted = height * aspectRatio;
-        x += (width - fitted) / 2;
-        width = fitted;
-      } else {
-        const fitted = width / aspectRatio;
-        y += (height - fitted) / 2;
-        height = fitted;
-      }
+  function init(Cropper) {
+    if (!window.ModalController.isOpen('crop-modal')) return;
+    if (cropper) {
+      cropper.destroy();
+      cropper = null;
     }
 
-    const coverage = 0.9;
-    x += (width * (1 - coverage)) / 2;
-    y += (height * (1 - coverage)) / 2;
-    width *= coverage;
-    height *= coverage;
+    const aspectRatio = options.aspectRatio !== undefined ? options.aspectRatio : 1;
+    const aspectAttr = aspectRatio > 0 ? ` aspect-ratio="${aspectRatio}"` : '';
+    const template =
+      '<cropper-canvas>' +
+      '<cropper-image></cropper-image>' +
+      '<cropper-shade hidden></cropper-shade>' +
+      '<cropper-handle action="select" plain></cropper-handle>' +
+      `<cropper-selection initial-coverage="0.8" movable resizable${aspectAttr}>` +
+      '<cropper-grid role="grid" bordered covered></cropper-grid>' +
+      '<cropper-crosshair centered></cropper-crosshair>' +
+      '<cropper-handle action="move" theme-color="rgba(255, 255, 255, 0.35)"></cropper-handle>' +
+      '<cropper-handle action="n-resize"></cropper-handle>' +
+      '<cropper-handle action="e-resize"></cropper-handle>' +
+      '<cropper-handle action="s-resize"></cropper-handle>' +
+      '<cropper-handle action="w-resize"></cropper-handle>' +
+      '<cropper-handle action="ne-resize"></cropper-handle>' +
+      '<cropper-handle action="nw-resize"></cropper-handle>' +
+      '<cropper-handle action="se-resize"></cropper-handle>' +
+      '<cropper-handle action="sw-resize"></cropper-handle>' +
+      '</cropper-selection>' +
+      '</cropper-canvas>';
 
-    selection.$change(x, y, width, height);
+    const image = new Image();
+    image.src = url;
+    image.alt = 'Image to crop';
+
+    cropper = new Cropper(image, { container, template });
+
+    const canvas = cropper.getCropperCanvas();
+    const cropperImage = cropper.getCropperImage();
+    const selection = cropper.getCropperSelection();
+
+    cropperImage.$ready(() => {
+      const box = canvas.getBoundingClientRect();
+      const fit = cropperImage.getBoundingClientRect();
+      let x = fit.left - box.left;
+      let y = fit.top - box.top;
+      let width = fit.width;
+      let height = fit.height;
+
+      if (aspectAttr) {
+        if (width / height > aspectRatio) {
+          const fitted = height * aspectRatio;
+          x += (width - fitted) / 2;
+          width = fitted;
+        } else {
+          const fitted = width / aspectRatio;
+          y += (height - fitted) / 2;
+          height = fitted;
+        }
+      }
+
+      const coverage = 0.9;
+      x += (width * (1 - coverage)) / 2;
+      y += (height * (1 - coverage)) / 2;
+      width *= coverage;
+      height *= coverage;
+
+      selection.$change(x, y, width, height);
+    });
+  }
+
+  const existing = cropperConstructor();
+  if (existing) {
+    init(existing);
+    return;
+  }
+  ensureCropper().then(init).catch(() => {
+    closeCropModal();
+    if (window.showErrorToast) window.showErrorToast('Could not load the image cropper.');
   });
 }
 

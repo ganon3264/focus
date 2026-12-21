@@ -2,18 +2,20 @@
   <div class="modal-band-head">
     <div class="rail">
       <span>Blocks</span>
-      <span class="row-value" data-ui="arranger-count">{{ (preset_blocks | default([])) | length }}</span>
+      <span class="row-value" data-ui="arranger-count">{{ 0 if (arranger_lazy and preset) else (preset_blocks | default([])) | length }}</span>
       {{ hint_tooltip('Arrange the blocks that make up your preset. Sentinel blocks fill from the active character or persona.') }}
     </div>
   </div>
 
   <div id="arranger-content" class="modal-band-lane">
-    {% if preset %}
+    {% if not preset %}
+      {{ empty_state('Select a preset first.') }}
+    {% elif arranger_lazy %}
+      {{ empty_state('Loading…') }}
+    {% else %}
       {% with preset_id = preset.id, blocks = preset_blocks %}
         {% include "presets/prompt-arranger.html" %}
       {% endwith %}
-    {% else %}
-      {{ empty_state('Select a preset first.') }}
     {% endif %}
   </div>
 

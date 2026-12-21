@@ -19,6 +19,7 @@
 {% endif %}
 
 <div id="arranger-modal-body" class="modal-bands" hx-swap-oob="innerHTML">
+  {% set arranger_lazy = true %}
   {% include "presets/prompt-arranger-body.html" %}
 </div>
 

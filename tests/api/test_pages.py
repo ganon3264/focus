@@ -425,7 +425,8 @@ class TestPresetPartials:
         assert body.find(**{"class": "modal-band-head"}).find(**{"data-ui": "arranger-count"}) is not None
         assert body.find(**{"class": "modal-band-lane"}).get("id") == "arranger-content"
         assert body.find(**{"class": "modal-band-foot"}) is not None
-        assert body.find(**{"data-ui": "arranger-list"}).get("data-preset-id") == preset["id"]
+        assert body.find(**{"data-ui": "arranger-list"}) is None
+        assert body.find(id="arranger-content").find(**{"class": "empty"}) is not None
 
     async def test_prompt_arranger_partial_is_list_only(self, client):
         _, _, _, preset = await _seed_chat(client)
