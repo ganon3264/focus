@@ -3,7 +3,7 @@ modal_shell('modal-text-expander', 'Edit Text', max_width='896px', content_style
 {# The field fills the frame, the foot says what the typing does and how much of
    it there is. Nothing else belongs on this screen — it is the same text, just
    bigger, and edits land in the host field as you type. #}
-<div class="stacked-form">
+<div class="stacked-form text-expander-form">
   <textarea id="text-expander-input" class="field sized edit-text"></textarea>
   {% call modal_footer(hint='note', text='Changes apply to the field as you type') %}
   <span class="row-value" id="text-expander-count"></span>

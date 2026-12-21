@@ -6,7 +6,6 @@
     '#var-modal-content',
     '#summary-settings-instruction',
   ];
-  var SELECTOR_PARTS = SELECTORS;
 
   function escapeHtml(str) {
     return String(str)
@@ -36,7 +35,7 @@
     if (closing) {
       while (j < n && /\s/.test(text[j])) j++;
       if (text[j] !== '>') return null;
-      return { end: j + 1, cls: 'ed-tag', mask: true };
+      return { end: j + 1, cls: 'ed-tag' };
     }
 
     var sawBare = false;
@@ -47,9 +46,9 @@
         j++;
       }
       if (j >= n) return null;
-      if (text[j] === '>') return { end: j + 1, cls: 'ed-tag', mask: true };
+      if (text[j] === '>') return { end: j + 1, cls: 'ed-tag' };
       if (text[j] === '/') {
-        if (text[j + 1] === '>') return { end: j + 2, cls: 'ed-tag', mask: true };
+        if (text[j + 1] === '>') return { end: j + 2, cls: 'ed-tag' };
         return null;
       }
       if (!hadSpace) return null;
@@ -84,15 +83,15 @@
   function scanXml(text, start) {
     if (text.startsWith('<!--', start)) {
       var c = text.indexOf('-->', start + 4);
-      return c === -1 ? null : { end: c + 3, cls: 'ed-comment', mask: true };
+      return c === -1 ? null : { end: c + 3, cls: 'ed-comment' };
     }
     if (text.startsWith('<![CDATA[', start)) {
       var cd = text.indexOf(']]>', start + 9);
-      return cd === -1 ? null : { end: cd + 3, cls: 'ed-cdata', mask: true };
+      return cd === -1 ? null : { end: cd + 3, cls: 'ed-cdata' };
     }
     if (text.startsWith('<?', start)) {
       var pi = text.indexOf('?>', start + 2);
-      return pi === -1 ? null : { end: pi + 2, cls: 'ed-pi', mask: true };
+      return pi === -1 ? null : { end: pi + 2, cls: 'ed-pi' };
     }
     if (text.startsWith('<!', start)) return null;
     return scanTag(text, start);
@@ -109,12 +108,12 @@
       } else if (text[j] === '}' && text[j + 1] === '}') {
         depth--;
         j += 2;
-        if (depth === 0) return { end: j, closed: true, mask: true };
+        if (depth === 0) return { end: j, closed: true };
       } else {
         j++;
       }
     }
-    return { end: n, closed: false, mask: true };
+    return { end: n, closed: false };
   }
 
   function scanInlineCode(text, start) {
@@ -201,9 +200,9 @@
     var i = 0;
     var plainStart = 0;
 
-    function push(cls, start, end, mask) {
+    function push(cls, start, end) {
       if (end <= start) return;
-      tokens.push({ cls: cls, text: text.slice(start, end), start: start, end: end, mask: !!mask });
+      tokens.push({ cls: cls, text: text.slice(start, end) });
     }
 
     function flushPlain(until) {
@@ -262,9 +261,9 @@
         flushPlain(i);
         var macro = scanMacro(text, i);
         if (macro.closed) {
-          push('ed-macro', i, macro.end, macro.mask);
+          push('ed-macro', i, macro.end);
         } else {
-          push('ed-macro-unclosed', i, macro.end, macro.mask);
+          push('ed-macro-unclosed', i, macro.end);
         }
         i = macro.end;
         plainStart = i;
@@ -276,7 +275,7 @@
         var xml = scanXml(text, i);
         if (xml) {
           flushPlain(i);
-          push(xml.cls, i, xml.end, xml.mask);
+          push(xml.cls, i, xml.end);
           i = xml.end;
           plainStart = i;
           continue;
@@ -327,26 +326,14 @@
     var out = '';
     for (var t = 0; t < tokens.length; t++) {
       var tok = tokens[t];
-      var markup = !!tok.mask;
-      var cls = tok.cls;
-      if (markup) cls += ' ed-markup';
-      var cursor = typeof tok.start === 'number' ? tok.start : 0;
       var parts = tok.text.split('\n');
       for (var p = 0; p < parts.length; p++) {
         var part = parts[p];
-        var partStart = cursor;
-        var partEnd = partStart + part.length;
-        cursor = partEnd + 1;
         if (part) {
           var escaped = escapeHtml(part);
-          if (cls) {
-            var attrs = markup
-              ? ' data-start="' + partStart + '" data-end="' + partEnd + '"'
-              : '';
-            out += '<span class="' + cls + '"' + attrs + '>' + escaped + '</span>';
-          } else {
-            out += escaped;
-          }
+          out += tok.cls
+            ? '<span class="' + tok.cls + '">' + escaped + '</span>'
+            : escaped;
         }
         if (p < parts.length - 1) {
           out += '<span class="ed-eol" aria-hidden="true">↵</span>\n';
@@ -403,74 +390,49 @@
 
     copyMetrics(el, mirror);
 
+    var metrics = getComputed(el);
+    if (metrics) {
+      mirror.style.clipPath = 'inset(' + (metrics.paddingTop || '0') + ' ' +
+        (metrics.paddingRight || '0') + ' ' + (metrics.paddingBottom || '0') + ' ' +
+        (metrics.paddingLeft || '0') + ')';
+    }
+
     var tr = el.getBoundingClientRect();
     var pr = parent.getBoundingClientRect();
     var cs = getComputed(el);
     var borderLeft = cs ? parseFloat(cs.borderLeftWidth) || 0 : 0;
+    var borderRight = cs ? parseFloat(cs.borderRightWidth) || 0 : 0;
     var borderTop = cs ? parseFloat(cs.borderTopWidth) || 0 : 0;
+    var borderBottom = cs ? parseFloat(cs.borderBottomWidth) || 0 : 0;
     var parentLeft = typeof parent.clientLeft === 'number' ? parent.clientLeft : 0;
     var parentTop = typeof parent.clientTop === 'number' ? parent.clientTop : 0;
-    var cw = typeof el.clientWidth === 'number' && el.clientWidth > 0 ? el.clientWidth : tr.width;
-    var ch = typeof el.clientHeight === 'number' && el.clientHeight > 0 ? el.clientHeight : tr.height;
+    var scrollbarWidth = Math.max(0, (el.offsetWidth || 0) - (el.clientWidth || 0) - borderLeft - borderRight);
+    var scrollbarHeight = Math.max(0, (el.offsetHeight || 0) - (el.clientHeight || 0) - borderTop - borderBottom);
+    var cw = tr.width - borderLeft - borderRight - scrollbarWidth;
+    var ch = tr.height - borderTop - borderBottom - scrollbarHeight;
+    if (!(cw > 0)) cw = el.clientWidth || tr.width;
+    if (!(ch > 0)) ch = el.clientHeight || tr.height;
 
-    mirror.style.left = (tr.left - pr.left - parentLeft + borderLeft) + 'px';
-    mirror.style.top = (tr.top - pr.top - parentTop + borderTop) + 'px';
-    mirror.style.width = cw + 'px';
-    mirror.style.height = ch + 'px';
+    var left = (tr.left - pr.left - parentLeft + borderLeft) + 'px';
+    var top = (tr.top - pr.top - parentTop + borderTop) + 'px';
+    var width = cw + 'px';
+    var height = ch + 'px';
+    mirror.style.left = left;
+    mirror.style.top = top;
+    mirror.style.width = width;
+    mirror.style.height = height;
     mirror.scrollTop = el.scrollTop || 0;
     mirror.scrollLeft = el.scrollLeft || 0;
-  }
 
-  function selectionRange(el) {
-    if (!el) return null;
-    var doc = el.ownerDocument || (typeof document !== 'undefined' ? document : null);
-    if (doc && doc.activeElement !== undefined && doc.activeElement !== el) return null;
-    var start = el.selectionStart;
-    var end = el.selectionEnd;
-    if (typeof start !== 'number' || typeof end !== 'number') return null;
-    if (isNaN(start) || isNaN(end)) return null;
-    if (start > end) {
-      var tmp = start;
-      start = end;
-      end = tmp;
-    }
-    return { start: start, end: end };
-  }
-
-  function rangeOverlapsToken(range, tokenStart, tokenEnd) {
-    if (range.start === range.end) {
-      return range.start >= tokenStart && range.start <= tokenEnd;
-    }
-    return tokenStart < range.end && tokenEnd > range.start;
-  }
-
-  function syncSelection(el) {
-    var info = el && el.__editorHighlight;
-    if (!info || !info.mirror) return;
-    var mirror = info.mirror;
-    if (typeof mirror.querySelectorAll !== 'function') return;
-    var spans = mirror.querySelectorAll('.ed-markup');
-    if (!spans || !spans.length) return;
-    var range = selectionRange(el);
-    for (var i = 0; i < spans.length; i++) {
-      var span = spans[i];
-      if (!span || !span.classList) continue;
-      var startAttr = typeof span.getAttribute === 'function' ? span.getAttribute('data-start') : null;
-      var endAttr = typeof span.getAttribute === 'function' ? span.getAttribute('data-end') : null;
-      var tokenStart = startAttr == null ? null : Number(startAttr);
-      var tokenEnd = endAttr == null ? null : Number(endAttr);
-      var unmasked = false;
-      if (range && tokenStart != null && tokenEnd != null &&
-          !isNaN(tokenStart) && !isNaN(tokenEnd)) {
-        unmasked = rangeOverlapsToken(range, tokenStart, tokenEnd);
-      }
-      if (typeof span.classList.toggle === 'function') {
-        span.classList.toggle('ed-unmasked', unmasked);
-      } else if (unmasked) {
-        span.classList.add('ed-unmasked');
-      } else {
-        span.classList.remove('ed-unmasked');
-      }
+    var mask = info.mask;
+    if (mask && metrics) {
+      mask.style.left = left;
+      mask.style.top = top;
+      mask.style.width = width;
+      mask.style.height = height;
+      mask.style.borderWidth = [metrics.paddingTop, metrics.paddingRight, metrics.paddingBottom, metrics.paddingLeft].join(' ');
+      mask.style.borderColor = metrics.backgroundColor;
+      mask.style.borderRadius = metrics.borderRadius;
     }
   }
 
@@ -481,7 +443,6 @@
     var tokens = text ? tokenize(text) : [];
     info.mirror.innerHTML = text ? renderTokens(tokens) : '';
     syncLayout(el);
-    syncSelection(el);
   }
 
   function syncScroll(el) {
@@ -497,7 +458,6 @@
     if (typeof el.addEventListener !== 'function') return;
     el.addEventListener('input', function () { updateText(el); });
     el.addEventListener('scroll', function () { syncScroll(el); });
-    el.addEventListener('blur', function () { syncSelection(el); });
   }
 
   function releaseHost(parent) {
@@ -507,7 +467,7 @@
     for (var i = 0; i < children.length; i++) {
       var child = children[i];
       if (child && child.classList && typeof child.classList.contains === 'function' &&
-          child.classList.contains('editor-mirror')) return;
+          (child.classList.contains('editor-mirror') || child.classList.contains('editor-mask'))) return;
     }
     parent.removeAttribute('data-editor-host');
   }
@@ -518,9 +478,15 @@
     if (info.ro && typeof info.ro.disconnect === 'function') info.ro.disconnect();
     info.ro = null;
     var mirror = info.mirror;
+    var mask = info.mask;
     info.mirror = null;
+    info.mask = null;
     if (mirror && mirror.parentNode) {
       var parent = mirror.parentNode;
+      if (mask && mask.parentNode === parent) {
+        if (typeof mask.remove === 'function') mask.remove();
+        else if (typeof parent.removeChild === 'function') parent.removeChild(mask);
+      }
       if (typeof mirror.remove === 'function') mirror.remove();
       else if (typeof parent.removeChild === 'function') parent.removeChild(mirror);
       releaseHost(parent);
@@ -549,6 +515,10 @@
     mirror.setAttribute('aria-hidden', 'true');
     mirror.setAttribute('tabindex', '-1');
 
+    var mask = doc.createElement('div');
+    mask.className = 'editor-mask';
+    mask.setAttribute('aria-hidden', 'true');
+
     var parentCs = getComputed(parent);
     if (!parentCs || parentCs.position === 'static') {
       if (typeof parent.setAttribute === 'function') parent.setAttribute('data-editor-host', '');
@@ -557,12 +527,15 @@
 
     if (typeof parent.insertBefore === 'function') {
       parent.insertBefore(mirror, textarea.nextSibling || null);
+      parent.insertBefore(mask, mirror.nextSibling || null);
     } else {
       parent.appendChild(mirror);
+      parent.appendChild(mask);
     }
 
     if (!info) info = {};
     info.mirror = mirror;
+    info.mask = mask;
     info.ro = null;
     textarea.__editorHighlight = info;
 
@@ -588,8 +561,8 @@
   }
 
   function matchesEditor(el) {
-    for (var s = 0; s < SELECTOR_PARTS.length; s++) {
-      if (matchesSelector(el, SELECTOR_PARTS[s])) return true;
+    for (var s = 0; s < SELECTORS.length; s++) {
+      if (matchesSelector(el, SELECTORS[s])) return true;
     }
     return false;
   }
@@ -597,8 +570,8 @@
   function queryEditors(root) {
     var found = [];
     if (!root || typeof root.querySelectorAll !== 'function') return found;
-    for (var s = 0; s < SELECTOR_PARTS.length; s++) {
-      var nodes = root.querySelectorAll(SELECTOR_PARTS[s]);
+    for (var s = 0; s < SELECTORS.length; s++) {
+      var nodes = root.querySelectorAll(SELECTORS[s]);
       for (var i = 0; i < nodes.length; i++) {
         var node = nodes[i];
         if (node === root) continue;
@@ -732,10 +705,6 @@
       document.addEventListener('focusin', function (e) {
         if (e && isEditableTarget(e.target)) refresh(e.target);
       });
-      document.addEventListener('selectionchange', function () {
-        var active = document.activeElement;
-        if (active && isEditableTarget(active)) syncSelection(active);
-      });
     }
     if (typeof window.addEventListener === 'function') {
       window.addEventListener('resize', function () {
@@ -752,7 +721,6 @@
     attachAll: attachAll,
     refresh: refresh,
     refreshAll: refreshAll,
-    syncSelection: syncSelection,
   };
 
   onDomReady(init);

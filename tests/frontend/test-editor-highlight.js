@@ -139,73 +139,13 @@ assert(charTa.hasAttribute('data-editor-input'), 'char-block textarea marked');
 EH.attachAll();
 assertEqual(doc.querySelectorAll('.editor-mirror').length, 3, 'attachAll is idempotent');
 
-// ── Offsets and cosmetic spellcheck masking ──
-
-var offsetTree = h.parseHtmlTree(EH.highlight('Hi {{name}} and <b>x</b>'));
-var macroSpan = offsetTree.querySelector('.ed-macro');
-assertEqual(macroSpan.getAttribute('data-start'), '3', 'macro span carries raw start offset');
-assertEqual(macroSpan.getAttribute('data-end'), '11', 'macro span carries raw end offset');
-var tagSpan = offsetTree.querySelector('.ed-tag');
-assertEqual(tagSpan.getAttribute('data-start'), '16', 'tag span carries raw start offset');
-assertEqual(tagSpan.getAttribute('data-end'), '19', 'tag span carries raw end offset');
-
 var multilineTree = h.parseHtmlTree(EH.highlight('<!-- line1\nline2 -->'));
-var commentSpans = multilineTree.querySelectorAll('.ed-comment');
-assertEqual(commentSpans.length, 2, 'multiline comment renders one fragment per line');
-assertEqual(commentSpans[0].getAttribute('data-start'), '0', 'first line fragment start offset');
-assertEqual(commentSpans[0].getAttribute('data-end'), '10', 'first line fragment end offset');
-assertEqual(commentSpans[1].getAttribute('data-start'), '11', 'second line fragment start offset');
-assertEqual(commentSpans[1].getAttribute('data-end'), '20', 'second line fragment end offset');
-
-var xmlTree = h.parseHtmlTree(EH.highlight('<div class="a">hi</div><!-- note --><![CDATA[raw]]><?xml version="1.0"?>'));
-assert(xmlTree.querySelector('.ed-tag') && xmlTree.querySelector('.ed-comment') &&
-  xmlTree.querySelector('.ed-cdata') && xmlTree.querySelector('.ed-pi'), 'XML tokens rendered');
-assertEqual(xmlTree.querySelectorAll('.ed-markup').length, xmlTree.querySelectorAll('.ed-tag').length + xmlTree.querySelectorAll('.ed-comment').length + xmlTree.querySelectorAll('.ed-cdata').length + xmlTree.querySelectorAll('.ed-pi').length, 'XML spans are marked for masking');
-
-var plainMarkupTree = h.parseHtmlTree(EH.highlight('plain text'));
-assertEqual(plainMarkupTree.querySelectorAll('.ed-markup').length, 0, 'prose is not masked');
-
-var markdownTree = h.parseHtmlTree(EH.highlight('# Head **bold** `code` [x](http://e.co)'));
-assertEqual(markdownTree.querySelectorAll('.ed-markup').length, 0, 'markdown tokens are not masked');
+assertEqual(multilineTree.querySelectorAll('.ed-comment').length, 2, 'multiline comment renders one fragment per line');
 
 earlyTa.value = 'Hi {{name}} and <b>x</b>';
-earlyTa.selectionStart = undefined;
-earlyTa.selectionEnd = undefined;
 EH.refresh(earlyTa);
-var freshSpans = function (cls) { return earlyMirror.querySelectorAll(cls); };
-var macroSpans = freshSpans('.ed-macro');
-var allTagSpans = freshSpans('.ed-tag');
-assert(macroSpans.length === 1 && allTagSpans.length === 2, 'mirror renders macro and tags');
-assert(macroSpans[0].classList.contains('ed-markup'), 'macro span marked for masking');
-assert(!macroSpans[0].classList.contains('ed-unmasked'), 'macro masked by default');
-assert(allTagSpans[0].classList.contains('ed-markup') && !allTagSpans[0].classList.contains('ed-unmasked'), 'XML masked by default');
-
-earlyTa.selectionStart = 4;
-earlyTa.selectionEnd = 4;
-EH.syncSelection(earlyTa);
-assert(macroSpans[0].classList.contains('ed-unmasked'), 'caret inside macro unmasks only that span');
-assert(!allTagSpans[0].classList.contains('ed-unmasked'), 'XML span stays masked when caret is elsewhere');
-
-earlyTa.selectionStart = 0;
-earlyTa.selectionEnd = 12;
-EH.syncSelection(earlyTa);
-assert(macroSpans[0].classList.contains('ed-unmasked'), 'drag selection overlapping macro unmasks it');
-assert(!allTagSpans[0].classList.contains('ed-unmasked'), 'drag selection not overlapping XML keeps it masked');
-
-earlyTa.selectionStart = 1;
-earlyTa.selectionEnd = 1;
-EH.syncSelection(earlyTa);
-assert(!macroSpans[0].classList.contains('ed-unmasked'), 'moving caret away masks macro again');
-
-doc.activeElement = earlyTa;
-earlyTa.selectionStart = 4;
-earlyTa.selectionEnd = 4;
-EH.syncSelection(earlyTa);
-assert(macroSpans[0].classList.contains('ed-unmasked'), 'focused editor unmasks the token under the caret');
-doc.activeElement = null;
-EH.syncSelection(earlyTa);
-assert(!macroSpans[0].classList.contains('ed-unmasked'), 'blurred editor masks every token again');
-delete doc.activeElement;
+assertEqual(countClass(earlyMirror.innerHTML, 'ed-macro'), 1, 'mirror renders macro');
+assertEqual(countClass(earlyMirror.innerHTML, 'ed-tag'), 2, 'mirror renders tags');
 
 assert(earlyTa.getAttribute('spellcheck') !== 'false', 'spellcheck attribute is not disabled on the textarea');
 assert(dynTa.getAttribute('spellcheck') !== 'false', 'dynamic textarea keeps native spellcheck');

@@ -34,28 +34,23 @@ textarea[data-editor-input]::selection {
 .ed-code,
 .ed-quote,
 .ed-list,
-.ed-link,
+.ed-link {
+  color: var(--role-assistant);
+}
+
 .ed-tag,
 .ed-comment,
 .ed-cdata,
-.ed-pi,
+.ed-pi {
+  color: var(--role-user);
+}
+
 .ed-macro {
   color: var(--accent);
 }
 
 .ed-macro-unclosed {
   color: var(--danger);
-}
-
-.ed-markup {
-  /* Firefox draws spellcheck under the glyph content box; bleed the opaque
-     mask slightly past the line box vertically without changing layout. */
-  padding-block: 3px;
-  background-color: var(--mat-well);
-}
-
-.ed-markup.ed-unmasked {
-  background-color: transparent;
 }
 
 .ed-eol {
@@ -66,6 +61,15 @@ textarea[data-editor-input]::selection {
   color: var(--text-faint);
 }
 
-.msg-block.collapsed > .editor-mirror {
+.editor-mask {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  border-style: solid;
+  background: transparent;
+}
+
+.msg-block.collapsed > .editor-mirror,
+.msg-block.collapsed > .editor-mask {
   display: none;
 }
