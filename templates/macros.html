@@ -423,6 +423,27 @@
 <svg {{ _icon_svg_base(size, extra_attrs) | safe }}><use href="#i-share"/></svg>
 {% endmacro %}
 
+{% macro share_button(entity_type, entity_id, label, size=16) %}
+<button
+  type="button"
+  class="key sm"
+  data-share-type="{{ entity_type }}"
+  data-share-id="{{ entity_id }}"
+  onclick="event.stopPropagation(); ShareManager.openFromButton(this)"
+  title="Share {{ label }}"
+  aria-label="Share {{ label }}"
+>{{ icon_share(size) }}</button>
+{% endmacro %}
+
+{% macro import_form(entity_type, title, accept, extra='') %}
+<form onsubmit="ShareManager.importFiles(event, '{{ entity_type }}')">
+  <label class="key sm" title="{{ title }}" aria-label="{{ title }}">
+    {{ icon_import(14) }}
+    <input type="file" name="file" accept="{{ accept }}" class="hidden"{{ (' ' ~ extra) if extra else '' }} onchange="this.closest('form').requestSubmit()" />
+  </label>
+</form>
+{% endmacro %}
+
 {% macro icon_trash(size=16, extra_attrs='') %}
 <svg {{ _icon_svg_base(size, extra_attrs) | safe }}><use href="#i-trash"/></svg>
 {% endmacro %}

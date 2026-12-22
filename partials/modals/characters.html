@@ -3,26 +3,14 @@
    foot. Only the list scrolls; every band is full-bleed and closes with a
    groove, so the modal reads as a chassis rather than a wall of rows. #}
 <div class="modal-bands">
-  {% from "macros.html" import icon_trash, icon_plus, icon_import, sort_dropdown,
+  {% from "macros.html" import icon_trash, icon_plus, import_form, sort_dropdown,
   filter_dropdown, search_toolbar, empty_state %}
   <div class="modal-band-head">
     <div class="rail">
       <span>Characters</span>
       <span class="row-value">{{ characters|length }}</span>
       <div class="rail-actions flush">
-        <form onsubmit="ShareManager.importFiles(event, 'character')">
-          <label class="key sm" title="Import character cards or share packs" aria-label="Import characters">
-            {{ icon_import(14) }}
-            <input
-              type="file"
-              name="files"
-              accept=".png,.json,.zip"
-              class="hidden"
-              multiple
-              onchange="this.closest('form').requestSubmit()"
-            />
-          </label>
-        </form>
+        {{ import_form('character', 'Import character cards or share packs', '.png,.json,.zip', 'multiple') }}
         <button
           type="button"
           onclick="openNewCharPopup()"
@@ -80,11 +68,9 @@
     emptyText: 'No characters found. Create or import one to get started!',
     openTrashFn: 'openTrashModal',
     selectFn: 'selectCharModal',
-    importFn: 'importCharModal',
     deleteWithChats: true,
     hasRestoreDialog: true,
     selectMode: 'redirect',
-    hasImport: true,
   });
 
   ListManager.setup({

@@ -1,4 +1,4 @@
-{% from "macros.html" import icon_chat, icon_import %}
+{% from "macros.html" import icon_chat, import_form %}
 {% set active_provider = (providers | selectattr('id', 'equalto', active_provider_id) | list | first) if active_provider_id else none %}
 {% set provider_ready = active_provider is not none %}
 {% set preset_ready = presets | length > 0 %}
@@ -81,12 +81,7 @@
           {% if preset_ready %}
           <span class="tag active">Done</span>
           {% else %}
-          <form onsubmit="ShareManager.importFiles(event, 'preset')">
-            <label class="key sm" title="Import a preset or share pack" aria-label="Import preset">
-              {{ icon_import(14) }}
-              <input type="file" name="file" accept=".json,.zip" class="hidden" onchange="this.closest('form').requestSubmit()" />
-            </label>
-          </form>
+          {{ import_form('preset', 'Import a preset or share pack', '.json,.zip') }}
           <button type="button" class="btn sm create" onclick="actionOpenNewPreset()">Create</button>
           {% endif %}
         </span>

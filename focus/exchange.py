@@ -174,6 +174,37 @@ async def _query_table(
         return [dict(r) for r in await cur.fetchall()]
 
 
+def collect_archive_assets(
+    raw_database: dict[str, list[dict]],
+    database: dict[str, list[dict]],
+) -> list[tuple[Path, str]]:
+    seen_entries: set[str] = set()
+    assets: list[tuple[Path, str]] = []
+    for table, field in PATH_FIELDS:
+        for orig_row, new_row in zip(raw_database.get(table, []), database.get(table, [])):
+            old_path = orig_row.get(field)
+            new_path = new_row.get(field)
+            if not old_path or not new_path:
+                continue
+            src = Path(old_path)
+            if not src.exists():
+                src2 = ASSETS_DIR / old_path
+                if not src2.exists():
+                    continue
+                src = src2
+            rel = asset_relative_path(new_path)
+            if rel is None:
+                logger.warning("Skipping file outside assets dir: %s", old_path)
+                continue
+            entry = str(rel)
+            if entry in seen_entries:
+                logger.warning("Duplicate archive entry, skipping: %s", entry)
+                continue
+            seen_entries.add(entry)
+            assets.append((src, entry))
+    return assets
+
+
 async def export_data(db: aiosqlite.Connection, req: ExportRequest, progress=None) -> bytes:
     """Build a .focus archive. ``progress`` is an async
     ``(label, current=0, total=0)`` callback narrating the phases.
@@ -369,31 +400,7 @@ async def export_data(db: aiosqlite.Connection, req: ExportRequest, progress=Non
         zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
         zf.writestr("database.json", json.dumps(database, indent=2, ensure_ascii=False))
 
-        seen_entries: set[str] = set()
-        assets: list[tuple[Path, str]] = []
-        for table, field in PATH_FIELDS:
-            for orig_row, new_row in zip(raw_database.get(table, []), database.get(table, [])):
-                old_path = orig_row.get(field)
-                new_path = new_row.get(field)
-                if not old_path or not new_path:
-                    continue
-                src = Path(old_path)
-                if not src.exists():
-                    src2 = ASSETS_DIR / old_path
-                    if not src2.exists():
-                        continue
-                    src = src2
-                rel = asset_relative_path(new_path)
-                if rel is None:
-                    logger.warning("Skipping file outside assets dir: %s", old_path)
-                    continue
-                entry = str(rel)
-                if entry in seen_entries:
-                    logger.warning("Duplicate archive entry, skipping: %s", entry)
-                    continue
-                seen_entries.add(entry)
-                assets.append((src, entry))
-
+        assets = collect_archive_assets(raw_database, database)
         for i, (src, entry) in enumerate(assets, 1):
             zf.write(src, entry)
             await report("Archiving files", i, len(assets))
@@ -494,9 +501,7 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes, *, require_pac
     if is_pack:
         for table in ("characters", "personas"):
             for row in remapped.get(table, []):
-                row["is_favorite"] = 0
-                row["group_name"] = ""
-                row["is_deleted"] = 0
+                row.update(is_favorite=0, group_name="", is_deleted=0)
         for row in remapped.get("themes", []):
             row["is_system"] = 0
 

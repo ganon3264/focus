@@ -163,9 +163,4 @@
         });
     }, { text: true });
   };
-
-  // ── Import ────────────────────────────────────────────────────────────────
-  window.importPreset = function (e) {
-    if (window.ShareManager) return window.ShareManager.importFiles(e, 'preset');
-  };
 })();

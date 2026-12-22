@@ -1,19 +1,14 @@
 {# Entity list modal — personas. Same chassis as the character list (see
    modals/characters.html). #}
 <div class="modal-bands">
-  {% from "macros.html" import icon_trash, icon_plus, icon_import, sort_dropdown,
+  {% from "macros.html" import icon_trash, icon_plus, import_form, sort_dropdown,
   filter_dropdown, search_toolbar, empty_state %}
   <div class="modal-band-head">
     <div class="rail">
       <span>Personas</span>
       <span class="row-value">{{ personas|length }}</span>
       <div class="rail-actions flush">
-        <form onsubmit="ShareManager.importFiles(event, 'persona')">
-          <label class="key sm" title="Import a persona share pack" aria-label="Import personas">
-            {{ icon_import(14) }}
-            <input type="file" name="file" accept=".zip" class="hidden" onchange="this.closest('form').requestSubmit()" />
-          </label>
-        </form>
+        {{ import_form('persona', 'Import a persona share pack', '.zip') }}
         <button
           type="button"
           onclick="openNewPersonaPopup()"

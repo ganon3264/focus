@@ -22,9 +22,33 @@
     );
   }
 
+  function ui(name) {
+    return document.querySelector('#modal-share [data-ui="' + name + '"]');
+  }
+
   function setModalTitle(text) {
-    var title = document.querySelector('#modal-share [data-ui="modal-title"]');
+    var title = ui('modal-title');
     if (title) title.textContent = text || 'Share';
+  }
+
+  function responseError(res) {
+    return res.text().then(function (text) {
+      var msg = text;
+      try {
+        var parsed = JSON.parse(text);
+        msg = parsed.detail || parsed.message || text;
+      } catch (_) {}
+      throw new Error(msg || 'HTTP ' + res.status);
+    });
+  }
+
+  function uploadFile(url, field, file) {
+    var fd = new FormData();
+    fd.append(field, file);
+    return hxFetch(url, { method: 'POST', body: fd }).then(function (res) {
+      if (!res.ok) return responseError(res);
+      return res.json();
+    });
   }
 
   function downloadButton() {
@@ -46,39 +70,37 @@
   }
 
   function renderIdentity(info) {
-    var nameEl = document.querySelector('#modal-share [data-ui="share-name"]');
+    var nameEl = ui('share-name');
     if (nameEl) nameEl.textContent = info.name || '';
-    var kindEl = document.querySelector('#modal-share [data-ui="share-kind"]');
+    var kindEl = ui('share-kind');
     if (kindEl) {
       var meta = [info.group || '']
         .concat(info.stats || [])
         .filter(Boolean);
       kindEl.textContent = meta.join(' · ');
     }
-    var avatarEl = document.querySelector('#modal-share [data-ui="share-avatar"]');
+    var avatarEl = ui('share-avatar');
     if (!avatarEl) return;
+    avatarEl.className = 'avatar lg';
     if (info.type === 'theme' && info.colors && Object.keys(info.colors).length) {
       avatarEl.className = 'theme-thumb share-theme-swatches';
       avatarEl.innerHTML = swatches(info.colors);
     } else if (info.image_url) {
-      avatarEl.className = 'avatar lg';
       avatarEl.innerHTML =
         '<img src="' + esc(info.image_url) + '" alt="' + esc(info.name || '') + '" />';
     } else if (info.type === 'preset') {
-      avatarEl.className = 'avatar lg';
       avatarEl.innerHTML =
         '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" ' +
         'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
         '<use href="#i-stack"/></svg>';
     } else {
-      avatarEl.className = 'avatar lg';
       avatarEl.innerHTML =
         '<span>' + esc(info.initial || (info.name || '').slice(0, 1).toUpperCase()) + '</span>';
     }
   }
 
   function renderTheme(theme) {
-    var options = document.querySelector('#modal-share [data-ui="share-options"]');
+    var options = ui('share-options');
     if (!options) return;
     if (!theme) {
       options.innerHTML = '';
@@ -126,16 +148,16 @@
     M._current = { type: type, id: id };
     M._info = null;
     setModalTitle('Share');
-    var nameEl = document.querySelector('#modal-share [data-ui="share-name"]');
+    var nameEl = ui('share-name');
     if (nameEl) nameEl.textContent = 'Preparing…';
-    var kindEl = document.querySelector('#modal-share [data-ui="share-kind"]');
+    var kindEl = ui('share-kind');
     if (kindEl) kindEl.textContent = '';
-    var avatarEl = document.querySelector('#modal-share [data-ui="share-avatar"]');
+    var avatarEl = ui('share-avatar');
     if (avatarEl) {
       avatarEl.className = 'avatar lg';
       avatarEl.innerHTML = '';
     }
-    var options = document.querySelector('#modal-share [data-ui="share-options"]');
+    var options = ui('share-options');
     if (options) options.innerHTML = '';
     var btn = downloadButton();
     if (btn) {
@@ -183,16 +205,7 @@
 
     fetch(window.api.shareExport, jsonOpts('POST', body)) // raw: binary download
       .then(function (r) {
-        if (!r.ok) {
-          return r.text().then(function (text) {
-            var msg = text;
-            try {
-              var parsed = JSON.parse(text);
-              msg = parsed.detail || parsed.message || text;
-            } catch (_) {}
-            throw new Error(msg || 'HTTP ' + r.status);
-          });
-        }
+        if (!r.ok) return responseError(r);
         return r.blob();
       })
       .then(function (blob) {
@@ -258,25 +271,10 @@
   }
 
   function importZip(file, expectedType) {
-    var fd = new FormData();
-    fd.append('file', file);
     if (window.showInfoToast) {
       window.showInfoToast('Importing…', { id: 'share-import', duration: 0 });
     }
-    return hxFetch(window.api.shareImport, { method: 'POST', body: fd })
-      .then(function (res) {
-        if (!res.ok) {
-          return res.text().then(function (text) {
-            var msg = text;
-            try {
-              var parsed = JSON.parse(text);
-              msg = parsed.detail || parsed.message || text;
-            } catch (_) {}
-            throw new Error(msg || 'HTTP ' + res.status);
-          });
-        }
-        return res.json();
-      })
+    return uploadFile(window.api.shareImport, 'file', file)
       .then(function (result) {
         hideImportToast();
         if (window.showSuccessToast) window.showSuccessToast(describeImport(result));
@@ -306,13 +304,7 @@
 
   function importLegacy(file, entityType) {
     if (entityType === 'character') {
-      var fd = new FormData();
-      fd.append('files', file);
-      return hxFetch(window.api.characterImport, { method: 'POST', body: fd })
-        .then(function (res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.json();
-        })
+      return uploadFile(window.api.characterImport, 'files', file)
         .then(function (data) {
           if (window.showImportToast) window.showImportToast(data, 'characters');
           if (window.Refresh && data && data.imported && data.imported.length) {
@@ -324,13 +316,7 @@
         });
     }
     if (entityType === 'preset') {
-      var pfd = new FormData();
-      pfd.append('file', file);
-      return hxFetch(window.api.presetImport, { method: 'POST', body: pfd })
-        .then(function (res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.json();
-        })
+      return uploadFile(window.api.presetImport, 'file', file)
         .then(function (data) {
           if (!data || !data.id) return;
           if (window.applyPreset) window.applyPreset(data.id, data.name || null);

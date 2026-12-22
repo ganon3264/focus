@@ -1,4 +1,4 @@
-{% from "macros.html" import icon_plus, icon_import, icon_copy, icon_edit, icon_trash, icon_share, empty_state %}
+{% from "macros.html" import icon_plus, icon_copy, icon_edit, icon_trash, import_form, share_button, empty_state %}
 {# The preset collection: every preset is one row on two lines (name over its
    weight in blocks), selecting it is the row's own click, and the row's verbs
    are always visible — the popover this replaces hid them behind a hover in a
@@ -9,12 +9,7 @@
       <span>Presets</span>
       <span class="row-value">{{ presets|length }}</span>
       <div class="rail-actions flush">
-        <form onsubmit="ShareManager.importFiles(event, 'preset')">
-          <label class="key sm" title="Import a preset or share pack" aria-label="Import preset">
-            {{ icon_import(14) }}
-            <input type="file" name="file" accept=".json,.zip" class="hidden" onchange="this.closest('form').requestSubmit()" />
-          </label>
-        </form>
+        {{ import_form('preset', 'Import a preset or share pack', '.json,.zip') }}
         <button type="button" class="btn sm create" data-action="actionOpenNewPreset">
           {{ icon_plus(14) }} New
         </button>
@@ -46,7 +41,7 @@
           <span class="row-meta">{{ regular|length }} blocks{% if variables %} · {{ variables|length }} variables{% endif %}</span>
         </span>
         <span class="row-actions">
-          <button type="button" class="key sm" data-share-type="preset" data-share-id="{{ p.id }}" onclick="event.stopPropagation(); ShareManager.openFromButton(this)" title="Share preset" aria-label="Share preset">{{ icon_share(14) }}</button>
+          {{ share_button('preset', p.id, 'preset', 14) }}
           <button type="button" class="key sm create" data-action="actionDuplicatePreset" title="Duplicate preset" aria-label="Duplicate preset">{{ icon_copy(14) }}</button>
           <button type="button" class="key sm" data-action="actionRenamePreset" title="Rename preset" aria-label="Rename preset">{{ icon_edit(14) }}</button>
           <button type="button" class="key sm danger" data-action="actionDeletePreset" title="Delete preset" aria-label="Delete preset">{{ icon_trash(14) }}</button>

@@ -1,4 +1,4 @@
-{% from "macros.html" import icon_edit, icon_trash, icon_star, icon_star_filled, icon_share, avatar %}
+{% from "macros.html" import icon_edit, icon_trash, icon_star, icon_star_filled, share_button, avatar %}
 <div
   class="row entity-row{% if current_character_id == char.id %} active{% endif %}"
   data-ui="entity-row"
@@ -16,16 +16,7 @@
   <span class="row-title" title="{{ char.card.get('description','') }}">{{ char.name }}</span>
   <span class="row-meta">{% if char.get('group_name') %}<span class="tag">{{ char.get('group_name') }}</span>{% endif %}</span>
   <span class="row-actions" onclick="event.stopPropagation()">
-    <button
-      class="key sm"
-      data-share-type="character"
-      data-share-id="{{ char.id }}"
-      onclick="event.stopPropagation(); ShareManager.openFromButton(this)"
-      aria-label="Share character"
-      title="Share character"
-    >
-      {{ icon_share() }}
-    </button>
+    {{ share_button('character', char.id, 'character') }}
     <button
       class="key sm"
       data-char-id="{{ char.id }}"

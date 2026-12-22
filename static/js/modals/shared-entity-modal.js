@@ -144,7 +144,6 @@
     var fnRestore = 'restore' + cfg.fnEntity;
     var fnHardDelete = 'hardDelete' + cfg.fnEntity;
     var fnSelect = resolve('selectFn', 'select' + cfg.fnEntity + 'Modal');
-    var fnImport = resolve('importFn', 'import' + cfg.fnEntity + 'Modal');
     var resource = cfg.stateKey === 'character_id' ? 'characters' : 'personas';
 
     // Hard delete drops the row for good, and chats.
@@ -287,31 +286,6 @@
         StateManager['set' + cfg.fnEntity](id);
       }
     };
-
-    // ----- import (optional) -----
-    if (cfg.hasImport) {
-      window[fnImport] = function (e) {
-        e.preventDefault();
-        var formData = new FormData(e.target);
-        hxFetch(cfg.apiBase + '/import', {
-          method: 'POST',
-          body: formData,
-        }).then(async function (r) {
-          if (r.ok) {
-            var data = await r.json();
-            window.showImportToast(data, cfg.entityLower + 's');
-            // An import creates rows under every surface that counts them, so
-            // it declares the resource like a delete does instead of patching
-            // the grid by hand.
-            insertEntityCards((data.imported || []).map(function (entry) { return entry.id; }));
-          } else {
-            r.text().then(function (t) {
-              window.showErrorToast('Import failed: ' + t);
-            });
-          }
-        });
-      };
-    }
   };
 
   window.setupTrashModal({

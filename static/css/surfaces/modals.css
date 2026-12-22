@@ -1597,10 +1597,6 @@
   padding: var(--inset);
 }
 
-label.share-theme-option {
-  cursor: pointer;
-}
-
 .share-theme-swatches {
   width: calc(var(--u) * 8);
   height: calc(var(--u) * 8);
