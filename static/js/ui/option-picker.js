@@ -1,9 +1,10 @@
 // Shared option picker — powers #modal-select-option (OpenRouter route/quant,
-// theme pickers, ...). Open with window.openOptionPicker(options, title, cb).
+// theme pickers, ...). Open with window.openOptionPicker(options, title, cb, opts).
 (function () {
   var _callback = null;
 
-  window.openOptionPicker = function (options, title, callback) {
+  window.openOptionPicker = function (options, title, callback, opts) {
+    opts = opts || {};
     _callback = callback || null;
     function open() {
       var el = document.getElementById('modal-select-option');
@@ -13,6 +14,7 @@
         data.options = options || [];
         data.title = title || 'Select';
         data.search = '';
+        data.searchable = opts.search !== false;
       } catch (e) {}
       window.openModal('modal-select-option');
     }

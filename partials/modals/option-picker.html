@@ -4,7 +4,7 @@
 {% call modal_shell('modal-select-option', '', max_width='400px', width='95vw',
      content_style='height:60vh;',
      overlay_class='sub modal-bands-shell', title_attrs='x-text="title"',
-     overlay_attrs='aria-label="Select option" x-data="{ search: \'\', options: [], title: \'Select\', get filtered() { const q = this.search.toLowerCase(); return this.options.filter(o => (o.label || \'\').toLowerCase().includes(q)); }, select(value, label) { $dispatch(\'option-selected\', { value: value, label: label }); } }"') %}
+     overlay_attrs='aria-label="Select option" x-data="{ search: \'\', searchable: true, options: [], title: \'Select\', get filtered() { if (!this.searchable) return this.options; const q = this.search.toLowerCase(); return this.options.filter(o => (o.label || \'\').toLowerCase().includes(q)); }, select(value, label) { $dispatch(\'option-selected\', { value: value, label: label }); } }"') %}
 <div class="modal-bands">
   <div class="modal-band-head">
     <div class="rail">
@@ -13,7 +13,7 @@
     </div>
   </div>
 
-  <div class="modal-band-toolbar">
+  <div class="modal-band-toolbar" x-show="searchable" x-cloak>
     {{ search_toolbar('Search...', input_attrs='x-model="search" autocomplete="off" autofocus', wrapper_classes='', field_classes='search-field shrink-0', input_classes='field') }}
   </div>
 

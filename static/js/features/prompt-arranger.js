@@ -139,6 +139,26 @@
     document.addEventListener('htmx:oobAfterSwap', afterSwap);
   }
 
+  window.openAddBlockPicker = function (presetId) {
+    if (!presetId) return;
+    window.openOptionPicker(
+      [
+        { value: 'text', label: 'Text (Custom Prompt)' },
+        { value: 'char_description', label: 'Character Description' },
+        { value: 'char_personality', label: 'Character Personality' },
+        { value: 'char_blocks', label: 'Character Blocks' },
+        { value: 'user_persona', label: 'User Persona' },
+        { value: 'chat_history', label: 'Chat History' },
+        { value: 'summary', label: 'Summary' },
+      ],
+      'Add Block',
+      function (type) {
+        window.addBlock(presetId, type, type === 'summary' ? 'Summary' : null);
+      },
+      { search: false },
+    );
+  };
+
   window.addBlock = function (pid, type, nameOverride = null, contentOverride) {
     if (!pid) return;
     type = type || 'text';

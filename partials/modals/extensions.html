@@ -72,27 +72,10 @@
                         </span>
                       </template>
                       <template x-if="p.type === 'string' && p.enum && p.enum.length">
-                        <div class="row-cell relative" x-data="{ open: false }" @click.away="open = false">
-                          <button type="button" @click="open = !open" class="field select">
-                            <span x-text="configs[ext.name][p.name]"></span>
-                            <span class="row-meta inline-flex transition-transform duration-200" :class="open ? 'rotate-180' : ''">{{ icon_chevron_down(12) }}</span>
-                          </button>
-                          <div
-                            x-show="open" x-cloak
-                            x-transition.opacity.duration.200ms
-                            class="panel menu absolute top-full left-0 right-0 mt-1 z-50 max-h-60 overflow-y-auto"
-                          >
-                            <template x-for="opt in p.enum" :key="opt">
-                              <div
-                                class="row"
-                                :class="{ 'active': configs[ext.name][p.name] === opt }"
-                                @click="configs[ext.name][p.name] = opt; open = false"
-                              >
-                                <span class="row-title" x-text="opt"></span>
-                              </div>
-                            </template>
-                          </div>
-                        </div>
+                        <button type="button" class="field select" @click="openEnum(ext.name, p)">
+                          <span x-text="configs[ext.name][p.name]"></span>
+                          <span class="row-meta inline-flex">{{ icon_chevron_down(12) }}</span>
+                        </button>
                       </template>
                       <template x-if="p.type !== 'boolean' && !(p.type === 'string' && p.enum && p.enum.length)">
                         <input
@@ -270,6 +253,15 @@ document.addEventListener('alpine:init', function () {
 
       toggleConfig: function (name) {
         this.openConfigs[name] = !this.openConfigs[name];
+      },
+
+      openEnum: function (extName, param) {
+        var self = this;
+        window.openOptionPicker(
+          param.enum.map(function (value) { return { value: value, label: value }; }),
+          param.name,
+          function (value) { self.configs[extName][param.name] = value; }
+        );
       },
 
       saveConfig: function (name) {

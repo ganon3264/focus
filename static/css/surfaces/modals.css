@@ -1067,18 +1067,6 @@
   visibility: hidden;
 }
 
-.arranger-add-buttons {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--gutter);
-}
-
-/* The block-type menu hangs off the foot verb: it needs its own width, since
-   the verb is a normal button and no longer spans the foot. */
-.arranger-add-menu {
-  width: calc(var(--u) * 96);
-}
-
 /* A block's name is edited in place: the field is a line of text until it is
    focused. Editable field and read-only label take the same inline inset and
    centre on the title group's line, so both keep one baseline down the list. */
