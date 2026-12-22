@@ -1,8 +1,8 @@
-{% from "macros.html" import icon_chevron_right, icon_trash %}
+{% from "macros.html" import icon_chevron_right %}
 <!-- Right Sidebar -->
 <aside class="right-sidebar" id="right-sidebar">
   <div class="sidebar-inner">
-  {# The list fills its region so the footer (rule + pager + Trash Bin) stays
+  {# The list fills its region so the footer (rule + pager) stays
      pinned regardless of how many rows the page has. #}
   <div class="sidebar-section flex flex-col h-full">
     <div class="rail">
@@ -17,10 +17,7 @@
       {% include "chat/chat-list.html" %}
     </div>
   </div>
-  <div class="sidebar-footer">
-    <div id="chat-pager">{% include "chat/chat-pager.html" %}</div>
-    <button class="btn" onclick="openChatTrashModal()">{{ icon_trash(14) }} Trash Bin</button>
-  </div>
+  <div id="chat-pager">{% include "chat/chat-pager.html" %}</div>
   </div>
 </aside>
 

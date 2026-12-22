@@ -1,5 +1,6 @@
 {% from "macros.html" import icon_chevron_left, icon_chevron_right, icon_chevron_first, icon_chevron_last %}
 {% if pagination and pagination.total_pages > 1 %}
+<div class="sidebar-footer">
 <nav class="pager well" aria-label="Chat pages">
   <div class="pager-edge">
     <button
@@ -52,4 +53,5 @@
     </button>
   </div>
 </nav>
+</div>
 {% endif %}
