@@ -3,7 +3,7 @@
    foot. Only the list scrolls; every band is full-bleed and closes with a
    groove, so the modal reads as a chassis rather than a wall of rows. #}
 <div class="modal-bands">
-  {% from "macros.html" import icon_trash, icon_plus, icon_upload, sort_dropdown,
+  {% from "macros.html" import icon_trash, icon_plus, icon_import, sort_dropdown,
   filter_dropdown, search_toolbar, empty_state %}
   <div class="modal-band-head">
     <div class="rail">
@@ -12,7 +12,7 @@
       <div class="rail-actions flush">
         <form onsubmit="ShareManager.importFiles(event, 'character')">
           <label class="key sm" title="Import character cards or share packs" aria-label="Import characters">
-            {{ icon_upload(14) }}
+            {{ icon_import(14) }}
             <input
               type="file"
               name="files"

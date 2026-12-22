@@ -1,14 +1,20 @@
 {% from "macros.html" import modal_footer %}
 {% from "modal-shell.html" import modal_shell %}
-{% call modal_shell('modal-share', 'Share', max_width='440px', width='90vw', foot=true, z_index='200') %}
-<div class="flex flex-col gap-3">
-  <div class="flex flex-col" data-ui="share-items">
-    <div class="row flat"><span class="row-meta">Preparing…</span></div>
+{% call modal_shell('modal-share', 'Share', max_width='480px', width='92vw', foot=true, z_index='200') %}
+<div class="share-sheet">
+  <div class="well share-identity">
+    <div class="avatar lg" data-ui="share-avatar"></div>
+    <div class="share-identity-text">
+      <span class="share-identity-name" data-ui="share-name">Preparing…</span>
+      <span class="share-identity-kind" data-ui="share-kind"></span>
+    </div>
   </div>
-  <div class="flex flex-col" data-ui="share-options"></div>
-</div>
-{% call modal_footer(hint='') %}
+
+  <div data-ui="share-options"></div>
+
+  {% call modal_footer(hint='') %}
   <button type="button" class="btn" data-action="actionCloseModal" data-modal-id="modal-share">Cancel</button>
   <button type="button" class="btn primary" id="share-download-btn" data-action="ShareManager.download" disabled>Download ZIP</button>
-{% endcall %}
+  {% endcall %}
+</div>
 {% endcall %}

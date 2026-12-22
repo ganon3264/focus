@@ -1,4 +1,4 @@
-{% from "macros.html" import icon_plus, icon_upload, hint_tooltip, custom_select %}
+{% from "macros.html" import icon_plus, icon_import, hint_tooltip, custom_select %}
 {% set purge_options = [
   {"value": "30", "label": "Older than 30 days"},
   {"value": "90", "label": "Older than 90 days"},
@@ -27,7 +27,7 @@
           data-action="actionTriggerFileUpload"
           data-target="import-file"
         >
-          {{ icon_upload(size=12) }} Import
+          {{ icon_import(size=12) }} Import
         </button>
       </div>
     </div>

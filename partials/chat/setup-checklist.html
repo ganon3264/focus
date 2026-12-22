@@ -1,4 +1,4 @@
-{% from "macros.html" import icon_chat, icon_upload %}
+{% from "macros.html" import icon_chat, icon_import %}
 {% set active_provider = (providers | selectattr('id', 'equalto', active_provider_id) | list | first) if active_provider_id else none %}
 {% set provider_ready = active_provider is not none %}
 {% set preset_ready = presets | length > 0 %}
@@ -83,7 +83,7 @@
           {% else %}
           <form onsubmit="ShareManager.importFiles(event, 'preset')">
             <label class="key sm" title="Import a preset or share pack" aria-label="Import preset">
-              {{ icon_upload(14) }}
+              {{ icon_import(14) }}
               <input type="file" name="file" accept=".json,.zip" class="hidden" onchange="this.closest('form').requestSubmit()" />
             </label>
           </form>

@@ -64,7 +64,20 @@ class TestShareInfo:
     async def test_character_info_offers_pinned_custom_theme(self, client):
         theme_id = await _custom_theme(client)
         char = await create_character(client, "Alice")
-        await client.patch(f"/api/characters/{char['id']}", json={"theme_id": theme_id})
+        await client.patch(
+            f"/api/characters/{char['id']}",
+            json={"theme_id": theme_id, "group_name": "Fantasy"},
+        )
+        avatar = await client.post(
+            f"/api/characters/{char['id']}/avatar",
+            files={"file": ("avatar.png", _png(), "image/png")},
+        )
+        assert avatar.status_code == 200
+        image = await client.post(
+            f"/api/characters/{char['id']}/images",
+            files={"file": ("extra.png", _png(), "image/png")},
+        )
+        assert image.status_code == 201
 
         resp = await client.get(
             "/api/share/info",
@@ -74,9 +87,14 @@ class TestShareInfo:
         info = resp.json()
         assert info["type"] == "character"
         assert info["id"] == char["id"]
+        assert info["group"] == "Fantasy"
+        assert info["initial"] == "A"
+        assert info["image_url"].startswith("/assets/")
         assert info["theme"]["id"] == theme_id
         assert info["theme"]["can_include"] is True
         assert info["theme"]["include"] is True
+        assert info["theme"]["colors"] == COLORS
+        assert info["stats"] == ["1 image"]
 
     async def test_builtin_theme_reports_modified_state(self, client):
         themes = (await client.get("/api/themes/")).json()

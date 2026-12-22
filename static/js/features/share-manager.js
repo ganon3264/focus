@@ -31,48 +31,90 @@
     return document.getElementById('share-download-btn');
   }
 
+  var SWATCH_KEYS = ['--bg', '--surface', '--accent', '--text'];
+  var SWATCH_FALLBACKS = ['#000000', '#000000', '#000000', '#ffffff'];
+
+  function swatches(colors) {
+    colors = colors || {};
+    return SWATCH_KEYS.map(function (key, i) {
+      return (
+        '<span class="theme-swatch" style="background:' +
+        esc(colors[key] || SWATCH_FALLBACKS[i]) +
+        '"></span>'
+      );
+    }).join('');
+  }
+
+  function renderIdentity(info) {
+    var nameEl = document.querySelector('#modal-share [data-ui="share-name"]');
+    if (nameEl) nameEl.textContent = info.name || '';
+    var kindEl = document.querySelector('#modal-share [data-ui="share-kind"]');
+    if (kindEl) {
+      var meta = [info.group || '']
+        .concat(info.stats || [])
+        .filter(Boolean);
+      kindEl.textContent = meta.join(' · ');
+    }
+    var avatarEl = document.querySelector('#modal-share [data-ui="share-avatar"]');
+    if (!avatarEl) return;
+    if (info.type === 'theme' && info.colors && Object.keys(info.colors).length) {
+      avatarEl.className = 'theme-thumb share-theme-swatches';
+      avatarEl.innerHTML = swatches(info.colors);
+    } else if (info.image_url) {
+      avatarEl.className = 'avatar lg';
+      avatarEl.innerHTML =
+        '<img src="' + esc(info.image_url) + '" alt="' + esc(info.name || '') + '" />';
+    } else if (info.type === 'preset') {
+      avatarEl.className = 'avatar lg';
+      avatarEl.innerHTML =
+        '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" ' +
+        'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<use href="#i-stack"/></svg>';
+    } else {
+      avatarEl.className = 'avatar lg';
+      avatarEl.innerHTML =
+        '<span>' + esc(info.initial || (info.name || '').slice(0, 1).toUpperCase()) + '</span>';
+    }
+  }
+
+  function renderTheme(theme) {
+    var options = document.querySelector('#modal-share [data-ui="share-options"]');
+    if (!options) return;
+    if (!theme) {
+      options.innerHTML = '';
+      return;
+    }
+    var note = theme.note
+      ? '<span class="share-theme-note">' + esc(theme.note) + '</span>'
+      : '';
+    var body =
+      '<span class="theme-thumb share-theme-swatches">' +
+      swatches(theme.colors) +
+      '</span>' +
+      '<span class="share-theme-text">' +
+      '<span class="share-theme-name">' +
+      esc(theme.name || '') +
+      '</span>' +
+      note +
+      '</span>';
+    var tail = '';
+    if (theme.can_include) {
+      tail =
+        '<span class="share-theme-include">' +
+        '<span class="row-label">Include</span>' +
+        '<input type="checkbox" class="check" id="share-include-theme" data-ui="share-include-theme"' +
+        (theme.include ? ' checked' : '') +
+        ' />' +
+        '</span>';
+    }
+    options.innerHTML =
+      '<div class="well share-theme-option">' + body + tail + '</div>';
+  }
+
   M.render = function (info) {
     setModalTitle(info.title || 'Share');
-    var items = document.querySelector('#modal-share [data-ui="share-items"]');
-    if (items) {
-      items.innerHTML = (info.items || [])
-        .map(function (item) {
-          return (
-            '<div class="row flat"><span class="row-title">' +
-            esc(item.label) +
-            '</span></div>'
-          );
-        })
-        .join('');
-    }
-    var options = document.querySelector('#modal-share [data-ui="share-options"]');
-    if (options) {
-      var html = '';
-      if (info.theme) {
-        var note = info.theme.note ? ' — ' + esc(info.theme.note) : '';
-        if (info.theme.can_include) {
-          html +=
-            '<label class="row flat">' +
-            '<input type="checkbox" class="check" id="share-include-theme" data-ui="share-include-theme"' +
-            (info.theme.include ? ' checked' : '') +
-            ' />' +
-            '<span class="row-title">Include theme</span>' +
-            '<span class="row-meta">' +
-            esc(info.theme.name) +
-            note +
-            '</span></label>';
-        } else {
-          html +=
-            '<div class="row flat">' +
-            '<span class="row-title">Theme</span>' +
-            '<span class="row-meta">' +
-            esc(info.theme.name) +
-            note +
-            '</span></div>';
-        }
-      }
-      options.innerHTML = html;
-    }
+    renderIdentity(info);
+    renderTheme(info.theme);
     var btn = downloadButton();
     if (btn) {
       btn.disabled = false;
@@ -84,9 +126,14 @@
     M._current = { type: type, id: id };
     M._info = null;
     setModalTitle('Share');
-    var items = document.querySelector('#modal-share [data-ui="share-items"]');
-    if (items) {
-      items.innerHTML = '<div class="row flat"><span class="row-meta">Preparing…</span></div>';
+    var nameEl = document.querySelector('#modal-share [data-ui="share-name"]');
+    if (nameEl) nameEl.textContent = 'Preparing…';
+    var kindEl = document.querySelector('#modal-share [data-ui="share-kind"]');
+    if (kindEl) kindEl.textContent = '';
+    var avatarEl = document.querySelector('#modal-share [data-ui="share-avatar"]');
+    if (avatarEl) {
+      avatarEl.className = 'avatar lg';
+      avatarEl.innerHTML = '';
     }
     var options = document.querySelector('#modal-share [data-ui="share-options"]');
     if (options) options.innerHTML = '';

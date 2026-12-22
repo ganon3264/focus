@@ -786,7 +786,7 @@
    what it is, and the slots it holds. The name keeps its tag beside it, and the
    row's right edge carries the slots and the copy/delete verbs. */
 .theme-row > .row-title {
-  flex: 0 1 auto;
+  flex: 0 0 calc(var(--u) * 32);
 }
 
 .theme-row > .row-actions {
@@ -1541,3 +1541,104 @@
 .meter-seg:nth-child(6n+4) { --seg: var(--series-4); }
 .meter-seg:nth-child(6n+5) { --seg: var(--series-5); }
 .meter-seg:nth-child(6n+6) { --seg: var(--series-6); }
+
+/* ── Share sheet ───────────────────────────────────────────────────────── */
+.share-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 4);
+}
+
+.share-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--inset);
+  padding: var(--inset);
+}
+
+.share-identity-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.share-identity-name {
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: calc(var(--u) * 4);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.share-identity-kind:empty {
+  display: none;
+}
+
+.share-identity-kind {
+  overflow: hidden;
+  font-family: var(--font-mono-ui);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  line-height: calc(var(--u) * 3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-faint);
+}
+
+.share-theme-option {
+  display: flex;
+  align-items: center;
+  gap: var(--inset);
+  padding: var(--inset);
+}
+
+label.share-theme-option {
+  cursor: pointer;
+}
+
+.share-theme-swatches {
+  width: calc(var(--u) * 8);
+  height: calc(var(--u) * 8);
+}
+
+.share-theme-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.share-theme-name {
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: calc(var(--u) * 4);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.share-theme-note {
+  font-family: var(--font-mono-ui);
+  font-size: 10px;
+  line-height: calc(var(--u) * 3);
+  color: var(--text-faint);
+}
+
+.share-theme-include {
+  display: flex;
+  align-items: center;
+  gap: var(--gutter);
+  flex: none;
+}
+
+.share-sheet [data-ui="share-options"]:empty {
+  display: none;
+}

@@ -1,4 +1,4 @@
-{% from "macros.html" import icon_plus, icon_upload, icon_copy, icon_edit, icon_trash, icon_share, empty_state %}
+{% from "macros.html" import icon_plus, icon_import, icon_copy, icon_edit, icon_trash, icon_share, empty_state %}
 {# The preset collection: every preset is one row on two lines (name over its
    weight in blocks), selecting it is the row's own click, and the row's verbs
    are always visible — the popover this replaces hid them behind a hover in a
@@ -11,7 +11,7 @@
       <div class="rail-actions flush">
         <form onsubmit="ShareManager.importFiles(event, 'preset')">
           <label class="key sm" title="Import a preset or share pack" aria-label="Import preset">
-            {{ icon_upload(14) }}
+            {{ icon_import(14) }}
             <input type="file" name="file" accept=".json,.zip" class="hidden" onchange="this.closest('form').requestSubmit()" />
           </label>
         </form>

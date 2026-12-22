@@ -7,6 +7,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import aiosqlite
 
 from focus.core.clock import now_iso
+from focus.core.media import asset_url
 from focus.core.paths import ASSETS_DIR, asset_relative_path
 from focus.db.themes import BUILTIN_THEMES, builtin_theme_is_modified
 from focus.exchange import (
@@ -57,34 +58,43 @@ def _plural(count: int, noun: str) -> str:
     return f"{count} {noun}{'' if count == 1 else 's'}"
 
 
+def _theme_colors(row: dict | None) -> dict:
+    if not row:
+        return {}
+    raw = row.get("colors_json")
+    if not raw:
+        return row.get("colors") if isinstance(row.get("colors"), dict) else {}
+    try:
+        colors = json.loads(raw)
+    except (TypeError, ValueError):
+        return {}
+    return colors if isinstance(colors, dict) else {}
+
+
 def _theme_option(row: dict | None) -> dict | None:
     if not row:
         return None
-    is_system = bool(row.get("is_system"))
-    modified = builtin_theme_is_modified(row)
-    if is_system:
-        if modified:
-            return {
-                "id": row["id"],
-                "name": row["name"],
-                "include": True,
-                "can_include": True,
-                "note": "Edited built-in — included as a copy",
-            }
-        return {
-            "id": row["id"],
-            "name": row["name"],
-            "include": False,
-            "can_include": False,
-            "note": "Built-in — not included",
-        }
-    return {
+    option = {
         "id": row["id"],
         "name": row["name"],
-        "include": True,
-        "can_include": True,
-        "note": "Custom theme",
+        "colors": _theme_colors(row),
     }
+    if bool(row.get("is_system")):
+        if builtin_theme_is_modified(row):
+            option.update(
+                include=True,
+                can_include=True,
+                note="Edited built-in — included as a copy",
+            )
+        else:
+            option.update(
+                include=False,
+                can_include=False,
+                note="Built-in — not included",
+            )
+        return option
+    option.update(include=True, can_include=True, note="Custom theme")
+    return option
 
 
 def _theme_copy(row: dict) -> dict:
@@ -107,9 +117,12 @@ async def share_info(db: aiosqlite.Connection, entity_type: str, entity_id: str)
     if not row:
         raise LookupError(f"{ENTITY_LABELS[entity_type]} not found")
 
-    items: list[dict] = []
+    stats: list[str] = []
     theme = None
+    image_url = ""
     if entity_type == "character":
+        if row.get("image_path"):
+            image_url = asset_url(row["image_path"])
         block_ids = {
             r["id"]
             for r in await _query_table(
@@ -125,27 +138,23 @@ async def share_info(db: aiosqlite.Connection, entity_type: str, entity_id: str)
             "(SELECT id FROM char_blocks WHERE character_id = ?)",
             (entity_id, entity_id),
         )
-        items.append({"label": "Character data"})
-        if row.get("image_path"):
-            items.append({"label": "Avatar"})
         if block_ids:
-            items.append({"label": _plural(len(block_ids), "custom block")})
+            stats.append(_plural(len(block_ids), "custom block"))
         if image_count:
-            items.append({"label": _plural(image_count, "image")})
+            stats.append(_plural(image_count, "image"))
         if row.get("theme_id"):
             theme_row = await _fetch_entity(db, "themes", row["theme_id"])
             theme = _theme_option(theme_row)
     elif entity_type == "persona":
+        if row.get("avatar_path"):
+            image_url = asset_url(row["avatar_path"])
         image_count = await _count(
             db,
             "SELECT COUNT(*) FROM block_images WHERE block_id = ?",
             (entity_id,),
         )
-        items.append({"label": "Persona data"})
-        if row.get("avatar_path"):
-            items.append({"label": "Avatar"})
         if image_count:
-            items.append({"label": _plural(image_count, "image")})
+            stats.append(_plural(image_count, "image"))
     elif entity_type == "preset":
         block_ids = {
             r["id"]
@@ -162,31 +171,31 @@ async def share_info(db: aiosqlite.Connection, entity_type: str, entity_id: str)
             "SELECT COUNT(*) FROM regex_scripts WHERE scope = 'preset' AND scope_id = ?",
             (entity_id,),
         )
-        items.append({"label": "Preset data"})
-        items.append({"label": _plural(len(block_ids), "block")})
+        stats.append(_plural(len(block_ids), "block"))
         if image_count:
-            items.append({"label": _plural(image_count, "image")})
+            stats.append(_plural(image_count, "image"))
         if regex_count:
-            items.append({"label": _plural(regex_count, "regex script")})
+            stats.append(_plural(regex_count, "regex script"))
         try:
             settings = json.loads(row.get("settings_json") or "{}")
         except (TypeError, ValueError):
             settings = {}
         if settings:
-            items.append({"label": "Preset settings"})
-    else:
-        items.append({"label": "Theme colors"})
+            stats.append("Preset settings")
 
     return {
         "type": entity_type,
         "id": entity_id,
         "name": row["name"],
+        "group": row.get("group_name") or "",
+        "image_url": image_url,
+        "initial": (row["name"] or "")[:1].upper(),
+        "colors": _theme_colors(row) if entity_type == "theme" else {},
         "title": "Share " + ENTITY_LABELS[entity_type],
         "filename": _safe_filename(row["name"], entity_type),
-        "items": items,
+        "stats": stats,
         "theme": theme,
     }
-
 
 def _scrub_preset_settings(row: dict) -> None:
     raw = row.get("settings_json")

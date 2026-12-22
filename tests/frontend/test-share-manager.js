@@ -19,18 +19,23 @@ function reg(id, tag) {
 reg('share-download-btn', 'button');
 reg('share-include-theme', 'input');
 var shareTitle = h.makeElement('span');
-var shareItems = h.makeElement('div');
-shareItems.setAttribute('data-ui', 'share-items');
+var shareName = h.makeElement('span');
+var shareKind = h.makeElement('span');
+var shareAvatar = h.makeElement('div');
 var shareOptions = h.makeElement('div');
 shareOptions.setAttribute('data-ui', 'share-options');
 var modalShare = reg('modal-share', 'div');
-modalShare.appendChild(shareItems);
+modalShare.appendChild(shareName);
+modalShare.appendChild(shareKind);
+modalShare.appendChild(shareAvatar);
 modalShare.appendChild(shareOptions);
 
 var queried = {};
 doc.querySelector = function (sel) {
   if (sel === '#modal-share [data-ui="modal-title"]') return shareTitle;
-  if (sel === '#modal-share [data-ui="share-items"]') return shareItems;
+  if (sel === '#modal-share [data-ui="share-name"]') return shareName;
+  if (sel === '#modal-share [data-ui="share-kind"]') return shareKind;
+  if (sel === '#modal-share [data-ui="share-avatar"]') return shareAvatar;
   if (sel === '#modal-share [data-ui="share-options"]') return shareOptions;
   return queried[sel] || null;
 };
@@ -124,10 +129,22 @@ async function opensAndDownloads() {
     type: 'character',
     id: 'c1',
     name: 'Alice',
+    kind: 'Character',
+    group: 'Fantasy',
+    initial: 'A',
+    image_url: '/assets/characters/c1/avatar.webp',
+    colors: {},
     title: 'Share Character',
     filename: 'Alice.zip',
-    items: [{ label: 'Character data' }, { label: '2 images' }],
-    theme: { id: 't1', name: 'Neon', include: true, can_include: true, note: 'Custom theme' },
+    stats: ['2 images', '1 custom block'],
+    theme: {
+      id: 't1',
+      name: 'Neon',
+      colors: { '--bg': '#000', '--surface': '#111', '--accent': '#f0f', '--text': '#fff' },
+      include: true,
+      can_include: true,
+      note: 'Custom theme',
+    },
   };
   await SM.open('character', 'c1');
   assert(opened.indexOf('modal-share') >= 0, 'info: share modal opens');
@@ -136,8 +153,11 @@ async function opensAndDownloads() {
   assert(infoCall.url.indexOf('entity_type=character') >= 0, 'info: sends entity type');
   assert(infoCall.url.indexOf('entity_id=c1') >= 0, 'info: sends entity id');
   assertEqual(shareTitle.textContent, 'Share Character', 'info: title shown');
-  assert(shareItems.innerHTML.indexOf('Character data') >= 0, 'info: items rendered');
-  assert(shareOptions.innerHTML.indexOf('Include theme') >= 0, 'info: theme option rendered');
+  assertEqual(shareName.textContent, 'Alice', 'info: entity name shown');
+  assertEqual(shareKind.textContent, 'Fantasy · 2 images · 1 custom block', 'info: group and counts shown under the name');
+  assert(shareAvatar.innerHTML.indexOf('/assets/characters/c1/avatar.webp') >= 0, 'info: avatar image shown');
+  assert(shareOptions.innerHTML.indexOf('Include') >= 0, 'info: theme option rendered');
+  assert(shareOptions.innerHTML.indexOf('Neon') >= 0, 'info: theme name rendered');
   assertEqual(byId['share-download-btn'].disabled, false, 'info: download enabled');
 
   byId['share-include-theme'].checked = true;
@@ -157,8 +177,8 @@ async function opensAndDownloads() {
 async function uncheckedThemeSendsFalse() {
   reset();
   infoResponse = {
-    type: 'character', id: 'c1', name: 'Alice', title: 'Share Character', filename: 'Alice.zip',
-    items: [], theme: { id: 't1', name: 'Neon', include: true, can_include: true },
+    type: 'character', id: 'c1', name: 'Alice', kind: 'Character', title: 'Share Character', filename: 'Alice.zip',
+    theme: { id: 't1', name: 'Neon', include: true, can_include: true },
   };
   await SM.open('character', 'c1');
   byId['share-include-theme'].checked = false;
