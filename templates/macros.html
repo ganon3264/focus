@@ -288,22 +288,23 @@
 {% endmacro %}
 
 {% macro in_chat_controls(block) %}
-<div class="row flat">
+<div class="row setting flat arranger-inchat">
   {{ row_label('In-Chat', hint='Inject this block into the conversation at a set position.') }}
-  <span class="row-actions">
-    {{ toggle('title="Toggle In-Chat Mode" data-curr-depth="' ~ (block.injection_depth if block.injection_depth is not none else '') ~ '" onclick="handleArrangerBlockUpdate(this, {injection_depth: this.dataset.currDepth ? null : 0})"', active=block.injection_depth is not none) }}
-    {{ verb_slot() }}
-  </span>
+  {{ toggle('title="Toggle In-Chat Mode" data-curr-depth="' ~ (block.injection_depth if block.injection_depth is not none else '') ~ '" onclick="handleArrangerBlockUpdate(this, {injection_depth: this.dataset.currDepth ? null : 0})"', active=block.injection_depth is not none) }}
 </div>
-  {% if block.injection_depth is not none %}
-<div class="field-row">
+{% endmacro %}
+
+{% macro in_chat_depth(block) %}
+{% set in_chat = block.injection_depth is not none %}
+<div class="field-row arranger-depth{{ '' if in_chat else ' disabled' }}">
   <label class="field-inline gap-1">
     <span class="field-label inline-flex items-center gap-1">Depth {{ hint_tooltip('Position from the latest message; 0 = newest.') }}</span>
     <input
       type="number"
       min="0"
-      value="{{ block.injection_depth }}"
+      value="{{ block.injection_depth if in_chat else 0 }}"
       class="field sm num"
+      {% if not in_chat %}disabled{% endif %}
       onchange="handleArrangerBlockUpdate(this, {injection_depth: parseInt(this.value) || 0})"
     />
   </label>
@@ -314,11 +315,11 @@
       min="0"
       value="{{ block.injection_order | default(0) }}"
       class="field sm num"
+      {% if not in_chat %}disabled{% endif %}
       onchange="handleArrangerBlockUpdate(this, {injection_order: parseInt(this.value) || 0})"
     />
   </label>
 </div>
-  {% endif %}
 {% endmacro %}
 
 {# ── SVG Icon Macros ─────────────────────────────────────────────────────

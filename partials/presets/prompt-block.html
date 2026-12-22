@@ -1,13 +1,35 @@
 {% from "macros.html" import role_select, icon_plus, icon_close,
-media_thumbnail, icon_sliders, in_chat_controls, toggle, verb_slot %}
+media_thumbnail, icon_sliders, in_chat_controls, in_chat_depth, toggle, verb_slot %}
 {% set role_onchange = "handleArrangerBlockUpdate($el.closest('[data-ui=arranger-item]'), {role:$event.target.value})" %}
-{% macro block_preview(content, field, empty_text, extra_classes='', label='') %}
+{% macro block_editor_preview(content, field, empty_text, xshow='', xcloak=false) %}
 <div
-  class="well preview-out{{ ' ' ~ extra_classes if extra_classes else '' }}"
+  class="well arranger-editor"
   role="button"
   tabindex="0"
+  data-ui="arranger-editor"
+  data-part="{{ field }}"
   onclick="openBlockModal(this, '{{ field }}')"
->{% if label %}<span class="row-label">{{ label }}</span> {% endif %}{% if content %}{{ content[:80] }}{% if content | length > 80 %}…{% endif %}{% else %}<span class="note">{{ empty_text }}</span>{% endif %}</div>
+  onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();openBlockModal(this, '{{ field }}')}"
+  {% if xshow %}x-show="{{ xshow }}"{% endif %}
+  {% if xcloak %}x-cloak{% endif %}
+>{% if content %}{{ content }}{% else %}<span class="note">{{ empty_text }}</span>{% endif %}</div>
+{% endmacro %}
+{% macro block_media(block) %}
+<div class="well media-row arranger-media-row">
+  {% for img in block.images %} {{ media_thumbnail(img, "deleteBlockMedia", '') }} {% endfor %}
+  <label
+    class="key lg create block-media-btn"
+    title="Add image or audio"
+  >
+    {{ icon_plus(18) }}
+    <input
+      type="file"
+      accept="image/*,audio/*"
+      class="hidden block-media-input"
+      onchange="uploadBlockMedia(this)"
+    />
+  </label>
+</div>
 {% endmacro %}
 {% set block_notes = {
   'char_description': ('Character description is injected automatically', 'char_attachments'),
@@ -22,10 +44,11 @@ media_thumbnail, icon_sliders, in_chat_controls, toggle, verb_slot %}
   data-block-name="{{ block.name }}"
   data-block-type="{{ block.block_type }}"
   data-block-role="{{ block.role }}"
+  data-block-words="{{ block.word_count if block.block_type == 'text' else 0 }}"
   data-block-content="{{ block.content }}"
   data-block-reasoning="{{ block.reasoning }}"
   data-preset-id="{{ preset_id }}"
-  x-data="{ expanded: expandGet('arrangerBlocks', $el.dataset.blockId) }"
+  x-data="{ expanded: expandGet('arrangerBlocks', $el.dataset.blockId), part: 'content' }"
 >
   <div class="row arranger-header">
     <div class="grip arranger-handle{% if block.block_type != 'chat_history' and block.block_type != 'char_blocks' %} role-{{ block.role }}{% endif %}" title="Drag to reorder"></div>
@@ -51,6 +74,9 @@ media_thumbnail, icon_sliders, in_chat_controls, toggle, verb_slot %}
       {% endif %}
     </div>
     <div class="arranger-actions">
+      {% if block.block_type == 'text' %}
+      <span class="row-meta arranger-words" data-ui="arranger-block-words">{{ block.word_label | default('0 words') }}</span>
+      {% endif %}
       {{ toggle('title="Toggle Block" data-enabled="' ~ (0 if block.enabled else 1) ~ '" onclick="handleArrangerBlockUpdate(this, {enabled: parseInt(this.dataset.enabled)})"', active=block.enabled) }}
       {% if block.block_type != 'chat_history' %}
       <button
@@ -68,20 +94,24 @@ media_thumbnail, icon_sliders, in_chat_controls, toggle, verb_slot %}
     </div>
   </div>
 
-  <div x-show="expanded" x-cloak x-transition.opacity.duration.200ms class="arranger-expand">
+  <div x-show="expanded" x-cloak x-transition.opacity.duration.200ms class="arranger-expand well">
     {% if block.block_type == 'text' %}
-    <div class="arranger-body">
-      <div class="arranger-select">{{ role_select(block, 'role-' ~ block.id, role_onchange) }}</div>
-      <div class="arranger-preview flex flex-col gap-1">
-        {{ block_preview(block.content, 'content', 'Empty — click to edit') }}
-        {% if block.role == 'assistant' %}
-        {{ block_preview(block.reasoning, 'reasoning', 'No reasoning — click to add', 'reasoning-preview', 'reasoning') }}
-        {% endif %}
-      </div>
+    {% if block.role == 'assistant' %}
+    <div class="arranger-tabs" role="tablist">
+      <button type="button" class="tab" role="tab" :class="{'active': part === 'content'}" @click="part = 'content'">Message</button>
+      <button type="button" class="tab" role="tab" :class="{'active': part === 'reasoning'}" @click="part = 'reasoning'">Reasoning</button>
     </div>
-
-    <!-- In-Chat Injection Controls -->
-    {{ in_chat_controls(block) }}
+    {{ block_editor_preview(block.content, 'content', 'Empty — click to edit', "part === 'content'") }}
+    {{ block_editor_preview(block.reasoning, 'reasoning', 'No reasoning — click to add', "part === 'reasoning'", true) }}
+    {% else %}
+    {{ block_editor_preview(block.content, 'content', 'Empty — click to edit') }}
+    {% endif %}
+    {{ block_media(block) }}
+    <div class="arranger-controls">
+      {{ in_chat_controls(block) }}
+      {{ in_chat_depth(block) }}
+      <div class="arranger-select">{{ role_select(block, 'role-' ~ block.id, role_onchange) }}</div>
+    </div>
 
     {% elif block.block_type == 'char_blocks' %}
     <div class="arranger-body">
@@ -96,66 +126,50 @@ media_thumbnail, icon_sliders, in_chat_controls, toggle, verb_slot %}
     </div>
 
     {% elif block.block_type == 'summary' %}
-    <div class="arranger-body">
+    <div class="arranger-note flex flex-col gap-1">
+      <span class="note">Injected only in chats that have been summarized. Edit to place
+      <code>{{ '{{summary}}' }}</code>, <code>{{ '{{summary_messages}}' }}</code> and
+      <code>{{ '{{summary_media}}' }}</code>.</span>
+      {{ block_editor_preview(block.content, 'content', 'Empty — click to edit') }}
+    </div>
+    <div class="arranger-controls">
       <div class="arranger-select">{{ role_select(block, 'role-' ~ block.id, role_onchange) }}</div>
-      <div class="arranger-note arranger-preview flex flex-col gap-1">
-        <span class="note">Injected only in chats that have been summarized. Edit to place
-        <code>{{ '{{summary}}' }}</code>, <code>{{ '{{summary_messages}}' }}</code> and
-        <code>{{ '{{summary_media}}' }}</code>.</span>
-        {{ block_preview(block.content, 'content', 'Empty — click to edit') }}
-        <button
-          type="button"
-          class="btn sm self-start"
-          onclick="openSummarySettings()"
-        >
-          {{ icon_sliders(14) }} Summary settings
-        </button>
-      </div>
+      <button
+        type="button"
+        class="btn sm"
+        onclick="openSummarySettings()"
+      >
+        {{ icon_sliders(14) }} Summary settings
+      </button>
     </div>
 
     {% else %}
+    {% if block.block_type == 'chat_history' %}
     <div class="arranger-body">
-      {% if block.block_type != 'chat_history' %}
-      <div class="arranger-select">{{ role_select(block, 'role-' ~ block.id, role_onchange) }}</div>
-      {% endif %}
       <div class="arranger-note flex flex-col gap-1">
-        {% if block.block_type in block_notes %}
-        {% set note_text, media_key = block_notes[block.block_type] %}
-        <span class="note">{{ note_text }}</span>
-        {% if media_key and counts and counts[media_key] > 0 %}
-        <span class="row-meta">attachments {{ counts[media_key] }}</span>
-        {% endif %}
-        {% endif %}
+        <span class="note">{{ block_notes.chat_history[0] }}</span>
       </div>
     </div>
-
-    {% if block.block_type != 'chat_history' %}
-    <!-- In-Chat Injection Controls -->
-    {{ in_chat_controls(block) }}
-    {% endif %} {% endif %}
-
-    <!-- Media attachments -->
-    {% if block.block_type not in ['chat_history', 'char_blocks', 'char_description',
-    'char_personality', 'user_persona', 'summary'] %}
-    <div class="arranger-media">
-      {% for img in block.images %} {{ media_thumbnail(img, "deleteBlockMedia", '') }} {% endfor %}
-
-      <label
-        class="key lg create"
-        title="Add image or audio"
-      >
-        {{ icon_plus(18) }}
-        <input
-          type="file"
-          accept="image/*,audio/*"
-          class="hidden"
-          onchange="uploadBlockMedia(this)"
-        />
-      </label>
-      {% if not block.images %}
-      <span class="note block-media-placeholder">Add reference image or audio</span>
+    {% else %}
+    <div class="arranger-note flex flex-col gap-1">
+      {% if block.block_type in block_notes %}
+      {% set note_text, media_key = block_notes[block.block_type] %}
+      <span class="note">{{ note_text }}</span>
+      {% if media_key and counts and counts[media_key] > 0 %}
+      <span class="row-meta">attachments {{ counts[media_key] }}</span>
+      {% endif %}
       {% endif %}
     </div>
+    <div class="arranger-controls">
+      {{ in_chat_controls(block) }}
+      {{ in_chat_depth(block) }}
+      {% set has_media = block.block_type not in ['char_description', 'char_personality', 'user_persona'] %}
+      {% if has_media %}
+      {{ block_media(block) }}
+      {% endif %}
+      <div class="arranger-select">{{ role_select(block, 'role-' ~ block.id, role_onchange) }}</div>
+    </div>
+    {% endif %}
     {% endif %}
   </div>
 </div>

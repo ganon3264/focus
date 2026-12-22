@@ -87,6 +87,17 @@ async def _apply_display_regex(db: aiosqlite.Connection, chat_id: str, messages:
         await apply_to_display_messages(messages, scripts)
 
 
+def _word_count(text) -> int:
+    return len((text or "").split())
+
+
+def _with_word_count(block: dict) -> dict:
+    words = _word_count(block.get("content"))
+    block["word_count"] = words
+    block["word_label"] = f"{words:,} {'word' if words == 1 else 'words'}"
+    return block
+
+
 async def _chat_context(db: aiosqlite.Connection, chat_id: str):
     chat: dict = {}
     char = None
@@ -737,7 +748,7 @@ async def prompt_arranger_partial(
 ):
     blocks = await crud.get_preset_blocks(db, preset_id)
     counts = await crud.get_counts(db, character_id or None, persona_id or None)
-    regular_blocks = [b for b in blocks if b["block_type"] != "variable"]
+    regular_blocks = [_with_word_count(dict(b)) for b in blocks if b["block_type"] != "variable"]
     return templates.TemplateResponse(
         request,
         "presets/prompt-arranger.html",
@@ -762,6 +773,7 @@ async def prompt_arranger_block_partial(
     block = next((b for b in blocks if b["id"] == block_id), None)
     if not block:
         raise HTTPException(404, "Block not found")
+    block = _with_word_count(dict(block))
 
     counts = await crud.get_counts(db, character_id or None, persona_id or None)
 

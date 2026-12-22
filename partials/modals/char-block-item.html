@@ -46,7 +46,7 @@
     </div>
   </div>
 
-  <div x-show="expanded" x-cloak x-transition.opacity.duration.200ms class="arranger-expand">
+  <div x-show="expanded" x-cloak x-transition.opacity.duration.200ms class="arranger-expand well">
     <div class="arranger-body">
       <div class="arranger-select">
         {{ role_select(block, 'char-block-role-' ~ block.id, 'actionSetCharBlockRole(this)') }}
@@ -65,23 +65,20 @@
       </div>
     </div>
 
-    <div class="arranger-media">
+    <div class="well media-row">
       {% for img in block.images %}
       {{ media_thumbnail(img, 'actionDeleteCharBlockMedia') }}
       {% endfor %}
-      <label class="key lg create" title="Add image or audio" data-ui="char-block-media-btn">
+      <label class="key lg create block-media-btn" title="Add image or audio" data-ui="char-block-media-btn">
         {{ icon_plus(18) }}
         <input
           type="file"
           accept="image/*,audio/*"
-          class="hidden"
+          class="hidden block-media-input"
           data-ui="char-block-media-input"
           data-action="actionUploadCharBlockMedia"
         />
       </label>
-      {% if not block.images %}
-      <span class="note block-media-placeholder" data-ui="char-block-media-placeholder">Add reference image or audio</span>
-      {% endif %}
     </div>
   </div>
 </div>

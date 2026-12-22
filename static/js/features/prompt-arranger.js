@@ -93,6 +93,25 @@
     });
   }
 
+  function formatCount(n) {
+    n = Number(n) || 0;
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function updateArrangerReadout(scope) {
+    scope = scope || document.getElementById('modal-arranger') || document;
+    if (!scope.querySelectorAll) return;
+    var items = scope.querySelectorAll('[data-ui="arranger-item"]');
+    var words = 0;
+    for (var i = 0; i < items.length; i++) {
+      words += parseInt(items[i].dataset.blockWords || '0', 10) || 0;
+    }
+    var count = scope.querySelector('[data-ui="arranger-count"]');
+    if (count) count.textContent = items.length;
+    var wordEl = scope.querySelector('[data-ui="arranger-words"]');
+    if (wordEl) wordEl.textContent = formatCount(words);
+  }
+
   function initArranger(root) {
     if (!root) return;
     var lists = [];
@@ -101,23 +120,21 @@
       lists = lists.concat(Array.prototype.slice.call(root.querySelectorAll('[data-ui="arranger-list"]')));
     }
     lists.forEach(initArrangerSortable);
-    if (root.id === 'arranger-content' || root.id === 'arranger-modal-body') {
-      var scope = root.id === 'arranger-modal-body' ? root : document.getElementById('modal-arranger');
-      var label = scope && scope.querySelector ? scope.querySelector('[data-ui="arranger-count"]') : null;
-      if (label) label.textContent = root.querySelectorAll('[data-ui="arranger-item"]').length;
-    }
+    updateArrangerReadout(root.id === 'arranger-modal-body' ? root : null);
   }
 
   function afterSwap(e) {
     var detail = (e && e.detail) || {};
     var target = detail.target || detail.elt || (e && e.target);
-    if (!target || !target.id) return;
+    if (!target) return;
     if (
       target.id === 'arranger-content' ||
       target.id === 'arranger-modal-body' ||
       (target.querySelector && target.querySelector('[data-ui="arranger-list"]'))
     ) {
       initArranger(target);
+    } else if (target.matches && target.matches('[data-ui="arranger-item"]')) {
+      updateArrangerReadout();
     }
   }
 

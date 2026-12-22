@@ -4,6 +4,10 @@
       <span>Blocks</span>
       <span class="row-value" data-ui="arranger-count">{{ 0 if (arranger_lazy and preset) else (preset_blocks | default([])) | length }}</span>
       {{ hint_tooltip('Arrange the blocks that make up your preset. Sentinel blocks fill from the active character or persona.') }}
+      <div class="rail-actions flush">
+        <span class="row-label">words</span>
+        <span class="row-value" data-ui="arranger-words">0</span>
+      </div>
     </div>
   </div>
 

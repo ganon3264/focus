@@ -679,10 +679,6 @@
   overflow-y: auto;
 }
 
-.media-row > .block-media-placeholder {
-  grid-column: 1 / -1;
-}
-
 /* ── Columns inside a lane ───────────────────────────────────────────────
    Samplers, the Advanced tabs and the regex lists all stack groups
    in one column. The column owns the gap; a rail inside it keeps its line but
@@ -955,6 +951,21 @@
   flex: none;
 }
 
+.arranger-words {
+  min-width: calc(var(--u) * 16);
+  justify-content: flex-end;
+}
+
+.arranger-actions > .key.danger {
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+
+.arranger-header:hover .arranger-actions > .key.danger,
+.arranger-actions > .key.danger:focus-visible {
+  opacity: 1;
+}
+
 /* The expanded body is one column: every child starts under the block's title
    (20 from the item edge, i.e. past the grip and caret) and ends on the row's
    content edge (8), on one gap. Nothing inside adds its own margin — that is
@@ -963,7 +974,96 @@
   display: flex;
   flex-direction: column;
   gap: var(--gutter);
-  padding: var(--gutter) var(--gutter) var(--gutter) calc(var(--u) * 5);
+  margin: 0 var(--gutter) var(--gutter);
+  padding: var(--inset);
+}
+
+.arranger-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--u);
+}
+
+.arranger-editor {
+  display: block;
+  height: calc(var(--u) * 32);
+  overflow-y: auto;
+  padding: var(--gutter);
+  font-family: var(--font-mono-ui);
+  font-size: 12px;
+  line-height: calc(var(--u) * 5);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.arranger-editor:empty {
+  display: none;
+}
+
+.arranger-editor:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 var(--hair-w) var(--accent),
+    var(--mat-inset);
+}
+
+.arranger-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gutter);
+  min-width: 0;
+}
+
+.arranger-controls > .arranger-select {
+  flex: 0 0 calc(var(--u) * 30);
+  min-width: 0;
+  margin-left: auto;
+}
+
+.arranger-controls > .arranger-inchat {
+  flex: none;
+}
+
+.arranger-inchat > .row-title {
+  flex: none;
+}
+
+.arranger-controls > .arranger-depth {
+  flex: none;
+}
+
+.arranger-depth .field.sm.num {
+  width: calc(var(--u) * 12);
+}
+
+.arranger-depth.disabled {
+  opacity: 0.45;
+}
+
+.arranger-note:empty {
+  display: none;
+}
+
+.arranger-expand .media-row {
+  --thumb-size: calc(var(--u) * 8);
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--u);
+  padding: var(--u);
+  width: fit-content;
+  max-width: 100%;
+  max-height: calc(var(--u) * 28);
+  overflow-y: auto;
+}
+
+.arranger-expand .media-row.arranger-media-row {
+  align-items: center;
+  width: 100%;
+  padding: var(--gutter);
 }
 
 .arranger-body {
@@ -974,16 +1074,6 @@
 
 .arranger-note {
   min-width: 0;
-}
-
-.arranger-media {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--gutter);
-  /* A block's media is a tray inside an expanded row, not a gallery: thumbs and
-     the add tile share one 32px slot. */
-  --thumb-size: calc(var(--u) * 8);
 }
 
 /* A row whose last verb is absent reserves its slot, so the verbs that are
@@ -1013,8 +1103,13 @@
   padding-inline: var(--u);
 }
 
-.arranger-select {
+.arranger-body > .arranger-select {
   flex: 0 0 calc(var(--u) * 30);
+  min-width: 0;
+}
+
+.arranger-body > .arranger-preview {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
