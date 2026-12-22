@@ -92,9 +92,11 @@ def _word_count(text) -> int:
 
 
 def _with_word_count(block: dict) -> dict:
+    if block.get("block_type") != "text":
+        return block
     words = _word_count(block.get("content"))
     block["word_count"] = words
-    block["word_label"] = f"{words:,} {'word' if words == 1 else 'words'}"
+    block["word_label"] = f"{words:,} {'word' if words == 1 else 'words'}" if words else ""
     return block
 
 
@@ -291,6 +293,7 @@ async def chat_redirect(request: Request, character_id: str = Query(None), db: a
     preset_blocks = preset["blocks"] if preset else []
 
     _, regular_blocks, var_groups = partition_blocks(preset_blocks)
+    regular_blocks = [_with_word_count(b) for b in regular_blocks]
 
     has_chars = await crud.has_characters(db)
     active_provider = await crud.get_active_provider(db)
@@ -345,6 +348,7 @@ async def chat_page(request: Request, chat_id: str, db: aiosqlite.Connection = D
     preset_blocks = preset["blocks"] if preset else []
 
     _, regular_blocks, var_groups = partition_blocks(preset_blocks)
+    regular_blocks = [_with_word_count(b) for b in regular_blocks]
 
     _resolve_macros_for_display(messages, char, persona, preset_blocks, chat.get("created_at"))
     await _apply_display_regex(db, chat_id, messages)
@@ -627,6 +631,7 @@ async def selection_state_partial(
     preset = await crud.get_preset(db, preset_id) if preset_id else None
     blocks = preset["blocks"] if preset else []
     _, regular_blocks, var_groups = partition_blocks(blocks)
+    regular_blocks = [_with_word_count(b) for b in regular_blocks]
 
     character = None
     persona = None
@@ -748,7 +753,7 @@ async def prompt_arranger_partial(
 ):
     blocks = await crud.get_preset_blocks(db, preset_id)
     counts = await crud.get_counts(db, character_id or None, persona_id or None)
-    regular_blocks = [_with_word_count(dict(b)) for b in blocks if b["block_type"] != "variable"]
+    regular_blocks = [_with_word_count(b) for b in blocks if b["block_type"] != "variable"]
     return templates.TemplateResponse(
         request,
         "presets/prompt-arranger.html",
@@ -773,7 +778,7 @@ async def prompt_arranger_block_partial(
     block = next((b for b in blocks if b["id"] == block_id), None)
     if not block:
         raise HTTPException(404, "Block not found")
-    block = _with_word_count(dict(block))
+    block = _with_word_count(block)
 
     counts = await crud.get_counts(db, character_id or None, persona_id or None)
 

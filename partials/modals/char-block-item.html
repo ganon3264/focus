@@ -2,7 +2,7 @@
    "Character Blocks" sentinel sits. The list follows the prompt arranger's
    anatomy (grip drags, title group expands, trailing keys toggle/delete), and
    every edit saves immediately — this modal has no Save verb by design. #}
-{% from "macros.html" import role_select, icon_plus, icon_close, expand_key, media_thumbnail, toggle %}
+{% from "macros.html" import role_select, icon_close, expand_key, media_tray, toggle %}
 <div
   class="arranger-item{% if not block.enabled %} disabled{% endif %}"
   data-ui="char-block"
@@ -65,20 +65,8 @@
       </div>
     </div>
 
-    <div class="well media-row">
-      {% for img in block.images %}
-      {{ media_thumbnail(img, 'actionDeleteCharBlockMedia') }}
-      {% endfor %}
-      <label class="key lg create block-media-btn" title="Add image or audio" data-ui="char-block-media-btn">
-        {{ icon_plus(18) }}
-        <input
-          type="file"
-          accept="image/*,audio/*"
-          class="hidden block-media-input"
-          data-ui="char-block-media-input"
-          data-action="actionUploadCharBlockMedia"
-        />
-      </label>
-    </div>
+    {{ media_tray(block.images, 'actionDeleteCharBlockMedia',
+      'data-ui="char-block-media-input" data-action="actionUploadCharBlockMedia"',
+      'data-ui="char-block-media-btn"') }}
   </div>
 </div>

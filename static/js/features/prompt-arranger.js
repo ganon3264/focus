@@ -93,23 +93,19 @@
     });
   }
 
-  function formatCount(n) {
-    n = Number(n) || 0;
-    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  }
-
   function updateArrangerReadout(scope) {
     scope = scope || document.getElementById('modal-arranger') || document;
     if (!scope.querySelectorAll) return;
     var items = scope.querySelectorAll('[data-ui="arranger-item"]');
     var words = 0;
     for (var i = 0; i < items.length; i++) {
-      words += parseInt(items[i].dataset.blockWords || '0', 10) || 0;
+      if (items[i].dataset.blockType !== 'text') continue;
+      if (typeof window.countWords === 'function') words += window.countWords(items[i].dataset.blockContent || '');
     }
     var count = scope.querySelector('[data-ui="arranger-count"]');
     if (count) count.textContent = items.length;
     var wordEl = scope.querySelector('[data-ui="arranger-words"]');
-    if (wordEl) wordEl.textContent = formatCount(words);
+    if (wordEl) wordEl.textContent = words.toLocaleString();
   }
 
   function initArranger(root) {

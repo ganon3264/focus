@@ -127,6 +127,9 @@
   gap: var(--u);
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.modal-head-tabs > .tab-bar {
   margin-left: var(--gutter);
 }
 
@@ -957,31 +960,28 @@
 }
 
 .arranger-actions > .key.danger {
-  opacity: 0;
   transition: opacity var(--transition);
 }
 
-.arranger-header:hover .arranger-actions > .key.danger,
-.arranger-actions > .key.danger:focus-visible {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .arranger-actions > .key.danger {
+    opacity: 0;
+  }
+
+  .arranger-header:hover .arranger-actions > .key.danger,
+  .arranger-actions > .key.danger:focus-visible {
+    opacity: 1;
+  }
 }
 
-/* The expanded body is one column: every child starts under the block's title
-   (20 from the item edge, i.e. past the grip and caret) and ends on the row's
-   content edge (8), on one gap. Nothing inside adds its own margin — that is
-   what made the body a stack of different insets. */
+/* The expanded body is one column on the row gap: a recessed plate inset from
+   the item edges, whose children carry no margins of their own. */
 .arranger-expand {
   display: flex;
   flex-direction: column;
   gap: var(--gutter);
   margin: 0 var(--gutter) var(--gutter);
   padding: var(--inset);
-}
-
-.arranger-tabs {
-  display: flex;
-  align-items: center;
-  gap: var(--u);
 }
 
 .arranger-editor {
@@ -995,10 +995,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   cursor: pointer;
-}
-
-.arranger-editor:empty {
-  display: none;
 }
 
 .arranger-editor:focus-visible {
@@ -1042,28 +1038,17 @@
   opacity: 0.45;
 }
 
-.arranger-note:empty {
-  display: none;
-}
-
-.arranger-expand .media-row {
+/* Both arranger media trays (prompt blocks and custom character blocks) are a
+   compact strip of 32px cells rather than the entity editor's gallery. */
+.media-row.arranger-media-row {
   --thumb-size: calc(var(--u) * 8);
   display: flex;
-  flex: 0 1 auto;
   flex-wrap: wrap;
+  align-items: center;
   align-content: flex-start;
   gap: var(--u);
-  padding: var(--u);
-  width: fit-content;
-  max-width: 100%;
-  max-height: calc(var(--u) * 28);
-  overflow-y: auto;
-}
-
-.arranger-expand .media-row.arranger-media-row {
-  align-items: center;
   width: 100%;
-  padding: var(--gutter);
+  max-height: calc(var(--u) * 28);
 }
 
 .arranger-body {
@@ -1105,11 +1090,6 @@
 
 .arranger-body > .arranger-select {
   flex: 0 0 calc(var(--u) * 30);
-  min-width: 0;
-}
-
-.arranger-body > .arranger-preview {
-  flex: 1 1 auto;
   min-width: 0;
 }
 

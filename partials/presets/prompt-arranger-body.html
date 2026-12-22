@@ -1,4 +1,5 @@
 {% from "macros.html" import hint_tooltip, icon_plus, empty_state %}
+{% set total_words = (preset_blocks | default([])) | selectattr('block_type', 'equalto', 'text') | sum(attribute='word_count') %}
   <div class="modal-band-head">
     <div class="rail">
       <span>Blocks</span>
@@ -6,7 +7,7 @@
       {{ hint_tooltip('Arrange the blocks that make up your preset. Sentinel blocks fill from the active character or persona.') }}
       <div class="rail-actions flush">
         <span class="row-label">words</span>
-        <span class="row-value" data-ui="arranger-words">0</span>
+        <span class="row-value" data-ui="arranger-words">{{ '{:,}'.format(total_words) }}</span>
       </div>
     </div>
   </div>

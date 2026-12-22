@@ -17,7 +17,7 @@ async def open_system(page, app):
 
 
 async def open_tab(page, label):
-    await page.locator("#modal-system .tab-bar").get_by_role("button", name=label, exact=True).click()
+    await page.locator("#modal-system .tab-bar").get_by_role("tab", name=label, exact=True).click()
 
 
 async def test_every_tab_loads_its_collection(page, app, world):

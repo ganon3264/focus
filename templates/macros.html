@@ -275,10 +275,10 @@
 </div>
 {% endmacro %}
 
-{% macro tab_bar(tabs) %}
-<div class="tab-bar">
+{% macro tab_bar(tabs, tab_var='tab') %}
+<div class="tab-bar" role="tablist">
   {% for tab_id, tab_label in tabs %}
-  <button type="button" class="tab" :class="{'active': tab === '{{ tab_id }}'}" @click="tab = '{{ tab_id }}'">{{ tab_label }}</button>
+  <button type="button" class="tab" role="tab" :class="{'active': {{ tab_var }} === '{{ tab_id }}'}" :aria-selected="{{ tab_var }} === '{{ tab_id }}' ? 'true' : 'false'" @click="{{ tab_var }} = '{{ tab_id }}'">{{ tab_label }}</button>
   {% endfor %}
 </div>
 {% endmacro %}
@@ -288,14 +288,11 @@
 {% endmacro %}
 
 {% macro in_chat_controls(block) %}
+{% set in_chat = block.injection_depth is not none %}
 <div class="row setting flat arranger-inchat">
   {{ row_label('In-Chat', hint='Inject this block into the conversation at a set position.') }}
-  {{ toggle('title="Toggle In-Chat Mode" data-curr-depth="' ~ (block.injection_depth if block.injection_depth is not none else '') ~ '" onclick="handleArrangerBlockUpdate(this, {injection_depth: this.dataset.currDepth ? null : 0})"', active=block.injection_depth is not none) }}
+  {{ toggle('title="Toggle In-Chat Mode" data-curr-depth="' ~ (block.injection_depth if in_chat else '') ~ '" onclick="handleArrangerBlockUpdate(this, {injection_depth: this.dataset.currDepth ? null : 0})"', active=in_chat) }}
 </div>
-{% endmacro %}
-
-{% macro in_chat_depth(block) %}
-{% set in_chat = block.injection_depth is not none %}
 <div class="field-row arranger-depth{{ '' if in_chat else ' disabled' }}">
   <label class="field-inline gap-1">
     <span class="field-label inline-flex items-center gap-1">Depth {{ hint_tooltip('Position from the latest message; 0 = newest.') }}</span>
@@ -597,6 +594,23 @@
   <img src="{{ asset_url(img.image_path) }}" alt="" class="media-thumb-img cursor-pointer" onclick="openLightbox(this.src)">
   {% endif %}
   <button type="button" aria-label="Delete media" class="key sm danger media-thumb-close" data-action="{{ action_name }}">{{ icon_close(14) }}</button>
+</div>
+{% endmacro %}
+
+{% macro media_tray(images, delete_action, upload_attrs='', add_attrs='') %}
+<div class="well media-row arranger-media-row">
+  {% for img in images %}
+  {{ media_thumbnail(img, delete_action) }}
+  {% endfor %}
+  <label class="key lg create" title="Add image or audio"{% if add_attrs %} {{ add_attrs | safe }}{% endif %}>
+    {{ icon_plus(18) }}
+    <input
+      type="file"
+      accept="image/*,audio/*"
+      class="hidden"
+      {% if upload_attrs %}{{ upload_attrs | safe }}{% endif %}
+    />
+  </label>
 </div>
 {% endmacro %}
 
