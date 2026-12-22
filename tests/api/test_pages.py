@@ -502,26 +502,6 @@ class TestModalPartials:
         assert "No saved keys yet." in resp.text
         assert "secret-row" not in resp.text
 
-    async def test_export_entities(self, client):
-        char = await create_character(client, "ExportMe")
-        await create_character(client, "KeepOut")
-        await create_persona(client, "ExportPersona")
-        preset = await create_preset(client, "ExportPreset")
-
-        resp = await client.get("/partials/export-entities?type=characters&filter=export")
-        assert resp.status_code == 200
-        assert char["id"] in resp.text
-        assert "KeepOut" not in resp.text
-
-        resp = await client.get("/partials/export-entities?type=personas&filter=")
-        assert "ExportPersona" in resp.text
-
-        resp = await client.get("/partials/export-entities?type=presets&filter=")
-        assert preset["id"] in resp.text
-
-        resp = await client.get("/partials/export-entities?type=bogus&filter=")
-        assert resp.status_code == 200
-
     async def test_character_card_partial(self, client):
         char = await create_character(
             client, "CardedChar", first_mes="Hello there", alternate_greetings=["Second", "Third"]

@@ -24,6 +24,17 @@ from focus.tools.external import ExternalToolConfig
 logger = logging.getLogger("focus.exchange")
 FOCUS_VERSION = "0.3.0"
 LEGACY_FORMAT_BOUNDARY = (0, 2, 0)
+PACK_ALLOWED_TABLES = {
+    "characters",
+    "personas",
+    "presets",
+    "themes",
+    "char_blocks",
+    "preset_blocks",
+    "block_images",
+    "regex_scripts",
+}
+PACK_ASSET_PREFIXES = ("characters/", "personas/", "presets/", "blocks/")
 
 
 def _version_tuple(version) -> tuple[int, ...]:
@@ -401,7 +412,7 @@ async def _query_table_all(db: aiosqlite.Connection, table: str) -> list[dict]:
         return [dict(r) for r in await cur.fetchall()]
 
 
-async def import_data(db: aiosqlite.Connection, zip_bytes: bytes) -> dict:
+async def import_data(db: aiosqlite.Connection, zip_bytes: bytes, *, require_pack: bool = False) -> dict:
     total_bytes = 0
     created: list[Path] = []
     tool_originals: dict[Path, bytes | None] = {}
@@ -455,19 +466,39 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes) -> dict:
     if manifest.get("app") != "focus":
         logger.warning("Importing archive from unknown app: %s", manifest.get("app"))
 
+    is_pack = manifest.get("kind") == "pack"
+    if require_pack and not is_pack:
+        raise ValueError("Not a share pack archive")
+    if is_pack:
+        extras = sorted(
+            t for t, rows in database.items() if rows and t not in PACK_ALLOWED_TABLES
+        )
+        if extras:
+            raise ValueError(f"Invalid share pack: unsupported tables {extras}")
+
     # Archives before 0.2.0 carried live ids and raw file paths, so import has
     # to re-id them. Newer archives are self-contained (ids, foreign keys and
     # asset paths were rewritten at export time) and are restored verbatim.
+    # Share packs always re-id so the same pack can be imported repeatedly.
     # Compare as version tuples: "0.10.0" must not count as older than "0.2.0".
     legacy = _version_tuple(manifest.get("version", "0.1.0")) < LEGACY_FORMAT_BOUNDARY
 
-    if legacy:
+    if legacy or is_pack:
         id_map = build_id_map(database)
         fk_columns = await collect_fk_columns(db, [t for t in INSERT_ORDER if t in database])
         remapped = remap_database(database, id_map, fk_columns)
     else:
         id_map = None
         remapped = database
+
+    if is_pack:
+        for table in ("characters", "personas"):
+            for row in remapped.get(table, []):
+                row["is_favorite"] = 0
+                row["group_name"] = ""
+                row["is_deleted"] = 0
+        for row in remapped.get("themes", []):
+            row["is_system"] = 0
 
     # Handle provider name collisions (bounded)
     async with db.execute("SELECT name FROM providers") as cur:
@@ -500,7 +531,11 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes) -> dict:
                     continue
                 if not is_safe_zip_entry(name):
                     raise ValueError(f"Unsafe path in archive: {name!r}")
-                if name.startswith("tools/"):
+                if is_pack:
+                    if not name.startswith(PACK_ASSET_PREFIXES):
+                        raise ValueError(f"Unsupported entry in share pack: {name!r}")
+                    dest = ASSETS_DIR / remap_path(name, id_map)
+                elif name.startswith("tools/"):
                     rel = Path(name).relative_to("tools")
                     dest = (TOOLS_DIR / rel).resolve()
                     if not dest.is_relative_to(tools_abs):
@@ -517,7 +552,7 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes) -> dict:
                         tool_originals[dest] = dest.read_bytes() if dest.exists() else None
                     dest.write_bytes(data)
                     continue
-                if legacy:
+                elif legacy:
                     if name.startswith("tool/"):
                         rel = Path(remap_path(name, id_map)).relative_to("tool")
                         dest = ASSETS_DIR / "tool" / rel
@@ -682,5 +717,15 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes) -> dict:
         "imported": counts,
         "total_entities": sum(counts.values()),
     }
+    if is_pack:
+        pack = manifest.get("pack") if isinstance(manifest.get("pack"), dict) else {}
+        pack_id = pack.get("id")
+        if id_map and isinstance(pack_id, str):
+            pack_id = id_map.get(pack_id, pack_id)
+        summary["primary"] = {
+            "type": pack.get("type"),
+            "id": pack_id,
+            "name": pack.get("name"),
+        }
     logger.info("Import complete: %s", summary)
     return summary

@@ -129,6 +129,7 @@ window.api = {
     return '/api/presets/' + id + '/duplicate';
   },
   presetImport: '/api/presets/import',
+  characterImport: '/api/characters/import',
 
   providerSecrets: '/api/providers/secrets',
   providerSecret: function (name) {
@@ -185,8 +186,10 @@ window.api = {
     return '/api/backups/' + id;
   },
 
-  export: '/api/export',
   import_: '/api/import',
+  shareInfo: '/api/share/info',
+  shareExport: '/api/share/export',
+  shareImport: '/api/share/import',
 
   partials: {
     messageList: function (chatId, ids) {
@@ -213,7 +216,6 @@ window.api = {
       return '/partials/prompt-arranger/' + presetId + '/block/' + blockId;
     },
     regexScripts: '/partials/regex-scripts',
-    exportEntities: '/partials/export-entities',
     chatList: '/partials/chat-list',
     chatSearch: '/partials/chat-search',
   },

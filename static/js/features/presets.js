@@ -166,24 +166,6 @@
 
   // ── Import ────────────────────────────────────────────────────────────────
   window.importPreset = function (e) {
-    e.preventDefault();
-    var form = e.target;
-    var file = form.querySelector('input[type="file"]').files[0];
-    if (!file) return;
-    var body = new FormData();
-    body.append('file', file);
-    hxFetch(api.presetImport, { method: 'POST', body: body })
-      .then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
-      })
-      .then(function (data) {
-        if (!data || !data.id) return;
-        window.applyPreset(data.id, data.name || null);
-        window.showSuccessToast('Preset imported');
-      })
-      .catch(function () {
-        window.showErrorToast('Import failed — is this a preset file?');
-      });
+    if (window.ShareManager) return window.ShareManager.importFiles(e, 'preset');
   };
 })();

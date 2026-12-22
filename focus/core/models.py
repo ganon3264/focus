@@ -211,3 +211,9 @@ class ExportRequest(BaseModel):
     chats: list[str] = Field(default_factory=list)
     include_providers: bool = False
     include_secrets: bool = False
+
+
+class ShareRequest(BaseModel):
+    entity_type: str
+    entity_id: str
+    include_theme: bool = True

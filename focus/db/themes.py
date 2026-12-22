@@ -135,10 +135,28 @@ DARK_SLOT_KEY = "dark_theme_id"
 LIGHT_SLOT_KEY = "light_theme_id"
 
 
+def builtin_theme_is_modified(theme: dict) -> bool:
+    if not theme.get("is_system"):
+        return False
+    canonical = next((t for t in BUILTIN_THEMES if t["id"] == theme.get("id")), None)
+    if canonical is None:
+        return True
+    if theme.get("name") != canonical["name"]:
+        return True
+    colors = theme.get("colors")
+    if colors is None:
+        try:
+            colors = json.loads(theme.get("colors_json") or "{}")
+        except (TypeError, ValueError):
+            return True
+    return colors != canonical["colors"]
+
+
 def _row_to_dict(row: aiosqlite.Row) -> dict:
     theme = dict(row)
     theme["colors"] = json.loads(theme.pop("colors_json") or "{}")
     theme["is_system"] = bool(theme["is_system"])
+    theme["is_modified"] = builtin_theme_is_modified(theme)
     return theme
 
 

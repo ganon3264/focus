@@ -843,37 +843,6 @@ async def personas_modal_partial(
     )
 
 
-@router.get("/partials/export-entities", response_class=HTMLResponse)
-async def export_entities_partial(
-    request: Request,
-    type: str = Query(...),
-    filter: str = Query(""),
-    db: aiosqlite.Connection = Depends(get_db),
-):
-    if type == "characters":
-        entities = await crud.get_characters(db)
-    elif type == "personas":
-        entities = await crud.get_personas(db)
-    elif type == "presets":
-        entities = await crud.get_presets(db)
-    else:
-        entities = []
-
-    f = filter.lower()
-    if f:
-        entities = [e for e in entities if f in (e.get("name") or "").lower()]
-
-    return templates.TemplateResponse(
-        request,
-        "modals/export-entities.html",
-        {
-            "request": request,
-            "entities": entities,
-            "etype": type,
-        },
-    )
-
-
 @router.get("/partials/character-card/{char_id}", response_class=HTMLResponse)
 async def character_card_partial(
     request: Request,

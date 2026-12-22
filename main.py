@@ -32,6 +32,7 @@ from focus.routers import (
     providers,
     regex_scripts,
     settings,
+    share,
     stream,
     themes,
     tools,
@@ -204,6 +205,7 @@ app.include_router(settings.router, prefix="/api/settings", tags=["settings"])
 app.include_router(themes.router, prefix="/api/themes", tags=["themes"])
 app.include_router(tools.router, prefix="/api", tags=["tools"])
 app.include_router(exchange.router, prefix="/api", tags=["import-export"])
+app.include_router(share.router, prefix="/api/share", tags=["share"])
 app.include_router(extensions.router, prefix="/api", tags=["extensions"])
 app.include_router(regex_scripts.router, prefix="/api", tags=["regex-scripts"])
 

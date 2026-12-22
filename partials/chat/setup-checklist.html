@@ -81,10 +81,10 @@
           {% if preset_ready %}
           <span class="tag active">Done</span>
           {% else %}
-          <form onsubmit="importPreset(event)">
-            <label class="key sm" title="Import a preset" aria-label="Import preset">
+          <form onsubmit="ShareManager.importFiles(event, 'preset')">
+            <label class="key sm" title="Import a preset or share pack" aria-label="Import preset">
               {{ icon_upload(14) }}
-              <input type="file" name="file" accept=".json" class="hidden" onchange="this.closest('form').requestSubmit()" />
+              <input type="file" name="file" accept=".json,.zip" class="hidden" onchange="this.closest('form').requestSubmit()" />
             </label>
           </form>
           <button type="button" class="btn sm create" onclick="actionOpenNewPreset()">Create</button>

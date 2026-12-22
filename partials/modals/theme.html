@@ -1,4 +1,4 @@
-{% from "macros.html" import icon_plus, icon_copy, icon_trash, hint_tooltip, modal_footer, verb_slot, empty_state %}
+{% from "macros.html" import icon_plus, icon_upload, icon_copy, icon_trash, icon_share, hint_tooltip, modal_footer, verb_slot, empty_state %}
 {% from "modal-shell.html" import modal_shell %} {% set theme_color_groups = [
 ('Surface', [ ('Background', '--bg'), ('Surface (Primary)', '--surface'), ('Surface (Secondary)', '--surface-2'),
 ('Surface (Tertiary)', '--surface-3'), ('Borders', '--border') ]), ('Ink & Accent', [ ('Text (Main)', '--text'), ('Text
@@ -17,6 +17,12 @@ content_style='height:min(76vh, 660px);', overlay_class='modal-bands-shell', z_i
       <span class="row-value" x-text="themes.length"></span>
       {{ hint_tooltip('Built-ins can be edited and reset; custom themes can also be deleted. <span class="note">Dark</span> and <span class="note">Light</span> are global slots; a character theme overrides both.') }}
       <div class="rail-actions flush">
+        <form onsubmit="ShareManager.importFiles(event, 'theme')">
+          <label class="key sm" title="Import a theme share pack" aria-label="Import theme">
+            {{ icon_upload(14) }}
+            <input type="file" name="file" accept=".zip" class="hidden" onchange="this.closest('form').requestSubmit()" />
+          </label>
+        </form>
         <button
           type="button"
           class="btn sm create"
@@ -59,6 +65,16 @@ content_style='height:min(76vh, 660px);', overlay_class='modal-bands-shell', z_i
                 title="Use as the light theme"
               >
                 Light
+              </button>
+              <button
+                type="button"
+                class="key sm"
+                x-show="!t.is_system || t.is_modified"
+                @click.stop="share(t.id)"
+                title="Share theme"
+                aria-label="Share theme"
+              >
+                {{ icon_share(14) }}
               </button>
               <button
                 type="button"

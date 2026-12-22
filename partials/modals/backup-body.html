@@ -1,4 +1,4 @@
-{% from "macros.html" import icon_plus, icon_database, icon_upload, hint_tooltip, custom_select %}
+{% from "macros.html" import icon_plus, icon_upload, hint_tooltip, custom_select %}
 {% set purge_options = [
   {"value": "30", "label": "Older than 30 days"},
   {"value": "90", "label": "Older than 90 days"},
@@ -11,7 +11,7 @@
     <div class="rail">
       <span>Backups</span>
       <span class="row-value" data-ui="backup-count"></span>
-      {{ hint_tooltip('One archive of the database, uploads and tool configs, restored in one step. Export creates an archive from selected entities.') }}
+      {{ hint_tooltip('One archive of the database, uploads and tool configs, restored in one step.') }}
       <div class="rail-actions flush">
         <button
           type="button"
@@ -20,13 +20,6 @@
           data-action="BackupManager.create"
         >
           {{ icon_plus(size=12) }} Create
-        </button>
-        <button
-          type="button"
-          class="btn sm"
-          data-action="BackupManager.openExportModal"
-        >
-          {{ icon_database(size=12) }} Export
         </button>
         <button
           type="button"

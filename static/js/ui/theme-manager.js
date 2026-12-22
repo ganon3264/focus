@@ -374,6 +374,19 @@ window.themeModalState = function () {
       window.createTheme(name, Object.assign({}, t.colors));
     },
 
+    share: function (id) {
+      if (this.dirty && id === this.selectedId) {
+        if (window.showToast) {
+          window.showToast('Save or cancel your theme changes before sharing', {
+            type: 'error',
+            duration: 4000,
+          });
+        }
+        return;
+      }
+      if (window.ShareManager) window.ShareManager.open('theme', id);
+    },
+
     save: function () {
       var name = this.editName.trim();
       if (!name) {
@@ -446,6 +459,11 @@ window.openCharThemePicker = function () {
     idInput.value = value || '';
     labelEl.textContent = label;
     labelEl.classList.toggle('text-muted', !value);
+    var overlay = idInput.closest ? idInput.closest('[data-ui="modal-overlay"]') : null;
+    var modalId = overlay && overlay.id ? overlay.id : 'modal-edit-character';
+    if (window.ModalController && window.ModalController.refresh) {
+      window.ModalController.refresh(modalId);
+    }
   });
 };
 

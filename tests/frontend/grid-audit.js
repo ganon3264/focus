@@ -661,8 +661,7 @@ async function measureOffbeat(page) {
 
   for (const [name, id] of [
     ['confirm', 'global-confirm-modal'],
-    ['export', 'modal-export'],
-    ['entity-select', 'modal-entity-select'],
+    ['share', 'modal-share'],
     ['summary', 'modal-summary'],
     ['message-usage', 'modal-message-usage'],
     ['preset-name', 'modal-preset-name'],

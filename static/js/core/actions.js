@@ -88,28 +88,8 @@ window.actionOpenTextExpander = function (el) {
   openTextExpander(document.getElementById(el.dataset.targetId), el.dataset.expanderTitle);
 };
 
-window.actionCloseExportModal = function () {
-  closeModal("modal-export");
-};
-
-window.actionCloseEntitySelect = function () {
-  closeModal("modal-entity-select");
-};
-
-window.actionSetExportType = function (el) {
-  if (window.BackupManager) BackupManager.setExportType(el.dataset.etype, el.dataset.exportVal);
-};
-
-window.actionToggleExportFlag = function (el) {
-  if (window.BackupManager) BackupManager.toggleExportFlag(el.dataset.exportFlag);
-};
-
 window.actionImportBackupFile = function (el) {
   if (window.BackupManager) BackupManager.importFile(el);
-};
-
-window.actionFilterEntityList = function (el) {
-  if (window.BackupManager) BackupManager.filterExportEntities(BackupManager._entitySelectType, el.value);
 };
 
 /* Entity edit modal action adapters — bridge between data-action

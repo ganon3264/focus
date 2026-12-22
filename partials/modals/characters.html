@@ -10,13 +10,13 @@
       <span>Characters</span>
       <span class="row-value">{{ characters|length }}</span>
       <div class="rail-actions flush">
-        <form onsubmit="importCharModal(event)">
-          <label class="key sm" title="Import character cards" aria-label="Import characters">
+        <form onsubmit="ShareManager.importFiles(event, 'character')">
+          <label class="key sm" title="Import character cards or share packs" aria-label="Import characters">
             {{ icon_upload(14) }}
             <input
               type="file"
               name="files"
-              accept="image/png"
+              accept=".png,.json,.zip"
               class="hidden"
               multiple
               onchange="this.closest('form').requestSubmit()"

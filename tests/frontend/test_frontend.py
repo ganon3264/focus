@@ -450,12 +450,11 @@ TEMPLATES_THAT_RENDER = [
     ("modals/sampler.html", {}),
     ("modals/itemizer.html", {}),
     ("modals/confirm.html", {}),
-    ("modals/backup.html", {}),
+    ("modals/share.html", {}),
     ("modals/provider-create.html", {}),
     ("modals/text-expander.html", {}),
     ("modals/theme.html", {}),
     ("modals/option-picker.html", {}),
-    ("modals/export-entities.html", {"entities": []}),
     (
         "modals/regex-item.html",
         {
