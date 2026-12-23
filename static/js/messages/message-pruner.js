@@ -3,6 +3,18 @@
   var _pruned = new Map();
   var _pending = new Set();
   var _rafId = null;
+  var _observedList = null;
+  var _observer = null;
+
+  function observeList(ml) {
+    if (ml === _observedList) return;
+    _observedList = ml;
+    if (_observer) _observer.disconnect();
+    _observer = null;
+    if (!window.ResizeObserver) return;
+    _observer = new ResizeObserver(schedule);
+    _observer.observe(ml);
+  }
 
   function _getCC() {
     return document.querySelector('[data-ui="chat-center"]');
@@ -14,6 +26,7 @@
     var cc = _getCC();
     var ml = document.getElementById('message-list');
     if (!cc || !ml) return;
+    observeList(ml);
 
     var vh = cc.clientHeight;
     if (vh < 100) return;

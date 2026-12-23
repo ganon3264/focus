@@ -88,6 +88,14 @@ global.syncReasoningButtons = function () {};
 global.Generation = { streamingId: function () { return global._streamingMessageId || null; } };
 global.Map = Map;
 
+var roObservers = [];
+global.ResizeObserver = function (cb) {
+  this.cb = cb;
+  this.observe = function () {};
+  this.disconnect = function () {};
+  roObservers.push(this);
+};
+
 // Load identity module first — pruner routes all id translation through it.
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'messages', 'message-identity.js'), 'utf8'));
 
@@ -205,6 +213,21 @@ eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'messages'
   assert(!!hookedMsg && hookedMsg === restored, 'restore calls applyDeleteModeToNode on the node');
 
   delete global.applyDeleteModeToNode;
+})();
+
+// ── resizing the list re-restores messages without a scroll ──
+(function () {
+  addMsg('message-resize-test', 5000, 90);
+  window.pruneMessages();
+  var ph = ml.querySelector('[data-ui="message-placeholder"][data-msg-id="resize-test"]');
+  assert(!!ph, 'resize-test starts pruned');
+  // Folding a reasoning block shrinks the list and moves this row back into view.
+  ph.getBoundingClientRect = function () {
+    return { top: 100, bottom: 190, left: 0, right: 0, width: 400, height: 90 };
+  };
+  roObservers[roObservers.length - 1].cb();
+  assert(!ml.querySelector('[data-ui="message-placeholder"][data-msg-id="resize-test"]'),
+    'list resize restores in-view messages without a scroll');
 })();
 
 // ── Result ──
