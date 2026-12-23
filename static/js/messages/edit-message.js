@@ -89,6 +89,10 @@
 
   function syncCard(section, card) {
     section.classList.toggle('collapsed', !card.open);
+    var chip = card.querySelector('summary > .tool-chip');
+    if (chip) chip.classList.toggle('active', card.open);
+    var panel = card.querySelector('.msg-block-body');
+    if (panel) panel.classList.toggle('active', card.open);
     if (card.open) autoGrowEditTextareas(section);
   }
 
@@ -139,21 +143,30 @@
     section.dataset.kind = kind;
 
     var card = document.createElement('details');
-    card.className = 'disclosure msg-block-card';
+    card.className = 'msg-block-card';
     card.dataset.ui = 'edit-block-card';
     card.open = open;
 
     var summary = document.createElement('summary');
-    summary.innerHTML = '<span class="caret-mark" aria-hidden="true"></span>';
+    var chip = document.createElement('span');
+    chip.className = 'chip tool-chip';
+    chip.innerHTML = '<span class="tool-dot" aria-hidden="true"></span>';
     var label = document.createElement('span');
-    label.className = 'disclosure-title';
+    label.className = 'tool-chip-name';
+    label.dataset.ui = 'block-name';
     label.textContent = name;
-    summary.appendChild(label);
+    chip.appendChild(label);
 
     var count = document.createElement('span');
-    count.className = 'row-meta';
+    count.className = 'tool-chip-args';
     count.dataset.ui = 'block-count';
-    summary.appendChild(count);
+    chip.appendChild(count);
+    summary.appendChild(chip);
+
+    var rule = document.createElement('span');
+    rule.className = 'tool-strip-rule';
+    rule.setAttribute('aria-hidden', 'true');
+    summary.appendChild(rule);
 
     var expand = document.createElement('button');
     expand.type = 'button';
@@ -174,6 +187,9 @@
     summary.appendChild(expand);
     card.appendChild(summary);
 
+    var panel = document.createElement('div');
+    panel.className = 'disclosure inset tool-card msg-block-body';
+
     var body = document.createElement('div');
     body.className = 'disclosure-body';
     var ta = document.createElement('textarea');
@@ -182,21 +198,25 @@
     ta.id = 'edit-msg-ta-' + idx;
     ta.setAttribute('data-block-idx', idx);
     ta.value = content || '';
-    ta.addEventListener('input', function () {
-      autoGrowTextarea(ta);
-      var text = window.wordCountLabel(ta.value);
+    function setCount(text) {
       count.textContent = text;
       if (meta) meta.textContent = text;
+    }
+    ta.addEventListener('input', function () {
+      autoGrowTextarea(ta);
+      setCount(window.wordCountLabel(ta.value));
     });
-    count.textContent = window.wordCountLabel(ta.value);
+    setCount(window.wordCountLabel(ta.value));
     body.appendChild(ta);
-    card.appendChild(body);
+    panel.appendChild(body);
+    card.appendChild(panel);
 
     card.addEventListener('toggle', function () {
       syncCard(section, card);
     });
 
     section.appendChild(card);
+    syncCard(section, card);
     section.addEventListener('focusin', function () {
       setActiveSequence(idx);
     });
@@ -216,8 +236,6 @@
     if (typeof block.scrollIntoView === 'function') {
       block.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-    block.classList.add('flash');
-    setTimeout(function () { block.classList.remove('flash'); }, 500);
   };
 
   function setEditFilter(filter) {

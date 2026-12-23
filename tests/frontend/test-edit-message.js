@@ -150,7 +150,7 @@ function openEditor(payload) {
 function blocks() { return blocksContainer.children; }
 
 function railLabel(section) {
-  var title = section.querySelector('.disclosure-title');
+  var title = section.querySelector('[data-ui="block-name"]');
   return title ? title.textContent : null;
 }
 

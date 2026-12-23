@@ -502,7 +502,8 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
   margin: 0;
 }
 
-/* The head pins to the scrollport while its own body scrolls under it. */
+/* The head pins to the scrollport while its own body scrolls under it. Its
+   fill matches the card's own plate, so content never shows through. */
 .message .disclosure > summary,
 .message .tool-card-head,
 .msg-editor-main .disclosure > summary,
@@ -510,11 +511,6 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
   position: sticky;
   top: 0;
   z-index: 5;
-}
-
-/* Message heads match the card's own plate, so content never shows through. */
-.message .disclosure > summary,
-.message .tool-card-head {
   background-color: var(--mat-well);
   background-image: none;
 }

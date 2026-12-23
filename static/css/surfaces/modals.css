@@ -414,12 +414,13 @@
 }
 
 /* This lane is a scroll container, so it clips at its padding box. A focused
-   field paints its accent ring 1px outside itself, and the field is exactly the
-   lane's width — so the lane carries that 1px as padding and bleeds it back
-   through the margin, or the ring gets cut on both sides. On the right it
-   bleeds to the panel edge like a banded lane: the content stays on the modal
-   inset while the scrollbar gets the whole inset as clearance, so it never
-   crowds the rail verbs. */
+   field and an open card paint their edge 1px outside themselves — the field is
+   exactly the lane's width and the last card sits on its floor — so the lane
+   carries that 1px as block and left padding (the left bleeds back through the
+   margin, or the ring gets cut on both sides). On the right it bleeds to the
+   panel edge like a banded lane: the content stays on the modal inset while the
+   scrollbar gets the whole inset as clearance, so it never crowds the rail
+   verbs. */
 .msg-editor-main {
   display: flex;
   flex-direction: column;
@@ -427,8 +428,7 @@
   min-height: 0;
   margin-left: calc(-1 * var(--hair-w));
   margin-right: calc(-1 * var(--modal-pad));
-  padding-left: var(--hair-w);
-  padding-right: var(--modal-pad);
+  padding: var(--hair-w) var(--modal-pad) var(--hair-w) var(--hair-w);
   overflow-y: auto;
 }
 
@@ -452,10 +452,6 @@
   transition: box-shadow var(--transition);
 }
 
-.msg-block.flash {
-  box-shadow: inset calc(var(--hair-w) * 2) 0 0 var(--accent);
-}
-
 /* Only the fields share the height: a tool boundary is read-only cards. */
 .msg-block-tool {
   flex: none;
@@ -473,41 +469,77 @@
 
 /* In the message editor the lane is the only scroll plane: cards hug their
    content and expanded tool results flow into the lane instead of opening a
-   second scrollbar inside themselves. Every card is a .disclosure: the summary
-   carries the caret, name, readout and expand verb, and its own sheen stays put
-   whether the card is folded or open. */
+   second scrollbar inside themselves. An editable card's summary is just the
+   strip row: chip, hairline and expand key, with the chip pinned over the body
+   as the lane scrolls under it. */
 .msg-editor-main .msg-block {
   flex: none;
 }
 
-.msg-editor-main .disclosure > summary,
-.msg-editor-main .tool-card-head {
-  background-image: linear-gradient(var(--mat-hi), var(--mat-shade));
+.msg-block-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: var(--gutter);
 }
 
-.msg-editor-main .msg-block > .disclosure {
-  display: flex;
-  flex-direction: column;
-  flex: none;
-  min-height: 0;
+.msg-block-card::details-content {
+  display: contents;
 }
 
-.msg-editor-main .msg-block.collapsed > .disclosure > .disclosure-body {
+.msg-block-card[open] {
+  row-gap: var(--gutter);
+}
+
+.msg-block-card > summary {
+  display: contents;
+  list-style: none;
+}
+
+.msg-block-card > summary::-webkit-details-marker {
   display: none;
 }
 
-.msg-block-card > summary > .msg-block-expand {
-  margin-left: auto;
+.msg-block-card > summary > .tool-chip {
+  grid-column: 1;
+  grid-row: 1;
+  position: sticky;
+  top: 0;
+  z-index: 5;
 }
 
-.msg-editor-main .msg-block > .disclosure > .disclosure-body {
+.msg-block-card > summary > .tool-strip-rule {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.msg-block-card > summary > .msg-block-expand {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.msg-block-card > .msg-block-body {
+  display: none;
+  flex-direction: column;
+  flex: none;
+  min-height: 0;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  width: 100%;
+}
+
+.msg-block-card[open] > .msg-block-body {
+  display: flex;
+}
+
+.msg-block-card > .msg-block-body > .disclosure-body {
   display: flex;
   flex-direction: column;
   flex: none;
   min-height: 0;
 }
 
-.msg-editor-main .msg-block > .disclosure > .disclosure-body > .msg-block-text {
+.msg-block-card > .msg-block-body > .disclosure-body > .msg-block-text {
   flex: none;
   overflow-y: hidden;
   padding: 0;

@@ -246,7 +246,7 @@ async function measureTextModals(page) {
           .filter((f) => f.getBoundingClientRect().width > 0)
           .map(rect),
         sideRails: [...panel.querySelectorAll('.msg-editor-side .rail')].map(rect),
-        blockCards: [...panel.querySelectorAll('.msg-block .disclosure')].map(rect),
+        blockCards: [...panel.querySelectorAll('.msg-block .msg-block-card')].map(rect),
         seqItems: [...panel.querySelectorAll('.msg-seq-item')].map(rect),
         foot: foot ? rect(foot) : null,
         footButtons: foot ? [...foot.querySelectorAll('.btn')].map(rect) : [],
