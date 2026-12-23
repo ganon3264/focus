@@ -1,4 +1,4 @@
-{% from "macros.html" import icon_close, empty_state %}
+{% from "macros.html" import icon_trash, empty_state %}
 <div
   class="flex-1 overflow-y-auto scroll-fade min-h-0"
   data-ui="scroll-fade"
@@ -28,7 +28,7 @@
     onclick="event.preventDefault(); deleteChat(this)"
     aria-label="Delete chat"
   >
-    {{ icon_close(12) }}
+    {{ icon_trash(14) }}
   </button>
 </div>
 {% endfor %}
