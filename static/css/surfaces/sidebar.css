@@ -140,7 +140,8 @@
 }
 
 /* ── Chat rows ────────────────────────────────────────────────────────────
-   One line, one 32px pitch, an 80px readout column carrying date over persona.
+   One line, one 32px pitch, a readout column (up to 80px) carrying date over
+   persona. It shrinks to its content so the preview keeps the spare width.
    The delete key takes the readout's place under the pointer. */
 #chat-list .row {
   flex: none;
@@ -174,7 +175,8 @@
 }
 
 #chat-list .row-meta {
-  flex: 0 0 80px;
+  flex: 0 0 auto;
+  max-width: 80px;
   flex-direction: column;
   align-items: flex-end;
   gap: 0;
