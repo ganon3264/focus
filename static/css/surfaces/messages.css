@@ -499,14 +499,14 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
 /* Sub-panels are plates on the screen; their spacing is the column gap, so
    nothing here carries a margin. */
 .message .reasoning-block,
-.message .tool-calls-section,
-.message .tool-calls-stream {
+.message .tool-group {
   margin: 0;
 }
 
 /* The head pins to the scrollport while its own body scrolls under it. Its fill
    is opaque and matches the card's own plate, so content never shows through. */
-.message .disclosure > summary {
+.message .disclosure > summary,
+.message .tool-card-head {
   position: sticky;
   top: 0;
   z-index: 5;
@@ -553,6 +553,147 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
   pointer-events: auto;
   transform: translateY(var(--gutter));
 }
+
+/* ── Tool strip and cards ─────────────────────────────────────────────────
+   Calls fold into one inline strip of chips; an open card sits in the stack
+   beneath it, in call order, so closing the middle one leaves the rest in
+   place. The cards themselves are the disclosure primitive with a custom
+   header instead of a <details> summary. */
+.message .tool-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gutter);
+  min-width: 0;
+}
+
+.message .tool-card {
+  border-radius: 0;
+}
+
+.tool-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gutter);
+  min-width: 0;
+}
+
+.tool-chip {
+  gap: calc(var(--u) * 1.5);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.tool-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tool-chip-args {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--text-faint);
+}
+
+.tool-dot {
+  flex: none;
+  width: calc(var(--u) * 1.5);
+  height: calc(var(--u) * 1.5);
+  border-radius: 1px;
+  background-color: var(--accent);
+  box-shadow: inset 0 0 0 var(--hair-w) color-mix(in srgb, var(--accent), white 22%);
+}
+
+.tool-collapse-all {
+  flex: none;
+  gap: calc(var(--u) * 1.5);
+}
+
+.tool-collapse-all .tool-dot {
+  background-color: var(--danger);
+  box-shadow: inset 0 0 0 var(--hair-w) color-mix(in srgb, var(--danger), white 22%);
+}
+
+.tool-strip-rule {
+  flex: 1 1 calc(var(--u) * 6);
+  min-width: calc(var(--u) * 6);
+  height: var(--hair-w);
+  background-color: var(--hair);
+}
+
+.tool-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gutter);
+  min-width: 0;
+}
+
+.tool-cards {
+  display: none;
+  flex-direction: column;
+  gap: var(--gutter);
+}
+
+.tool-group.has-open .tool-cards {
+  display: flex;
+}
+
+.tool-card-head {
+  display: flex;
+  width: 100%;
+  cursor: pointer;
+  align-items: center;
+  gap: var(--gutter);
+  height: var(--control-h);
+  padding: 0 var(--gutter);
+  font-family: var(--font-mono-ui);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  box-shadow: inset 0 calc(-1 * var(--hair-w)) 0 var(--hair);
+}
+
+.tool-card-head:hover {
+  color: var(--text);
+  background-image: linear-gradient(var(--tint-2), var(--tint-2));
+}
+
+.tool-card-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: inherit;
+  font-size: inherit;
+  letter-spacing: inherit;
+  color: var(--text);
+}
+
+.tool-card.active .tool-card-title {
+  color: var(--accent);
+}
+
+.tool-card-args {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--text-faint);
+}
+
 
 .reasoning-content,
 .tool-result-body {

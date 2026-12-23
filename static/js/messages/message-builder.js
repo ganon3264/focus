@@ -123,10 +123,6 @@
     }
   };
 
-  window.buildToolCallsSection = function () {
-    return tpl('tpl-tool-calls-section');
-  };
-
   window.buildMessageShell = function (role) {
     var div = tpl(role === 'user' ? 'tpl-message-shell-user' : 'tpl-message-shell-assistant');
     if (!div) return null;
@@ -179,27 +175,34 @@
     return div;
   };
 
-  // One tool-call card for every path: streaming (call_id + result later),
-  // edit modal (read-only, result + image already known) and the server render
-  // (same macro). Fillable nodes are addressed by the hooks the markup already
-  // carries — no class selectors, no extra attributes.
-  window.buildToolCallCard = function (call) {
-    var card = tpl('tpl-tool-call');
-    if (!card) return null;
-
-    var nameEl = card.querySelector('[data-ui="tool-name"]');
+  function _fillToolMeta(root, call, nameHook, argsHook) {
+    var nameEl = root.querySelector(nameHook);
     if (nameEl) nameEl.textContent = call.name;
 
-    // The args node is its own hook: a plain `summary span` also matches the
-    // drawn caret, which then swallows the JSON and rotates it 45°.
-    var args = card.querySelector('[data-ui="tool-args"]');
-    var argStr = typeof call.arguments === 'string' ? call.arguments : JSON.stringify(call.arguments || {});
-    if (args) {
-      if (argStr && argStr !== '{}') args.textContent = argStr;
-      else args.remove();
+    var argsEl = root.querySelector(argsHook);
+    if (argsEl) {
+      var argStr = typeof call.arguments === 'string' ? call.arguments : JSON.stringify(call.arguments || {});
+      if (argStr && argStr !== '{}') argsEl.textContent = argStr;
+      else argsEl.remove();
     }
+  }
 
-    if (call.callId) card.setAttribute('data-call-id', call.callId);
+  window.buildToolChip = function (call, index) {
+    var chip = tpl('tpl-tool-chip');
+    if (!chip) return null;
+    chip.dataset.toolIndex = String(index);
+    _fillToolMeta(chip, call, '[data-ui="tool-chip-name"]', '[data-ui="tool-chip-args"]');
+    return chip;
+  };
+
+  window.buildToolCard = function (call, index) {
+    var card = tpl('tpl-tool-card');
+    if (!card) return null;
+    card.dataset.toolIndex = String(index);
+    _fillToolMeta(card, call, '[data-ui="tool-name"]', '[data-ui="tool-args"]');
+
+    var callId = call.callId || call.id;
+    if (callId) card.setAttribute('data-call-id', callId);
 
     var body = card.querySelector('[data-ui="tool-result-body"]');
     var img = body.querySelector('img');
@@ -213,14 +216,57 @@
     } else if (img) {
       img.remove();
     }
-
-    if (call.result == null) {
-      body.style.display = 'none';
-    } else {
-      body.querySelector('pre').textContent = call.result;
-    }
-
+    if (call.result != null) body.querySelector('pre').textContent = call.result;
     return card;
+  };
+
+  function _appendChipCard(group, chip, card) {
+    var strip = group.querySelector('[data-ui="tool-strip"]');
+    var cards = group.querySelector('[data-ui="tool-cards"]');
+    var rule = strip.querySelector('[data-ui="tool-strip-rule"]');
+    strip.insertBefore(chip, rule || null);
+    cards.appendChild(card);
+    if (window.ToolCards && window.ToolCards.sync) window.ToolCards.sync(group);
+    return { chip: chip, card: card };
+  }
+
+  function _nextToolIndex(group) {
+    var strip = group.querySelector('[data-ui="tool-strip"]');
+    return strip ? strip.querySelectorAll('[data-ui="tool-chip"]').length : 0;
+  }
+
+  window.buildToolGroup = function () {
+    return tpl('tpl-tool-group');
+  };
+
+  window.appendToolCallToGroup = function (group, call) {
+    var index = _nextToolIndex(group);
+    var chip = window.buildToolChip(call, index);
+    var card = window.buildToolCard(call, index);
+    if (!chip || !card) return null;
+    return _appendChipCard(group, chip, card);
+  };
+
+  window.appendToolReasoningToGroup = function (group, thinkId) {
+    var index = _nextToolIndex(group);
+    var chip = tpl('tpl-tool-reasoning-chip');
+    var card = tpl('tpl-tool-reasoning-card');
+    if (!chip || !card) return null;
+    chip.dataset.toolIndex = String(index);
+    card.dataset.toolIndex = String(index);
+    if (thinkId != null) card.setAttribute('data-think-id', String(thinkId));
+    var result = _appendChipCard(group, chip, card);
+    result.content = card.querySelector('[data-ui~="reasoning-content"]');
+    return result;
+  };
+
+  window.buildToolCallsGroup = function (calls) {
+    var group = window.buildToolGroup();
+    if (!group) return null;
+    for (var i = 0; i < (calls || []).length; i++) {
+      window.appendToolCallToGroup(group, calls[i]);
+    }
+    return group;
   };
 
   // Reasoning block used during streaming
@@ -267,44 +313,31 @@
       return buildReasoningBlock(index);
     },
     tool_calls: function (calls) {
-      var el = tpl('tpl-tool-calls-stream');
-      for (var ci = 0; ci < calls.length; ci++) {
-        el.appendChild(window.buildToolCallCard({
-          name: calls[ci].name,
-          arguments: calls[ci].arguments,
-          callId: calls[ci].id,
-        }));
-      }
-      return el;
+      return window.buildToolCallsGroup((calls || []).map(function (call) {
+        return { name: call.name, arguments: call.arguments, callId: call.id };
+      }));
     },
   };
 
-  window.updateToolCallCard = function (sectionEl, callId, result, isError, imageUrl) {
-    var card = sectionEl.querySelector('[data-call-id="' + callId + '"]');
+  window.updateToolCallCard = function (groupEl, callId, result, isError, imageUrl) {
+    var card = groupEl.querySelector('[data-call-id="' + callId + '"]');
     if (!card) return;
-    var label = card.querySelector('[data-ui="executing-label"]');
-    if (label) {
-      label.textContent = isError ? '(error)' : '(done)';
-      label.style.color = isError ? 'var(--danger)' : 'var(--accent)';
-    }
     var body = card.querySelector('[data-ui="tool-result-body"]');
-    if (body) {
-      body.style.display = 'block';
-      var pre = body.querySelector('pre');
-      if (pre) {
-        pre.textContent = isError ? '(error) ' + result : result;
-        pre.style.color = isError ? 'var(--danger)' : '';
+    if (!body) return;
+    var pre = body.querySelector('pre');
+    if (pre) {
+      pre.textContent = isError ? '(error) ' + result : result;
+      pre.style.color = isError ? 'var(--danger)' : '';
+    }
+    if (imageUrl) {
+      var img = body.querySelector('img');
+      if (!img) {
+        img = document.createElement('img');
+        img.alt = '';
+        body.appendChild(img);
       }
-      if (imageUrl) {
-        var img = body.querySelector('img');
-        if (!img) {
-          img = document.createElement('img');
-          img.alt = '';
-          body.appendChild(img);
-        }
-        img.src = imageUrl;
-        img.style.display = '';
-      }
+      img.src = imageUrl;
+      img.style.display = '';
     }
   };
 })();

@@ -2,7 +2,7 @@
   {% from "macros.html" import icon_edit, icon_refresh, icon_trash, icon_branch,
   icon_chevron_left, icon_chevron_right, icon_forward, icon_plug, icon_list, icon_star,
   icon_star_filled, icon_info, message_header, message_meta, message_content, reasoning_block,
-  attachment_row, attachment_preview, tool_calls_section %}
+  attachment_row, attachment_preview, tool_run %}
   <div class="delete-mode-checkbox hidden absolute -left-12 top-0" data-ui="delete-mode-checkbox">
     <input
       type="checkbox"
@@ -52,34 +52,42 @@
     {% call attachment_row() %}{% for att in message.attachments %}{{ attachment_preview(asset_url(att.file_path), att.mime_type) }}{% endfor %}{% endcall %}
     {% endif %}
     {% if message.get('segments') is not none %}
-    {% set ns = namespace(tool_rendered=false) %}
+    {% set ns = namespace(tool_rendered=false, pending=[]) %}
     {% for seg in message.segments %}
-    {% if seg.type == 'text' and seg.content.strip() %}
-    {{ message_content(seg.content) }}
-    {% elif seg.type == 'reasoning' %}
-    {% if seg.index > 0 %}
-    {{ reasoning_block(seg.index, seg.html | safe) }}
-    {% else %}
-    {{ reasoning_block(0, seg.html | safe, collapsible=False) }}
-    {% endif %}
-    {% elif seg.type == 'block' %}
-    {{ reasoning_block(seg.id, seg.html | safe, seg.title) }}
-    {% elif seg.type == 'tool_boundary' %}
+    {% if seg.type == 'tool_boundary' %}
     {% if seg.tool_calls %}
-    {{ tool_calls_section(seg.tool_calls) }}
+    {% set ns.pending = ns.pending + [seg] %}
     {% elif message.get('tool_calls') and not ns.tool_rendered %}
     {% set ns.tool_rendered = true %}
-    {{ tool_calls_section(message.get('tool_calls')) }}
+    {% set ns.pending = ns.pending + [{'type': 'tool_boundary', 'tool_calls': message.get('tool_calls')}] %}
+    {% endif %}
+    {% elif seg.type == 'reasoning' and seg.index > 0 %}
+    {% set ns.pending = ns.pending + [seg] %}
+    {% elif seg.type == 'text' and not seg.content.strip() %}
+    {% else %}
+    {% if ns.pending %}
+    {{ tool_run(ns.pending) }}
+    {% set ns.pending = [] %}
+    {% endif %}
+    {% if seg.type == 'text' %}
+    {{ message_content(seg.content) }}
+    {% elif seg.type == 'reasoning' %}
+    {{ reasoning_block(0, seg.html | safe, collapsible=False) }}
+    {% elif seg.type == 'block' %}
+    {{ reasoning_block(seg.id, seg.html | safe, seg.title) }}
     {% endif %}
     {% endif %}
     {% endfor %}
+    {% if ns.pending %}
+    {{ tool_run(ns.pending) }}
+    {% endif %}
     {% if not (message.segments | selectattr("type", "equalto", "text") | list) and message.get('reasoning') %}
     {{ message_content() }}
     {% endif %}
     {% else %}
     {{ message_content(message.content) }}
     {% if message.get('tool_calls') %}
-    {{ tool_calls_section(message.get('tool_calls')) }}
+    {{ tool_run([{'type': 'tool_boundary', 'tool_calls': message.get('tool_calls')}]) }}
     {% endif %}
     {% endif %}
   </div>

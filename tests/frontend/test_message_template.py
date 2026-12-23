@@ -197,3 +197,65 @@ def test_message_templates_fixture_is_current():
         "fixtures/message-templates.html is stale — regenerate it with "
         "FOCUS_UPDATE_FIXTURES=1 pytest tests/frontend/test_message_template.py"
     )
+
+
+TOOL_SEGMENTS = [
+    {"type": "reasoning", "index": 0, "html": "pre-answer"},
+    {"type": "text", "content": "before"},
+    {
+        "type": "tool_boundary",
+        "tool_calls": [{
+            "id": "c1", "function": {"name": "read_file", "arguments": '{"path":"a.txt"}'},
+            "result": "A", "image_data": None, "image_url": None,
+        }],
+    },
+    {"type": "reasoning", "index": 1, "html": "after first tool"},
+    {
+        "type": "tool_boundary",
+        "tool_calls": [{
+            "id": "c2", "function": {"name": "grep", "arguments": '{"pattern":"x"}'},
+            "result": "B", "image_data": None, "image_url": None,
+        }],
+    },
+    {"type": "text", "content": "after"},
+]
+
+
+def test_tool_runs_group_into_one_strip_and_card_stack():
+    html = _render_message({"segments": TOOL_SEGMENTS})
+    tree = parse_html(html)
+    body = tree.find(**{"data-ui": "message-body"})
+    groups = body.find_all(**{"data-ui": "tool-group"})
+    assert len(groups) == 1, "contiguous tool calls and post-tool reasoning share one group"
+    group = groups[0]
+
+    chips = group.find(**{"data-ui": "tool-strip"}).find_all(**{"data-ui": "tool-chip"})
+    assert [c.get("data-tool-index") for c in chips] == ["0", "1", "2"]
+    assert group.find(**{"data-ui": "tool-collapse-all"}).classes >= {"hidden"}
+
+    cards = group.find(**{"data-ui": "tool-cards"}).find_all(**{"data-ui": "tool-card"})
+    assert [c.get("data-tool-index") for c in cards] == ["0", "1", "2"]
+    assert all("hidden" in c.classes for c in cards), "cards start collapsed"
+    assert cards[0].get("data-call-id") == "c1"
+    assert cards[1].get("data-think-id") == "1"
+    assert cards[2].get("data-call-id") == "c2"
+    assert "A" in cards[0].content and "B" in cards[2].content
+
+    footer = group.find(**{"data-ui": "tool-footer"})
+    assert footer is not None and "hidden" in footer.classes, \
+        "the remaining-cards rail waits hidden until a card opens"
+
+    assert group.find(**{"data-ui": "message-content"}) is None, "prose stays outside the tool group"
+    assert tree.find(**{"data-ui": "reasoning-block", "data-think-id": "0"}), \
+        "pre-answer reasoning stays on its own and out of the strip"
+
+
+def test_reasoning_without_tools_stays_a_standalone_block():
+    html = _render_message({"segments": [
+        {"type": "text", "content": "hello"},
+        {"type": "reasoning", "index": 1, "html": "later thought"},
+    ]})
+    tree = parse_html(html)
+    assert tree.find(**{"data-ui": "tool-group"}) is None
+    block = tree.find(**{"data-ui": "reasoning-block", "data-think-id": "1"})
+    assert block is not None and block.tag == "details"

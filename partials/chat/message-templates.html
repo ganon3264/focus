@@ -7,7 +7,8 @@
    placeholder values below are inert (nothing inside a <template> is
    rendered, fetched, or parsed as markup by htmx). #}
 {% from "macros.html" import message_shell, message_content, reasoning_toggle_btn,
-  reasoning_block, attachment_row, attachment_preview, tool_call_card %}
+  reasoning_block, attachment_row, attachment_preview, tool_group, tool_chip,
+  tool_card, tool_reasoning_chip, tool_reasoning_card %}
 
 <template id="tpl-message-shell-assistant">{{ message_shell(meta=True, slots=True) }}</template>
 <template id="tpl-message-shell-user">{{ message_shell(meta=False, slots=True) }}</template>
@@ -16,9 +17,11 @@
 <template id="tpl-reasoning-toggle">{{ reasoning_toggle_btn(hidden=True) }}</template>
 <template id="tpl-reasoning-block">{{ reasoning_block(1) }}</template>
 <template id="tpl-reasoning-first">{{ reasoning_block(0, collapsible=False) }}</template>
-<template id="tpl-tool-call">{{ tool_call_card({'function': {'name': '@@name@@', 'arguments': '@@args@@'}, 'result': '', 'image_data': '', 'image_url': ''}) }}</template>
-<template id="tpl-tool-calls-stream"><div class="tool-calls-stream" data-ui="tool-calls-stream"></div></template>
-<template id="tpl-tool-calls-section"><div class="tool-calls-section" data-ui="tool-calls-section"></div></template>
+<template id="tpl-tool-group">{{ tool_group([]) }}</template>
+<template id="tpl-tool-chip">{{ tool_chip({'function': {'name': '@@name@@', 'arguments': '@@args@@'}}, 0) }}</template>
+<template id="tpl-tool-card">{{ tool_card({'function': {'name': '@@name@@', 'arguments': '@@args@@'}, 'result': '', 'image_data': '', 'image_url': ''}, 0) }}</template>
+<template id="tpl-tool-reasoning-chip">{{ tool_reasoning_chip(0) }}</template>
+<template id="tpl-tool-reasoning-card">{{ tool_reasoning_card('', 0, 0) }}</template>
 <template id="tpl-attachment-row">{% call attachment_row() %}{% endcall %}</template>
 <template id="tpl-attachment-image">{{ attachment_preview('', 'image/png') }}</template>
 <template id="tpl-attachment-audio">{{ attachment_preview('', 'audio/mpeg') }}</template>

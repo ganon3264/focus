@@ -1166,6 +1166,10 @@ textarea.field.sized {
   box-shadow: inset 0 0 0 var(--hair-w) var(--hair);
 }
 
+.disclosure.active {
+  box-shadow: 0 0 0 var(--hair-w) var(--edge);
+}
+
 .disclosure > summary {
   display: flex;
   align-items: center;

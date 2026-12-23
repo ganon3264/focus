@@ -108,17 +108,18 @@ global.createMediaThumbnail = function (opts) {
 // The tool blocks are rendered by the shared card builder; record what the
 // editor asks it for, and what it produces, instead of re-deriving the markup.
 var cardCalls = [];
-global.buildToolCallsSection = function () {
+global.buildToolGroup = function () {
   var el = doc.createElement('div');
   el.className = 'tool-calls';
   return el;
 };
-global.buildToolCallCard = function (call) {
+global.appendToolCallToGroup = function (group, call) {
   cardCalls.push(call);
   var el = doc.createElement('div');
   el.className = 'tool-call-card';
   el.textContent = call.name;
-  return el;
+  group.appendChild(el);
+  return { chip: null, card: el };
 };
 global.getSvgSprite = function () { return ''; };
 global.setupDropZone = null;

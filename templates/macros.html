@@ -719,25 +719,100 @@
 <div class="attachment-row">{{ caller() if caller is defined }}</div>
 {% endmacro %}
 
-{% macro tool_call_card(tc) %}
-<details class="disclosure inset tool-call">
-  <summary>
-    <span class="caret-mark reasoning-chevron" aria-hidden="true"></span>
-    <code class="disclosure-title" data-ui="tool-name">{{ tc.function.name }}</code>
-    {% if tc.function.arguments and tc.function.arguments != '{}' %}
-    <span class="disclosure-meta" data-ui="tool-args">{{ tc.function.arguments }}</span>
-    {% endif %}
-  </summary>
-  <div class="disclosure-body tool-result-body" data-ui="tool-result-body">
-    <pre>{{ tc.result or '' }}</pre>
-    {% set img = tc.image_data or tc.image_url %}
-    {% if img %}
-    <img src="{{ img }}" alt="" />
-    {% endif %}
-  </div>
-</details>
+{% macro tool_chip(tc, index) %}
+{% set args = tc.function.arguments if tc.function and tc.function.arguments and tc.function.arguments != '{}' else '' %}
+<button type="button" class="chip tool-chip" data-ui="tool-chip" data-action="actionToggleToolCard" data-tool-index="{{ index }}" aria-expanded="false">
+  <span class="tool-dot" aria-hidden="true"></span>
+  <span class="tool-chip-name" data-ui="tool-chip-name">{{ tc.function.name }}</span>
+  {% if args %}<span class="tool-chip-args" data-ui="tool-chip-args">{{ args }}</span>{% endif %}
+</button>
 {% endmacro %}
 
-{% macro tool_calls_section(calls) %}
-<div class="tool-calls-section" data-ui="tool-calls-section">{% for tc in calls %}{{ tool_call_card(tc) }}{% endfor %}</div>
+{% macro tool_reasoning_chip(index) %}
+<button type="button" class="chip tool-chip" data-ui="tool-chip" data-action="actionToggleToolCard" data-tool-index="{{ index }}" aria-expanded="false">
+  <span class="tool-dot" aria-hidden="true"></span>
+  <span class="tool-chip-name" data-ui="tool-chip-name">Reasoning</span>
+</button>
+{% endmacro %}
+
+{% macro tool_card(tc, index) %}
+{% set args = tc.function.arguments if tc.function and tc.function.arguments and tc.function.arguments != '{}' else '' %}
+<div class="disclosure inset tool-card hidden" data-ui="tool-card" data-tool-index="{{ index }}"{% if tc.get('id') %} data-call-id="{{ tc.get('id') }}"{% endif %}>
+  <button type="button" class="tool-card-head" data-ui="tool-card-head" data-action="actionCloseToolCard" aria-label="Close tool result">
+    <span class="tool-dot" aria-hidden="true"></span>
+    <code class="tool-card-title" data-ui="tool-name">{{ tc.function.name }}</code>
+    {% if args %}<span class="tool-card-args" data-ui="tool-args">{{ args }}</span>{% endif %}
+  </button>
+  <div class="disclosure-body tool-result-body" data-ui="tool-result-body">
+    <pre>{{ tc.get('result') or '' }}</pre>
+    {% set img = tc.get('image_data') or tc.get('image_url') %}
+    {% if img %}<img src="{{ img }}" alt="" />{% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+{% macro tool_reasoning_card(html, think_id, index) %}
+<div class="disclosure inset tool-card tool-reasoning hidden" data-ui="tool-card" data-tool-index="{{ index }}" data-think-id="{{ think_id }}">
+  <button type="button" class="tool-card-head" data-ui="tool-card-head" data-action="actionCloseToolCard" aria-label="Close reasoning">
+    <span class="tool-dot" aria-hidden="true"></span>
+    <span class="tool-card-title">Reasoning</span>
+  </button>
+  <div class="disclosure-body reasoning-content markdown-content" data-ui="reasoning-content markdown-content">{{ html }}</div>
+</div>
+{% endmacro %}
+
+{% macro tool_collapse_all_btn(extra_class='') %}
+<button type="button" class="chip danger tool-collapse-all{{ (' ' ~ extra_class) if extra_class else '' }}" data-ui="tool-collapse-all" data-action="actionCollapseToolCards" aria-label="Collapse all tool results">
+  <span class="tool-dot" aria-hidden="true"></span>
+  <span>Close all</span>
+</button>
+{% endmacro %}
+
+{% macro tool_group(items) %}
+<div class="tool-group" data-ui="tool-group">
+  <div class="tool-strip" data-ui="tool-strip">
+    {% set chip_ns = namespace(index=0) %}
+    {% for seg in items %}
+    {% if seg.type == 'tool_boundary' %}
+    {% for tc in seg.tool_calls %}
+    {{ tool_chip(tc, chip_ns.index) }}
+    {% set chip_ns.index = chip_ns.index + 1 %}
+    {% endfor %}
+    {% elif seg.type == 'reasoning' %}
+    {{ tool_reasoning_chip(chip_ns.index) }}
+    {% set chip_ns.index = chip_ns.index + 1 %}
+    {% endif %}
+    {% endfor %}
+    <span class="tool-strip-rule" data-ui="tool-strip-rule" aria-hidden="true"></span>
+    {{ tool_collapse_all_btn('hidden') }}
+  </div>
+  <div class="tool-cards" data-ui="tool-cards">
+    {% set card_ns = namespace(index=0) %}
+    {% for seg in items %}
+    {% if seg.type == 'tool_boundary' %}
+    {% for tc in seg.tool_calls %}
+    {{ tool_card(tc, card_ns.index) }}
+    {% set card_ns.index = card_ns.index + 1 %}
+    {% endfor %}
+    {% elif seg.type == 'reasoning' %}
+    {{ tool_reasoning_card(seg.html | safe, seg.index, card_ns.index) }}
+    {% set card_ns.index = card_ns.index + 1 %}
+    {% endif %}
+    {% endfor %}
+  </div>
+  <div class="tool-strip tool-footer hidden" data-ui="tool-footer">
+    <span class="tool-strip-rule" data-ui="tool-strip-rule" aria-hidden="true"></span>
+    {{ tool_collapse_all_btn() }}
+  </div>
+</div>
+{% endmacro %}
+
+{% macro tool_run(items) %}
+{% set ns = namespace(has_tool=false) %}
+{% for item in items %}{% if item.type == 'tool_boundary' %}{% set ns.has_tool = true %}{% endif %}{% endfor %}
+{% if ns.has_tool %}
+{{ tool_group(items) }}
+{% else %}
+{% for item in items %}{{ reasoning_block(item.index, item.html | safe) }}{% endfor %}
+{% endif %}
 {% endmacro %}

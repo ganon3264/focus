@@ -1,10 +1,6 @@
-// Unit tests for message-builder.js tool-call cards.
-//
-// The card is cloned from the server-rendered fixture (see
-// fixtures/message-templates.html) and filled by buildToolCallCard. The fill
-// hooks are data-ui attributes: `summary span` also matches the drawn caret,
-// so filling by tag would pour the JSON into the caret (which is rotated 45°)
-// and leave the `@@args@@` placeholder in the summary.
+// Unit tests for the message tool group: chips in one strip, cards stacked in
+// call order beneath it. The markup comes from the server-rendered fixture
+// (fixtures/message-templates.html); builders only clone and fill.
 
 var h = require('./helpers.js');
 var assert = h.assert, assertEqual = h.assertEqual;
@@ -23,78 +19,71 @@ h.installTemplates(doc, fs.readFileSync(path.join(__dirname, 'fixtures', 'messag
 
 eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'messages', 'message-builder.js'), 'utf8'));
 
-function build(call) {
-  var section = window.segmentBuilders.tool_calls([call]);
-  return { section: section, card: section.children[0] };
+function build(calls) {
+  var group = window.segmentBuilders.tool_calls(calls);
+  return {
+    group: group,
+    chips: group.querySelectorAll('[data-ui="tool-chip"]'),
+    cards: group.querySelectorAll('[data-ui="tool-card"]'),
+  };
 }
 
-// A call with arguments fills both hooks and leaves no placeholder behind.
 (function () {
-  var built = build({ id: 'call-1', name: 'read_file', arguments: '{"path":"README.md"}' });
-  var card = built.card;
-  assert(!!card, 'a card is built');
-  assertEqual(card.getAttribute('data-call-id'), 'call-1', 'the call id lands on the card');
+  var built = build([
+    { id: 'call-1', name: 'read_file', arguments: '{"path":"README.md"}' },
+    { name: 'list_dir', arguments: '{}' },
+  ]);
+  assert(built.group && built.group.dataset.ui === 'tool-group', 'a tool group is built');
+  assertEqual(built.chips.length, 2, 'one chip per call');
+  assertEqual(built.cards.length, 2, 'one card per call');
 
-  var nameEl = card.querySelector('[data-ui="tool-name"]');
-  assertEqual(nameEl.textContent, 'read_file', 'the name hook takes the tool name');
+  var chip = built.chips[0];
+  var card = built.cards[0];
+  assertEqual(chip.dataset.toolIndex, card.dataset.toolIndex, 'chip and card share an index');
+  assertEqual(chip.querySelector('[data-ui="tool-chip-name"]').textContent, 'read_file', 'chip takes the name');
+  assertEqual(chip.querySelector('[data-ui="tool-chip-args"]').textContent, '{"path":"README.md"}', 'chip takes the args');
+  assertEqual(card.querySelector('[data-ui="tool-name"]').textContent, 'read_file', 'card takes the name');
+  assertEqual(card.querySelector('[data-ui="tool-args"]').textContent, '{"path":"README.md"}', 'card takes the args');
+  assert(!card.classList.contains('has-open'), 'cards start folded away');
+  assert(card.classList.contains('hidden'), 'card body starts hidden');
 
-  var argsEl = card.querySelector('[data-ui="tool-args"]');
-  assertEqual(argsEl.textContent, '{"path":"README.md"}', 'the args hook takes the arguments');
-
-  var summary = card.querySelector('summary');
-  var caret = summary.children[0];
-  assert(!!caret && caret.classList.contains('caret-mark'), 'the drawn caret survives the fill');
-  assertEqual(caret.textContent, '', 'the caret never receives the arguments');
-
-  assert(summary.textContent.indexOf('@@') === -1, 'no template placeholder is left in the summary');
+  assert(chip.textContent.indexOf('@@') === -1, 'no template placeholder is left in the chip');
+  assert(card.textContent.indexOf('@@') === -1, 'no template placeholder is left in the card');
 })();
 
-// Empty arguments drop the meta span, not the caret.
 (function () {
-  var built = build({ id: 'call-2', name: 'list_dir', arguments: '{}' });
-  var card = built.card;
-  assertEqual(card.querySelector('[data-ui="tool-name"]').textContent, 'list_dir', 'the name still fills');
-  assert(card.querySelector('[data-ui="tool-args"]') === null, 'empty args remove the meta span');
-  var summary = card.querySelector('summary');
-  assert(!!summary.children[0] && summary.children[0].classList.contains('caret-mark'),
-    'the caret stays when there are no args');
+  var built = build([{ id: 'call-2', name: 'list_dir', arguments: '{}' }]);
+  assert(built.chips[0].querySelector('[data-ui="tool-chip-args"]') === null, 'empty args drop the chip args');
+  assert(built.cards[0].querySelector('[data-ui="tool-args"]') === null, 'empty args drop the card args');
 })();
 
-// Object arguments are stringified; the body stays closed until a result lands.
 (function () {
-  var built = build({ id: 'call-3', name: 'read_file', arguments: { path: 'a.txt' } });
-  var card = built.card;
-  assertEqual(card.querySelector('[data-ui="tool-args"]').textContent, '{"path":"a.txt"}', 'object args are stringified');
-
-  var body = card.querySelector('[data-ui="tool-result-body"]');
-  assertEqual(body.style.display, 'none', 'the result body is closed while executing');
-
-  assert(body.querySelector('img') === null, 'no image node until there is an image');
+  var built = build([{ id: 'call-3', name: 'read_file', arguments: { path: 'a.txt' } }]);
+  assertEqual(built.chips[0].querySelector('[data-ui="tool-chip-args"]').textContent, '{"path":"a.txt"}',
+    'object args are stringified in the chip');
+  assertEqual(built.cards[0].querySelector('[data-ui="tool-args"]').textContent, '{"path":"a.txt"}',
+    'object args are stringified in the card');
 })();
 
-// An image result grows the node on demand, both at build time and when it
-// arrives after the card is already on screen.
 (function () {
-  var built = window.buildToolCallCard({ name: 'read_image', arguments: '{}', image: '/img/a.png' });
-  var body = built.querySelector('[data-ui="tool-result-body"]');
-  assertEqual(body.querySelector('img').src, '/img/a.png', 'build-time image lands');
+  var built = build([{ id: 'call-4', name: 'read_file', arguments: '{"path":"a.txt"}' }]);
+  window.updateToolCallCard(built.group, 'call-4', 'hello', false, null);
+  var body = built.cards[0].querySelector('[data-ui="tool-result-body"]');
+  assertEqual(body.querySelector('pre').textContent, 'hello', 'the result lands in the card');
 
-  var late = build({ id: 'call-6', name: 'read_image', arguments: '{}' });
-  var lateBody = late.card.querySelector('[data-ui="tool-result-body"]');
-  assertEqual(lateBody.querySelector('img'), null, 'no image node yet');
-  window.updateToolCallCard(late.section, 'call-6', 'ok', false, '/img/b.png');
-  assertEqual(lateBody.querySelector('img').src, '/img/b.png', 'late image lands');
+  window.updateToolCallCard(built.group, 'call-4', 'oops', true, '/img/b.png');
+  assertEqual(body.querySelector('pre').textContent, '(error) oops', 'error results are marked');
+  assertEqual(body.querySelector('img').src, '/img/b.png', 'a late image lands');
 })();
 
-// A tool_result opens the body and fills the pre.
 (function () {
-  var built = build({ id: 'call-4', name: 'read_file', arguments: '{"path":"a.txt"}' });
-  var body = built.card.querySelector('[data-ui="tool-result-body"]');
-  assertEqual(body.style.display, 'none', 'the body is closed until the result arrives');
-
-  window.updateToolCallCard(built.section, 'call-4', 'hello', false, null);
-  assertEqual(body.style.display, 'block', 'the body opens for a result');
-  assertEqual(body.querySelector('pre').textContent, 'hello', 'the result lands in the pre');
+  var group = window.buildToolGroup();
+  var result = window.appendToolReasoningToGroup(group, 2);
+  assert(result && result.card, 'a reasoning card is appended to the group');
+  assertEqual(group.querySelectorAll('[data-ui="tool-chip"]').length, 1, 'reasoning gets a chip');
+  assertEqual(result.card.getAttribute('data-think-id'), '2', 'the card keeps its think id');
+  assert(result.card.querySelector('[data-ui~="reasoning-content"]') === result.content,
+    'the reasoning body hook is exposed for streaming');
 })();
 
 h.printSummary();

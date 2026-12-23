@@ -12,10 +12,17 @@
     return state.segments.length > 0 ? state.segments[state.segments.length - 1] : null;
   }
 
+  function _topLevelEl(seg) {
+    if (!seg) return null;
+    if (seg.group && seg.group.parentNode) return seg.group;
+    return seg.el;
+  }
+
   function _appendSegment(state, type, el) {
     var prev = _lastSegment(state);
-    if (prev && prev.el && prev.el.parentNode) {
-      prev.el.parentNode.insertBefore(el, prev.el.nextSibling);
+    var anchor = _topLevelEl(prev);
+    if (anchor && anchor.parentNode) {
+      anchor.parentNode.insertBefore(el, anchor.nextSibling);
     } else {
       var bodyEl = state.asstDiv.querySelector('[data-ui="message-body"]');
       if (bodyEl) bodyEl.appendChild(el);
@@ -30,6 +37,13 @@
     var el = createFn();
     _appendSegment(state, type, el);
     return state.segments[state.segments.length - 1];
+  }
+
+  function _currentToolGroup(state) {
+    var last = _lastSegment(state);
+    if (!last) return null;
+    if (last.type === 'tool_calls') return last.el;
+    return last.group || null;
   }
 
   // Mutable state container for one generation
@@ -205,20 +219,38 @@
   };
 
   HANDLERS.tool_calls = function (state, data) {
-    var el = window.segmentBuilders.tool_calls(data.calls);
-    _appendSegment(state, 'tool_calls', el);
+    var group = _currentToolGroup(state);
+    if (!group) {
+      group = window.segmentBuilders.tool_calls(data.calls);
+      _appendSegment(state, 'tool_calls', group);
+    } else {
+      for (var i = 0; i < data.calls.length; i++) {
+        window.appendToolCallToGroup(group, {
+          name: data.calls[i].name,
+          arguments: data.calls[i].arguments,
+          callId: data.calls[i].id,
+        });
+      }
+      state.segments.push({ type: 'tool_calls', el: group, group: group });
+      window.syncStreamingView(state.asstDiv);
+    }
+    var last = _lastSegment(state);
+    if (last) last.group = group;
   };
 
   HANDLERS.tool_result = function (state, data) {
-    var last = _lastSegment(state);
-    if (!last || last.type !== 'tool_calls') return;
-    window.updateToolCallCard(last.el, data.call_id, data.result, data.is_error, data.image_url);
+    var group = _currentToolGroup(state);
+    if (!group) return;
+    window.updateToolCallCard(group, data.call_id, data.result, data.is_error, data.image_url);
   };
 
   HANDLERS.reasoning = function (state, data) {
     var last = _lastSegment(state);
-    var fresh = !(last && last.type === 'reasoning');
-    var seg = _findOrCreateSegment(state, 'reasoning', function () {
+    var seg;
+    var fresh = false;
+    if (last && last.type === 'reasoning') {
+      seg = last;
+    } else {
       var rcCount = 0;
       for (var i = 0; i < state.segments.length; i++) {
         if (state.segments[i].type === 'reasoning') rcCount++;
@@ -228,8 +260,19 @@
       // with a unique index (1, 2, ...).
       var hasPrecedingContent = rcCount === 0 && state.segments.some(function (s) { return s.type !== 'reasoning'; });
       var idx = (rcCount === 0 && !hasPrecedingContent) ? 0 : rcCount + 1;
-      return window.segmentBuilders.reasoning(idx);
-    });
+      if (last && last.group) {
+        var built = window.appendToolReasoningToGroup(last.group, idx);
+        seg = { type: 'reasoning', el: built.card, group: last.group, headless: false, content: '' };
+        state.segments.push(seg);
+        window.syncStreamingView(state.asstDiv);
+      } else {
+        var el = window.segmentBuilders.reasoning(idx);
+        _appendSegment(state, 'reasoning', el);
+        seg = _lastSegment(state);
+        seg.headless = idx === 0;
+      }
+      fresh = true;
+    }
     seg.content = (seg.content || '') + (data.text || '');
     seg.dirty = true;
     scheduleFlush(state);
@@ -238,7 +281,7 @@
     // from then on the reader's own fold is theirs (it is not re-opened on the
     // next token). Only the headless first block has a header toggle to fold it
     // with, so a later block is left alone.
-    if (fresh && seg.el.tagName !== 'DETAILS' && window.reasoningOpensOnStream && window.reasoningOpensOnStream()) {
+    if (fresh && seg.headless && window.reasoningOpensOnStream && window.reasoningOpensOnStream()) {
       window.setReasoningOpen(state.asstDiv, true);
     }
   };

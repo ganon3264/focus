@@ -21,10 +21,8 @@
 
   window.clearStaleContent = function (asstDiv, continueText, continueReasoning) {
     if (!asstDiv) return;
-    var staleCalls = asstDiv.querySelectorAll('[data-ui="tool-calls-stream"]');
-    for (var si = 0; si < staleCalls.length; si++) staleCalls[si].remove();
-    var staleSections = asstDiv.querySelectorAll('[data-ui="tool-calls-section"]');
-    for (var si = 0; si < staleSections.length; si++) staleSections[si].remove();
+    var staleGroups = asstDiv.querySelectorAll('[data-ui="tool-group"]');
+    for (var si = 0; si < staleGroups.length; si++) staleGroups[si].remove();
 
     var staleBlocks = asstDiv.querySelectorAll('[data-ui="reasoning-block"]');
     for (var k = 0; k < staleBlocks.length; k++) staleBlocks[k].remove();

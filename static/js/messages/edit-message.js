@@ -63,15 +63,6 @@
     return blocks;
   }
 
-  function renderToolCallCard(tc) {
-    return window.buildToolCallCard({
-      name: tc.function.name,
-      arguments: tc.function.arguments,
-      result: String(tc.result || '').trim(),
-      image: tc.image_data || tc.image_url,
-    });
-  }
-
   var editBlocks = [];
   var editFilter = 'all';
 
@@ -274,12 +265,18 @@
       section.appendChild(sep);
       return section;
     }
-    var body = window.buildToolCallsSection();
+    var group = window.buildToolGroup();
     for (var c = 0; c < calls.length; c++) {
-      var card = renderToolCallCard(calls[c]);
-      if (card) body.appendChild(card);
+      var tc = calls[c];
+      window.appendToolCallToGroup(group, {
+        name: tc.function.name,
+        arguments: tc.function.arguments,
+        callId: tc.id,
+        result: String(tc.result || '').trim(),
+        image: tc.image_data || tc.image_url,
+      });
     }
-    section.appendChild(body);
+    section.appendChild(group);
     return section;
   }
 

@@ -79,24 +79,72 @@
 </div>
 
 </template>
-<template id="tpl-tool-call">
-<details class="disclosure inset tool-call">
-  <summary>
-    <span class="caret-mark reasoning-chevron" aria-hidden="true"></span>
-    <code class="disclosure-title" data-ui="tool-name">@@name@@</code>
+<template id="tpl-tool-group">
+<div class="tool-group" data-ui="tool-group">
+  <div class="tool-strip" data-ui="tool-strip">
     
-    <span class="disclosure-meta" data-ui="tool-args">@@args@@</span>
     
-  </summary>
+    <span class="tool-strip-rule" data-ui="tool-strip-rule" aria-hidden="true"></span>
+    
+<button type="button" class="chip danger tool-collapse-all hidden" data-ui="tool-collapse-all" data-action="actionCollapseToolCards" aria-label="Collapse all tool results">
+  <span class="tool-dot" aria-hidden="true"></span>
+  <span>Close all</span>
+</button>
+
+  </div>
+  <div class="tool-cards" data-ui="tool-cards">
+    
+    
+  </div>
+  <div class="tool-strip tool-footer hidden" data-ui="tool-footer">
+    <span class="tool-strip-rule" data-ui="tool-strip-rule" aria-hidden="true"></span>
+    
+<button type="button" class="chip danger tool-collapse-all" data-ui="tool-collapse-all" data-action="actionCollapseToolCards" aria-label="Collapse all tool results">
+  <span class="tool-dot" aria-hidden="true"></span>
+  <span>Close all</span>
+</button>
+
+  </div>
+</div>
+</template>
+<template id="tpl-tool-chip">
+
+<button type="button" class="chip tool-chip" data-ui="tool-chip" data-action="actionToggleToolCard" data-tool-index="0" aria-expanded="false">
+  <span class="tool-dot" aria-hidden="true"></span>
+  <span class="tool-chip-name" data-ui="tool-chip-name">@@name@@</span>
+  <span class="tool-chip-args" data-ui="tool-chip-args">@@args@@</span>
+</button>
+</template>
+<template id="tpl-tool-card">
+
+<div class="disclosure inset tool-card hidden" data-ui="tool-card" data-tool-index="0">
+  <button type="button" class="tool-card-head" data-ui="tool-card-head" data-action="actionCloseToolCard" aria-label="Close tool result">
+    <span class="tool-dot" aria-hidden="true"></span>
+    <code class="tool-card-title" data-ui="tool-name">@@name@@</code>
+    <span class="tool-card-args" data-ui="tool-args">@@args@@</span>
+  </button>
   <div class="disclosure-body tool-result-body" data-ui="tool-result-body">
     <pre></pre>
     
     
   </div>
-</details>
+</div>
 </template>
-<template id="tpl-tool-calls-stream"><div class="tool-calls-stream" data-ui="tool-calls-stream"></div></template>
-<template id="tpl-tool-calls-section"><div class="tool-calls-section" data-ui="tool-calls-section"></div></template>
+<template id="tpl-tool-reasoning-chip">
+<button type="button" class="chip tool-chip" data-ui="tool-chip" data-action="actionToggleToolCard" data-tool-index="0" aria-expanded="false">
+  <span class="tool-dot" aria-hidden="true"></span>
+  <span class="tool-chip-name" data-ui="tool-chip-name">Reasoning</span>
+</button>
+</template>
+<template id="tpl-tool-reasoning-card">
+<div class="disclosure inset tool-card tool-reasoning hidden" data-ui="tool-card" data-tool-index="0" data-think-id="0">
+  <button type="button" class="tool-card-head" data-ui="tool-card-head" data-action="actionCloseToolCard" aria-label="Close reasoning">
+    <span class="tool-dot" aria-hidden="true"></span>
+    <span class="tool-card-title">Reasoning</span>
+  </button>
+  <div class="disclosure-body reasoning-content markdown-content" data-ui="reasoning-content markdown-content"></div>
+</div>
+</template>
 <template id="tpl-attachment-row">
 <div class="attachment-row"></div>
 </template>

@@ -519,10 +519,15 @@
 }
 
 /* Tool blocks are stacks of cards: separate them by a gutter. */
-.msg-block-tool .tool-calls-section {
-  display: flex;
-  flex-direction: column;
+.msg-block-tool .tool-cards {
   gap: var(--gutter);
+}
+
+.msg-editor-main .tool-card-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background-image: linear-gradient(var(--mat-hi), var(--mat-shade));
 }
 
 /* ── Entity editor (character / persona) ──────────────────────────────────
