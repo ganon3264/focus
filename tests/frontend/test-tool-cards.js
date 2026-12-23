@@ -48,8 +48,10 @@ msg.appendChild(group);
 
 var chips = group.querySelectorAll('[data-ui="tool-chip"]');
 var cards = group.querySelectorAll('[data-ui="tool-card"]');
+var strip = group.querySelector('[data-ui="tool-strip"]');
 var footer = group.querySelector('[data-ui="tool-footer"]');
-var closeAll = group.querySelectorAll('[data-ui="tool-collapse-all"]');
+var topClose = strip.querySelector('[data-ui="tool-collapse-all"]');
+var footerClose = footer.querySelector('[data-ui="tool-collapse-all"]');
 
 function visibleIndexes() {
   var out = [];
@@ -61,18 +63,21 @@ function visibleIndexes() {
 }
 
 (function () {
-  assertEqual(closeAll.length, 1, 'a group has exactly one close-all control');
-  assertEqual(closeAll[0], footer.querySelector('[data-ui="tool-collapse-all"]'),
-    'the close-all control lives in the footer');
-  assertEqual(group.querySelector('[data-ui="tool-strip"]').querySelector('[data-ui="tool-collapse-all"]'), null,
-    'the top strip carries no duplicate close-all');
+  assert(topClose, 'the top strip carries a close-all control');
+  assert(footerClose, 'the footer rail carries a close-all control');
+  assert(topClose.classList.contains('hidden'), 'the top close-all waits hidden until a card opens');
+  assert(footer.classList.contains('hidden'), 'the footer waits hidden until a card opens');
 
   window.actionToggleToolCard(chips[0]);
+  assert(!footer.classList.contains('hidden'), 'the footer appears once a card is open');
+  assert(topClose.classList.contains('hidden') && footerClose.classList.contains('hidden'),
+    'close-all stays hidden while only one card is open');
   window.actionToggleToolCard(chips[2]);
   assertEqual(visibleIndexes(), '0,2', 'first and last open and stack together');
   assertEqual(unpins, 2, 'opening cards in an older turn leaves the bottom alone');
   assert(group.classList.contains('has-open'), 'the cards region opens');
-  assert(!footer.classList.contains('hidden'), 'the footer appears once a card is open');
+  assert(!topClose.classList.contains('hidden'), 'the top close-all appears once two cards are open');
+  assert(!footerClose.classList.contains('hidden'), 'the footer close-all appears once two cards are open');
   assert(chips[0].classList.contains('active') && chips[2].classList.contains('active'),
     'open chips read as active');
 
@@ -85,6 +90,8 @@ function visibleIndexes() {
   window.actionCloseToolCard(cards[0].querySelector('[data-ui="tool-card-head"]'));
   assertEqual(visibleIndexes(), '2', 'clicking a card header closes only its card');
 
+  assert(topClose.classList.contains('hidden') && footerClose.classList.contains('hidden'),
+    'close-all hides again when only one card remains open');
   assert(!footer.classList.contains('hidden'), 'the bottom rail follows the open cards');
   var footerChips = footer.querySelectorAll('[data-ui="tool-chip"]');
   assertEqual(footerChips.length, 2, 'the bottom rail lists remaining closed cards');
@@ -99,9 +106,10 @@ function visibleIndexes() {
   assertEqual(footer.querySelectorAll('[data-ui="tool-chip"]').length, 0,
     'the rail stays under the last open card with no chips left');
 
-  window.actionCollapseToolCards(group.querySelector('[data-ui="tool-collapse-all"]'));
+  window.actionCollapseToolCards(topClose);
   assertEqual(visibleIndexes(), '', 'collapse all closes every card');
   assert(!group.classList.contains('has-open'), 'the empty cards region folds away');
+  assert(topClose.classList.contains('hidden'), 'the top close-all hides when nothing is open');
   assert(footer.classList.contains('hidden'), 'the footer hides when nothing is open');
   assertEqual(footer.querySelectorAll('[data-ui="tool-chip"]').length, 0,
     'the hidden footer keeps no chips');

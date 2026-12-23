@@ -243,9 +243,11 @@ def test_tool_runs_group_into_one_strip_and_card_stack():
     footer = group.find(**{"data-ui": "tool-footer"})
     assert footer is not None and "hidden" in footer.classes, \
         "the remaining-cards rail waits hidden until a card opens"
-    assert len(group.find_all(**{"data-ui": "tool-collapse-all"})) == 1, \
-        "the group carries one close-all verb"
-    assert footer.find(**{"data-ui": "tool-collapse-all"}) is not None
+    top_close = group.find(**{"data-ui": "tool-strip"}).find(**{"data-ui": "tool-collapse-all"})
+    assert top_close is not None and "hidden" in top_close.classes, \
+        "the strip carries a hidden close-all until a card opens"
+    assert footer.find(**{"data-ui": "tool-collapse-all"}) is not None, \
+        "the footer carries its own close-all"
 
     assert group.find(**{"data-ui": "message-content"}) is None, "prose stays outside the tool group"
     assert tree.find(**{"data-ui": "reasoning-block", "data-think-id": "0"}), \

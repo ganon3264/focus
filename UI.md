@@ -200,8 +200,8 @@ verb; text starts open, reasoning folded, and both fold the same way
 (`.msg-block.collapsed` mirrors the closed disclosure). Tool boundaries use
 the shared tool group with no outer block header: one inline strip of chips on
 top and a stack of hidden `.disclosure` cards beneath it, each card opening in
-call order when its chip is clicked, with the remaining closed chips and one
-`Close all` in the footer rail. The same strip-and-cards kit renders the chat's
+call order when its chip is clicked, with the remaining closed chips in the
+footer rail and `Close all` in both rails once more than one card is open. The same strip-and-cards kit renders the chat's
 tool runs (contiguous calls and post-tool reasoning): chips and cards share a
 tool index, every card uses the primitive `.disclosure` head (`.disclosure-head`)
 with title/meta slots, sheen and disclosure behaviour. Nothing floats over the

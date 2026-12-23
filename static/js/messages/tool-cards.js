@@ -30,6 +30,7 @@
     var chips = _byIndex(strip ? strip.querySelectorAll('[data-ui="tool-chip"]') : []);
     var footer = group.querySelector('[data-ui="tool-footer"]');
     var any = false;
+    var openCount = 0;
     var closed = [];
     for (var i = 0; i < cards.length; i++) {
       var index = cards[i].dataset.toolIndex;
@@ -40,12 +41,21 @@
         chip.classList.toggle('active', open);
         chip.setAttribute('aria-expanded', open ? 'true' : 'false');
       }
-      if (open) any = true;
-      else closed.push(index);
+      if (open) {
+        any = true;
+        openCount++;
+      } else {
+        closed.push(index);
+      }
     }
     group.classList.toggle('has-open', any);
+    var manyOpen = openCount > 1;
+    var topClose = strip ? strip.querySelector('[data-ui="tool-collapse-all"]') : null;
+    if (topClose) topClose.classList.toggle('hidden', !manyOpen);
     if (!footer) return;
     footer.classList.toggle('hidden', !any);
+    var footerClose = footer.querySelector('[data-ui="tool-collapse-all"]');
+    if (footerClose) footerClose.classList.toggle('hidden', !manyOpen);
     var sig = any ? closed.join(',') : '';
     if (_footerSigs.get(group) === sig) return;
     _footerSigs.set(group, sig);

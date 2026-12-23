@@ -759,8 +759,8 @@
 </div>
 {% endmacro %}
 
-{% macro tool_collapse_all_btn() %}
-<button type="button" class="chip tool-collapse-all" data-ui="tool-collapse-all" data-action="actionCollapseToolCards" aria-label="Close all tool results">
+{% macro tool_collapse_all_btn(hidden=False) %}
+<button type="button" class="chip tool-collapse-all{{ ' hidden' if hidden }}" data-ui="tool-collapse-all" data-action="actionCollapseToolCards" aria-label="Close all tool results">
   <span class="tool-dot" aria-hidden="true"></span>
   <span>Close all</span>
 </button>
@@ -787,6 +787,7 @@
     {% endif %}
     {% endfor %}
     <span class="tool-strip-rule" data-ui="tool-strip-rule" aria-hidden="true"></span>
+    {{ tool_collapse_all_btn(hidden=True) }}
   </div>
   <div class="tool-cards" data-ui="tool-cards">
     {% for entry in ns.entries %}
