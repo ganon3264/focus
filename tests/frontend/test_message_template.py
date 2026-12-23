@@ -231,7 +231,6 @@ def test_tool_runs_group_into_one_strip_and_card_stack():
 
     chips = group.find(**{"data-ui": "tool-strip"}).find_all(**{"data-ui": "tool-chip"})
     assert [c.get("data-tool-index") for c in chips] == ["0", "1", "2"]
-    assert group.find(**{"data-ui": "tool-collapse-all"}).classes >= {"hidden"}
 
     cards = group.find(**{"data-ui": "tool-cards"}).find_all(**{"data-ui": "tool-card"})
     assert [c.get("data-tool-index") for c in cards] == ["0", "1", "2"]
@@ -244,6 +243,9 @@ def test_tool_runs_group_into_one_strip_and_card_stack():
     footer = group.find(**{"data-ui": "tool-footer"})
     assert footer is not None and "hidden" in footer.classes, \
         "the remaining-cards rail waits hidden until a card opens"
+    assert len(group.find_all(**{"data-ui": "tool-collapse-all"})) == 1, \
+        "the group carries one close-all verb"
+    assert footer.find(**{"data-ui": "tool-collapse-all"}) is not None
 
     assert group.find(**{"data-ui": "message-content"}) is None, "prose stays outside the tool group"
     assert tree.find(**{"data-ui": "reasoning-block", "data-think-id": "0"}), \

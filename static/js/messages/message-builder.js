@@ -175,11 +175,20 @@
     return div;
   };
 
-  function _fillToolMeta(root, call, nameHook, argsHook) {
-    var nameEl = root.querySelector(nameHook);
-    if (nameEl) nameEl.textContent = call.name;
+  function _normalizeToolCall(call) {
+    call = call || {};
+    var fn = call.function || {};
+    return {
+      name: call.name != null ? call.name : fn.name,
+      arguments: call.arguments !== undefined ? call.arguments : fn.arguments,
+      callId: call.callId || call.id || null,
+      result: call.result == null ? null : String(call.result).trim(),
+      image: call.image || call.image_data || call.image_url || null,
+    };
+  }
 
-    var argsEl = root.querySelector(argsHook);
+  function _fillToolMeta(nameEl, argsEl, call) {
+    if (nameEl) nameEl.textContent = call.name;
     if (argsEl) {
       var argStr = typeof call.arguments === 'string' ? call.arguments : JSON.stringify(call.arguments || {});
       if (argStr && argStr !== '{}') argsEl.textContent = argStr;
@@ -190,35 +199,46 @@
   window.buildToolChip = function (call, index) {
     var chip = tpl('tpl-tool-chip');
     if (!chip) return null;
+    var c = _normalizeToolCall(call);
     chip.dataset.toolIndex = String(index);
-    _fillToolMeta(chip, call, '[data-ui="tool-chip-name"]', '[data-ui="tool-chip-args"]');
+    _fillToolMeta(
+      chip.querySelector('[data-ui="tool-chip-name"]'),
+      chip.querySelector('[data-ui="tool-chip-args"]'),
+      c,
+    );
     return chip;
   };
 
   window.buildToolCard = function (call, index) {
     var card = tpl('tpl-tool-card');
     if (!card) return null;
+    var c = _normalizeToolCall(call);
     card.dataset.toolIndex = String(index);
-    _fillToolMeta(card, call, '[data-ui="tool-name"]', '[data-ui="tool-args"]');
+    _fillToolMeta(
+      card.querySelector('[data-ui="tool-name"]'),
+      card.querySelector('[data-ui="tool-args"]'),
+      c,
+    );
 
-    var callId = call.callId || call.id;
-    if (callId) card.setAttribute('data-call-id', callId);
+    if (c.callId) card.setAttribute('data-call-id', c.callId);
 
     var body = card.querySelector('[data-ui="tool-result-body"]');
     var img = body.querySelector('img');
-    if (call.image) {
+    if (c.image) {
       if (!img) {
         img = document.createElement('img');
         img.alt = '';
         body.appendChild(img);
       }
-      img.src = call.image;
+      img.src = c.image;
     } else if (img) {
       img.remove();
     }
-    if (call.result != null) body.querySelector('pre').textContent = call.result;
+    if (c.result != null) body.querySelector('pre').textContent = c.result;
     return card;
   };
+
+  var _groupIndexes = new WeakMap();
 
   function _appendChipCard(group, chip, card) {
     var strip = group.querySelector('[data-ui="tool-strip"]');
@@ -226,17 +246,26 @@
     var rule = strip.querySelector('[data-ui="tool-strip-rule"]');
     strip.insertBefore(chip, rule || null);
     cards.appendChild(card);
-    if (window.ToolCards && window.ToolCards.sync) window.ToolCards.sync(group);
+    if (group.classList.contains('has-open') && window.ToolCards && window.ToolCards.sync) {
+      window.ToolCards.sync(group);
+    }
     return { chip: chip, card: card };
   }
 
   function _nextToolIndex(group) {
-    var strip = group.querySelector('[data-ui="tool-strip"]');
-    return strip ? strip.querySelectorAll('[data-ui="tool-chip"]').length : 0;
+    var index = _groupIndexes.get(group);
+    if (index === undefined) {
+      var strip = group.querySelector('[data-ui="tool-strip"]');
+      index = strip ? strip.querySelectorAll('[data-ui="tool-chip"]').length : 0;
+    }
+    _groupIndexes.set(group, index + 1);
+    return index;
   }
 
   window.buildToolGroup = function () {
-    return tpl('tpl-tool-group');
+    var group = tpl('tpl-tool-group');
+    if (group) _groupIndexes.set(group, 0);
+    return group;
   };
 
   window.appendToolCallToGroup = function (group, call) {
@@ -313,9 +342,7 @@
       return buildReasoningBlock(index);
     },
     tool_calls: function (calls) {
-      return window.buildToolCallsGroup((calls || []).map(function (call) {
-        return { name: call.name, arguments: call.arguments, callId: call.id };
-      }));
+      return window.buildToolCallsGroup(calls);
     },
   };
 
@@ -327,7 +354,7 @@
     var pre = body.querySelector('pre');
     if (pre) {
       pre.textContent = isError ? '(error) ' + result : result;
-      pre.style.color = isError ? 'var(--danger)' : '';
+      pre.classList.toggle('tool-error', !!isError);
     }
     if (imageUrl) {
       var img = body.querySelector('img');
@@ -337,7 +364,6 @@
         body.appendChild(img);
       }
       img.src = imageUrl;
-      img.style.display = '';
     }
   };
 })();

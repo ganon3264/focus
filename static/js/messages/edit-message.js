@@ -265,17 +265,7 @@
       section.appendChild(sep);
       return section;
     }
-    var group = window.buildToolGroup();
-    for (var c = 0; c < calls.length; c++) {
-      var tc = calls[c];
-      window.appendToolCallToGroup(group, {
-        name: tc.function.name,
-        arguments: tc.function.arguments,
-        callId: tc.id,
-        result: String(tc.result || '').trim(),
-        image: tc.image_data || tc.image_url,
-      });
-    }
+    var group = window.buildToolCallsGroup(calls);
     section.appendChild(group);
     return section;
   }

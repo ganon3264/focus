@@ -1,5 +1,5 @@
 // Chat tool cards: chips toggle their card in place, opening order never
-// reorders the stack, and the strip's collapse verb closes everything.
+// reorders the stack, and the footer's collapse verb closes everything.
 
 var h = require('./helpers.js');
 var assert = h.assert, assertEqual = h.assertEqual;
@@ -7,6 +7,7 @@ var path = require('path');
 var fs = require('fs');
 
 var doc = h.createMockDocument();
+doc.createDocumentFragment = function () { return h.makeElement('div'); };
 global.window = global;
 global.document = doc;
 global.navigator = { clipboard: { writeText: function () {} } };
@@ -16,11 +17,19 @@ window.renderMessage = function (text) { return text; };
 
 h.installTemplates(doc, fs.readFileSync(path.join(__dirname, 'fixtures', 'message-templates.html'), 'utf8'));
 
-eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'messages', 'message-builder.js'), 'utf8'));
-eval(fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'messages', 'tool-cards.js'), 'utf8'));
+var js = function (rel) {
+  return fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', rel), 'utf8');
+};
+eval(js('messages/message-builder.js'));
+eval(js('messages/reasoning-utils.js'));
+eval(js('messages/tool-cards.js'));
 
 var unpins = 0;
-window.ChatScroll = { unpin: function () { unpins++; } };
+window.ChatScroll = {
+  unpin: function () { unpins++; },
+  pin: function () {},
+  follows: function () { return true; },
+};
 
 var list = doc.createElement('div');
 var msg = doc.createElement('div');
@@ -39,6 +48,9 @@ msg.appendChild(group);
 
 var chips = group.querySelectorAll('[data-ui="tool-chip"]');
 var cards = group.querySelectorAll('[data-ui="tool-card"]');
+var footer = group.querySelector('[data-ui="tool-footer"]');
+var closeAll = group.querySelectorAll('[data-ui="tool-collapse-all"]');
+
 function visibleIndexes() {
   var out = [];
   var all = group.querySelectorAll('[data-ui="tool-card"]');
@@ -49,16 +61,20 @@ function visibleIndexes() {
 }
 
 (function () {
+  assertEqual(closeAll.length, 1, 'a group has exactly one close-all control');
+  assertEqual(closeAll[0], footer.querySelector('[data-ui="tool-collapse-all"]'),
+    'the close-all control lives in the footer');
+  assertEqual(group.querySelector('[data-ui="tool-strip"]').querySelector('[data-ui="tool-collapse-all"]'), null,
+    'the top strip carries no duplicate close-all');
+
   window.actionToggleToolCard(chips[0]);
   window.actionToggleToolCard(chips[2]);
   assertEqual(visibleIndexes(), '0,2', 'first and last open and stack together');
   assertEqual(unpins, 2, 'opening cards in an older turn leaves the bottom alone');
   assert(group.classList.contains('has-open'), 'the cards region opens');
-  assert(!group.querySelector('[data-ui="tool-collapse-all"]').classList.contains('hidden'),
-    'collapse all appears once a card is open');
+  assert(!footer.classList.contains('hidden'), 'the footer appears once a card is open');
   assert(chips[0].classList.contains('active') && chips[2].classList.contains('active'),
     'open chips read as active');
-
 
   window.actionToggleToolCard(chips[1]);
   assertEqual(visibleIndexes(), '0,1,2', 'opening the middle slots it between in call order');
@@ -69,7 +85,6 @@ function visibleIndexes() {
   window.actionCloseToolCard(cards[0].querySelector('[data-ui="tool-card-head"]'));
   assertEqual(visibleIndexes(), '2', 'clicking a card header closes only its card');
 
-  var footer = group.querySelector('[data-ui="tool-footer"]');
   assert(!footer.classList.contains('hidden'), 'the bottom rail follows the open cards');
   var footerChips = footer.querySelectorAll('[data-ui="tool-chip"]');
   assertEqual(footerChips.length, 2, 'the bottom rail lists remaining closed cards');
@@ -83,15 +98,53 @@ function visibleIndexes() {
   assertEqual(visibleIndexes(), '0,1,2', 'the last closed card opens in order from the rail');
   assertEqual(footer.querySelectorAll('[data-ui="tool-chip"]').length, 0,
     'the rail stays under the last open card with no chips left');
-  assert(!footer.querySelector('[data-ui="tool-collapse-all"]').classList.contains('hidden'),
-    'the bottom close-all remains available');
 
   window.actionCollapseToolCards(group.querySelector('[data-ui="tool-collapse-all"]'));
   assertEqual(visibleIndexes(), '', 'collapse all closes every card');
   assert(!group.classList.contains('has-open'), 'the empty cards region folds away');
-  assert(group.querySelector('[data-ui="tool-collapse-all"]').classList.contains('hidden'),
-    'collapse all hides when nothing is open');
+  assert(footer.classList.contains('hidden'), 'the footer hides when nothing is open');
+  assertEqual(footer.querySelectorAll('[data-ui="tool-chip"]').length, 0,
+    'the hidden footer keeps no chips');
   assert(!chips[2].classList.contains('active'), 'closed chips clear their active state');
+})();
+
+(function () {
+  var container = doc.createElement('div');
+  var oldMsg = doc.createElement('div');
+  oldMsg.dataset.ui = 'message';
+  var stub = doc.createElement('div');
+  stub.dataset.ui = 'message-placeholder';
+  container.appendChild(oldMsg);
+  container.appendChild(stub);
+
+  var olderGroup = window.buildToolCallsGroup([{ id: 'p1', name: 'one', arguments: '{}' }]);
+  oldMsg.appendChild(olderGroup);
+  unpins = 0;
+  window.actionToggleToolCard(olderGroup.querySelector('[data-ui="tool-chip"]'));
+  assertEqual(unpins, 1, 'opening a card in a turn followed only by placeholders unpins');
+
+  var msg = doc.createElement('div');
+  msg.dataset.ui = 'message';
+  var block = doc.createElement('div');
+  block.dataset.ui = 'reasoning-block';
+  var content = doc.createElement('div');
+  content.dataset.ui = 'reasoning-content';
+  content.classList.add('hidden');
+  content.classList.add('processed');
+  block.appendChild(content);
+  msg.appendChild(block);
+  var btn = doc.createElement('button');
+  btn.dataset.ui = 'reasoning-toggle-btn';
+  msg.appendChild(btn);
+
+  var reasoningList = doc.createElement('div');
+  var tailStub = doc.createElement('div');
+  tailStub.dataset.ui = 'message-placeholder';
+  reasoningList.appendChild(msg);
+  reasoningList.appendChild(tailStub);
+  unpins = 0;
+  window.toggleReasoning(btn);
+  assertEqual(unpins, 1, 'unfolding reasoning in a turn followed only by placeholders unpins');
 })();
 
 h.printSummary();

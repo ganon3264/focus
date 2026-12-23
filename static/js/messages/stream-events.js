@@ -224,14 +224,11 @@
       group = window.segmentBuilders.tool_calls(data.calls);
       _appendSegment(state, 'tool_calls', group);
     } else {
+      var prev = _lastSegment(state);
+      if (prev && prev.type === 'reasoning') prev.closed = true;
       for (var i = 0; i < data.calls.length; i++) {
-        window.appendToolCallToGroup(group, {
-          name: data.calls[i].name,
-          arguments: data.calls[i].arguments,
-          callId: data.calls[i].id,
-        });
+        window.appendToolCallToGroup(group, data.calls[i]);
       }
-      state.segments.push({ type: 'tool_calls', el: group, group: group });
       window.syncStreamingView(state.asstDiv);
     }
     var last = _lastSegment(state);
@@ -248,7 +245,7 @@
     var last = _lastSegment(state);
     var seg;
     var fresh = false;
-    if (last && last.type === 'reasoning') {
+    if (last && last.type === 'reasoning' && !last.closed) {
       seg = last;
     } else {
       var rcCount = 0;

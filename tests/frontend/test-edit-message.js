@@ -105,21 +105,21 @@ global.createMediaThumbnail = function (opts) {
   return div;
 };
 
-// The tool blocks are rendered by the shared card builder; record what the
-// editor asks it for, and what it produces, instead of re-deriving the markup.
+// The tool blocks are rendered by the shared group builder; record what the
+// editor hands it and what it produces, instead of re-deriving the markup.
 var cardCalls = [];
-global.buildToolGroup = function () {
-  var el = doc.createElement('div');
-  el.className = 'tool-calls';
-  return el;
-};
-global.appendToolCallToGroup = function (group, call) {
-  cardCalls.push(call);
-  var el = doc.createElement('div');
-  el.className = 'tool-call-card';
-  el.textContent = call.name;
-  group.appendChild(el);
-  return { chip: null, card: el };
+global.buildToolCallsGroup = function (calls) {
+  var group = doc.createElement('div');
+  group.className = 'tool-calls';
+  (calls || []).forEach(function (call) {
+    cardCalls.push(call);
+    var el = doc.createElement('div');
+    el.className = 'tool-call-card';
+    var name = call.name != null ? call.name : (call.function && call.function.name);
+    el.textContent = name;
+    group.appendChild(el);
+  });
+  return group;
 };
 global.getSvgSprite = function () { return ''; };
 global.setupDropZone = null;
@@ -184,9 +184,9 @@ async function rendersBlocks() {
 
   assert(blocks()[1].classList.contains('msg-block-tool'), 'tool boundary renders a tool block');
   assertEqual(blocks()[1].querySelectorAll('.tool-call-card').length, 1, 'one card per tool call');
-  assertEqual(cardCalls.length, 1, 'the shared card builder is used once');
-  assertEqual(cardCalls[0].name, 'read_file', 'the card receives the tool name');
-  assertEqual(cardCalls[0].result, 'ok', 'the card receives the recorded result');
+  assertEqual(cardCalls.length, 1, 'the shared group builder is used once');
+  assertEqual(cardCalls[0].function.name, 'read_file', 'the builder receives the tool call');
+  assertEqual(cardCalls[0].result, 'ok', 'the recorded result travels with the call');
 
   assertEqual(railLabel(blocks()[2]), 'Reasoning', 'third block is the reasoning block');
   assertEqual(blockTextarea(blocks()[2]).value, 'think & stuff',

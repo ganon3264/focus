@@ -1,10 +1,18 @@
 (function () {
+  var _footerSigs = new WeakMap();
+
   function _group(el) {
     return el.closest('[data-ui="tool-group"]');
   }
 
   function _strip(group) {
     return group.querySelector('[data-ui="tool-strip"]');
+  }
+
+  function _byIndex(nodes) {
+    var map = {};
+    for (var i = 0; i < nodes.length; i++) map[nodes[i].dataset.toolIndex] = nodes[i];
+    return map;
   }
 
   function _card(group, index) {
@@ -15,62 +23,53 @@
     return null;
   }
 
-  function _chip(group, index) {
-    var strip = _strip(group);
-    var chips = strip ? strip.querySelectorAll('[data-ui="tool-chip"]') : [];
-    for (var i = 0; i < chips.length; i++) {
-      if (chips[i].dataset.toolIndex === String(index)) return chips[i];
-    }
-    return null;
-  }
-
   function _sync(group) {
     if (!group) return;
     var cards = group.querySelectorAll('[data-ui="tool-card"]');
+    var strip = _strip(group);
+    var chips = _byIndex(strip ? strip.querySelectorAll('[data-ui="tool-chip"]') : []);
     var footer = group.querySelector('[data-ui="tool-footer"]');
-    var topClose = _strip(group).querySelector('[data-ui="tool-collapse-all"]');
     var any = false;
+    var closed = [];
     for (var i = 0; i < cards.length; i++) {
+      var index = cards[i].dataset.toolIndex;
       var open = !cards[i].classList.contains('hidden');
       cards[i].classList.toggle('active', open);
-      var chip = _chip(group, cards[i].dataset.toolIndex);
+      var chip = chips[index];
       if (chip) {
         chip.classList.toggle('active', open);
         chip.setAttribute('aria-expanded', open ? 'true' : 'false');
       }
       if (open) any = true;
+      else closed.push(index);
     }
     group.classList.toggle('has-open', any);
-    if (topClose) topClose.classList.toggle('hidden', !any);
-    if (footer) {
-      footer.classList.toggle('hidden', !any);
-      var rule = footer.querySelector('[data-ui="tool-strip-rule"]');
-      var oldChips = footer.querySelectorAll('[data-ui="tool-chip"]');
-      for (var j = 0; j < oldChips.length; j++) oldChips[j].remove();
-      if (any) {
-        for (var k = 0; k < cards.length; k++) {
-          if (!cards[k].classList.contains('hidden')) continue;
-          var source = _chip(group, cards[k].dataset.toolIndex);
-          if (!source) continue;
-          var clone = source.cloneNode(true);
-          clone.classList.remove('active');
-          clone.setAttribute('aria-expanded', 'false');
-          footer.insertBefore(clone, rule || null);
-        }
-      }
+    if (!footer) return;
+    footer.classList.toggle('hidden', !any);
+    var sig = any ? closed.join(',') : '';
+    if (_footerSigs.get(group) === sig) return;
+    _footerSigs.set(group, sig);
+    var oldChips = footer.querySelectorAll('[data-ui="tool-chip"]');
+    for (var j = 0; j < oldChips.length; j++) oldChips[j].remove();
+    if (!sig) return;
+    var rule = footer.querySelector('[data-ui="tool-strip-rule"]');
+    var frag = document.createDocumentFragment();
+    for (var k = 0; k < closed.length; k++) {
+      var source = chips[closed[k]];
+      if (!source) continue;
+      var clone = source.cloneNode(true);
+      clone.classList.remove('active');
+      clone.setAttribute('aria-expanded', 'false');
+      frag.appendChild(clone);
     }
-  }
-
-  function _isOlderMessage(card) {
-    var msg = card.closest('[data-ui="message"]');
-    if (!msg || !msg.parentNode) return false;
-    var messages = msg.parentNode.querySelectorAll('[data-ui="message"]');
-    return messages.length > 0 && messages[messages.length - 1] !== msg;
+    footer.insertBefore(frag, rule || null);
   }
 
   function _setOpen(group, card, open) {
     card.classList.toggle('hidden', !open);
-    if (open && _isOlderMessage(card) && window.ChatScroll) window.ChatScroll.unpin();
+    if (open && window.ChatScroll && window.isOlderMessage) {
+      if (window.isOlderMessage(card.closest('[data-ui="message"]'))) window.ChatScroll.unpin();
+    }
     _sync(group);
   }
 

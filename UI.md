@@ -197,15 +197,20 @@ long sequence scrolls itself inside the side column. The lane renders one
 `.msg-block` per segment. Editable blocks (text and reasoning) are each one
 `.disclosure` card whose summary carries the caret, name, readout and expand
 verb; text starts open, reasoning folded, and both fold the same way
-(`.msg-block.collapsed` mirrors the closed disclosure). Tool boundaries are a
-stack of the shared tool-call `.disclosure` cards with no outer block header —
-every card in the lane shares the same primitive head, sheen and disclosure
-behaviour. Nothing floats over the text, and the textarea has no grip (`sized`).
-Fields grow with their content down to a four-line floor and expanded tool
-results flow in full, so the lane is the only scroll plane — no field or card
-opens a second scrollbar inside it. A card's summary sticks to the lane top
-while its body scrolls under it, and the textarea sits flush in the card body
-like a tool result rather than carrying a second field border. Attachments are a rail + a `.well` tray: the
+(`.msg-block.collapsed` mirrors the closed disclosure). Tool boundaries use
+the shared tool group with no outer block header: one inline strip of chips on
+top and a stack of hidden `.disclosure` cards beneath it, each card opening in
+call order when its chip is clicked, with the remaining closed chips and one
+`Close all` in the footer rail. The same strip-and-cards kit renders the chat's
+tool runs (contiguous calls and post-tool reasoning): chips and cards share a
+tool index, every card uses the primitive `.disclosure` head (`.disclosure-head`)
+with title/meta slots, sheen and disclosure behaviour. Nothing floats over the
+text, and the textarea has no grip (`sized`). Fields grow with their content down
+to a four-line floor and expanded tool results flow in full, so the lane is the
+only scroll plane — no field or card opens a second scrollbar inside it. A
+card's head sticks to the lane top while its body scrolls under it, and the
+textarea sits flush in the card body like a tool result rather than carrying a
+second field border. Attachments are a rail + a `.well` tray: the
 well **is** the media gallery (`.well.media-row`), the thumb layer dissolves
 into it (`display: contents`) so the thumbs are the tray's own grid items, the
 add tile lives inside the tray, and it hugs its rows up to a 176 cap and

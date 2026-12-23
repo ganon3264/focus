@@ -1,4 +1,19 @@
 (function () {
+  // A pruned turn is still a turn: a placeholder stub after a message proves
+  // it is history, not the live tail.
+  function isOlderMessage(msg) {
+    if (!msg || !msg.parentNode) return false;
+    var nodes = msg.parentNode.children;
+    var last = null;
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!el.matches) continue;
+      if (el.matches('[data-ui="message"]') || el.matches('[data-ui="message-placeholder"]')) last = el;
+    }
+    return last !== null && last !== msg;
+  }
+  window.isOlderMessage = isOlderMessage;
+
   function _updateReasoningButton(contentDiv) {
     const msg = contentDiv.closest('[data-ui="message"]');
     if (!msg) return;
@@ -100,13 +115,11 @@
     const block = msg.querySelector('[data-ui="reasoning-block"]:not(details)');
     if (!block) return;
     const isOpen = !msg.classList.contains('reasoning-open');
-    const live = msg.parentNode ? msg.parentNode.querySelectorAll('[data-ui="message"]') : [];
-    const isLast = live.length > 0 && live[live.length - 1] === msg;
     // Unfolding the live turn is growth like any other, so the pin follows it on
     // its own. Unfolding an older turn is the reader settling in to read it: that
     // growth is above the viewport, and following it would drag them off the
     // block they just opened.
-    if (isOpen && !isLast && window.ChatScroll) window.ChatScroll.unpin();
+    if (isOpen && isOlderMessage(msg) && window.ChatScroll) window.ChatScroll.unpin();
     window.setReasoningOpen(msg, isOpen);
   };
 
