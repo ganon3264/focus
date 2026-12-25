@@ -900,7 +900,8 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
 
 #chat-input {
   flex: 1 1 auto;
-  height: var(--control-h-lg);
+  field-sizing: content;
+  height: auto;
   max-height: calc(var(--u) * 62);
   min-height: var(--control-h-lg);
   padding: var(--u) var(--inset);
@@ -913,7 +914,11 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
   color: var(--text);
   outline: none;
   resize: none;
-  overflow-y: hidden;
+  overflow-y: auto;
+}
+
+#chat-input:placeholder-shown {
+  height: var(--control-h-lg);
 }
 
 #chat-input::placeholder {

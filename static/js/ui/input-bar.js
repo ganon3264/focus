@@ -2,23 +2,6 @@
   var sendBtn = document.getElementById('send-btn');
   var input = document.getElementById('chat-input');
 
-  // Height is driven by the content, never by a constant: `auto` lets the
-  // browser report the box the CSS already defines (one line + padding), so the
-  // first keystroke cannot make the composer jump a size.
-  function resizeTextarea(el) {
-    var maxH = parseFloat(getComputedStyle(el).maxHeight) || 248;
-    // Firefox folds the placeholder into scrollHeight, and the engraved
-    // placeholder line is a hair taller than a line of body text — measuring it
-    // shrinks the composer on the first keystroke. Measure the text alone.
-    var placeholder = el.placeholder;
-    el.placeholder = '';
-    el.style.height = 'auto';
-    var needed = el.scrollHeight;
-    el.placeholder = placeholder;
-    el.style.height = Math.min(maxH, needed) + 'px';
-    el.style.overflowY = needed > maxH ? 'auto' : 'hidden';
-  }
-
   function updateSendButtonState() {
     if (!sendBtn || !input) return;
     var text = input.value.trim();
@@ -36,7 +19,6 @@
     }
   }
 
-  window.resizeTextarea = resizeTextarea;
   window.updateSendButtonState = updateSendButtonState;
 
   // One draft per chat, kept out of the DB: a half-written reply must survive a
@@ -99,17 +81,13 @@
     }
   };
 
-  // Whoever wrote the text — us, or the browser restoring form state on reload
-  // after this hook has already run — the box has to be measured against it.
   function syncComposer() {
     if (!input) return;
-    resizeTextarea(input);
     updateSendButtonState();
   }
 
   // A saved draft is the newest thing the user typed, so it wins over whatever
-  // the browser kept from the last session. No draft means the field is left
-  // alone and only measured.
+  // the browser kept from the last session.
   function restoreDraft() {
     var key = draftKey();
     var saved = null;
@@ -126,7 +104,6 @@
 
   if (input) {
     input.addEventListener('input', function () {
-      resizeTextarea(this);
       updateSendButtonState();
       saveDraft();
     });
@@ -151,8 +128,8 @@
   // but after this module.
   document.addEventListener('DOMContentLoaded', restoreDraft);
   // Firefox applies its own form-state restoration after DOMContentLoaded and
-  // does not fire an input event, so the composer is measured again once the
-  // page has settled and again when a bfcache navigation brings it back.
+  // does not fire an input event, so the send button is synced once the page
+  // has settled and again when a bfcache navigation brings it back.
   window.addEventListener('load', syncComposer);
   window.addEventListener('pageshow', syncComposer);
 

@@ -76,7 +76,6 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   input.value = '';
   fireDoc('DOMContentLoaded');
   assertEqual(input.value, 'line one\nline two\nline three', 'draft: restored with newlines');
-  assertEqual(input.style.height, '20px', 'draft: restored text is measured');
 
   // ── The draft is newer than the browser's kept form state ──
   input.value = 'what the browser restored';
@@ -85,13 +84,11 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   // ── Firefox fills the field after DOMContentLoaded, with no input event ──
   input.value = '';
-  input.style.height = '';
   input.value = 'restored by the browser\nafter our hook';
   fireWin('load');
-  assertEqual(input.style.height, '20px', 'draft: page load re-measures a field the browser filled');
-  input.style.height = '';
+  assertEqual(input.value, 'restored by the browser\nafter our hook', 'draft: page load leaves the browser-filled field alone');
   fireWin('pageshow');
-  assertEqual(input.style.height, '20px', 'draft: bfcache return re-measures');
+  assertEqual(input.value, 'restored by the browser\nafter our hook', 'draft: bfcache return leaves the field alone');
 
   // ── Leaving the page flushes what the debounce still holds ──
   localStorage.removeItem('focus-draft-chat1');

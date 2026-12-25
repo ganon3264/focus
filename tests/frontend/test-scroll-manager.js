@@ -17,15 +17,36 @@ list.id = 'message-list';
 var scroller = h.makeElement('div');
 scroller.className = 'chat-center';
 scroller.dataset.ui = 'chat-center';
+scroller.style = {
+  _props: {},
+  setProperty: function (k, v) { this._props[k] = v; },
+};
 scroller.appendChild(list);
+
+var composerInput = h.makeElement('div');
+composerInput.id = 'standard-input-container';
+var composerBar = h.makeElement('div');
+composerBar.className = 'input-bar';
+composerBar._height = 80;
+composerBar.getBoundingClientRect = function () { return { height: composerBar._height }; };
 
 var doc = h.createMockDocument();
 doc._body.appendChild(scroller);
 doc.getElementById = function (id) {
-  return id === 'message-list' ? list : null;
+  if (id === 'message-list') return list;
+  if (id === 'standard-input-container') return composerInput;
+  return null;
 };
 doc.querySelector = function (sel) {
-  return sel === '[data-ui="chat-center"]' ? scroller : null;
+  if (sel === '[data-ui="chat-center"]') return scroller;
+  if (sel === '.input-bar') return composerBar;
+  return null;
+};
+global.getComputedStyle = function (el) {
+  if (el === list) return { paddingBottom: '96px', rowGap: '16px' };
+  if (el === composerBar) return { paddingBottom: '32px' };
+  if (el === composerInput) return { minHeight: '48px' };
+  return {};
 };
 
 // ── Scroller geometry ──
@@ -113,6 +134,53 @@ function grow(observer, delta) {
   assertEqual(pins.length, 1, 'following resumes once the reader is back at the bottom');
 })();
 
+// ── composer growth shrinks the scroller: the pinned bottom follows ──
+(function () {
+  var obs = MockRO._instances[MockRO._instances.length - 1];
+  scroller.scrollTop = scroller.scrollHeight - scroller.clientHeight;
+  scrollHandler();
+  var before = scroller.scrollTop;
+  pins.length = 0;
+  scroller.clientHeight -= 120;
+  obs._trigger();
+  assertEqual(pins.length, 1, 'composer growth pins');
+  assertEqual(scroller.scrollTop, before + 120, 'the view moves up with the composer');
+  assertEqual(scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight, 'the last turn stays at the bottom');
+
+  scroller.clientHeight += 120;
+  window.ChatScroll.pin();
+})();
+
+// ── composer expansion eats the headroom down to the message gap ──
+(function () {
+  var obs = MockRO._instances[MockRO._instances.length - 1];
+  scroller.scrollTop = scroller.scrollHeight - scroller.clientHeight;
+  scrollHandler();
+  var before = scroller.scrollTop;
+  pins.length = 0;
+  composerBar._height = 120;
+  scroller.clientHeight -= 40;
+  scroller.scrollHeight -= 40;
+  obs._trigger();
+  assertEqual(scroller.style._props['--chat-headroom'], '56px', 'composer eats the headroom');
+  assertEqual(scroller.scrollTop, before, 'messages stay put while the headroom absorbs the composer');
+  assertEqual(pins.length, 1, 'the pinned bottom is still re-asserted');
+
+  composerBar._height = 200;
+  scroller.clientHeight -= 80;
+  scroller.scrollHeight -= 40;
+  obs._trigger();
+  assertEqual(scroller.style._props['--chat-headroom'], '16px', 'headroom floors at the message gap');
+  assertEqual(scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight, 'past the gap the composer pushes the view');
+
+  composerBar._height = 80;
+  scroller.clientHeight += 120;
+  scroller.scrollHeight += 80;
+  obs._trigger();
+  assertEqual(scroller.style._props['--chat-headroom'], '96px', 'collapsing restores the full headroom');
+  window.ChatScroll.pin();
+})();
+
 // ── `always` follows from anywhere ──
 (function () {
   var obs = MockRO._instances[MockRO._instances.length - 1];
@@ -147,6 +215,16 @@ function grow(observer, delta) {
   pins.length = 0;
   grow(obs, 60);
   assertEqual(pins.length, 0, 'unpin() stops following even while the reader is at the bottom');
+})();
+
+// ── composer growth does not chase a reader who scrolled away ──
+(function () {
+  var obs = MockRO._instances[MockRO._instances.length - 1];
+  scroller.clientHeight -= 120;
+  pins.length = 0;
+  obs._trigger();
+  assertEqual(pins.length, 0, 'composer growth leaves an unpinned reader alone');
+  scroller.clientHeight += 120;
 })();
 
 // ── a search hit owns the landing position ──
