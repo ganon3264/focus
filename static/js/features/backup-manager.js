@@ -74,7 +74,7 @@
       let html = '';
       backups.forEach(function (b) {
         html +=
-          '<div class="row backup-row">' +
+          '<div class="row readout backup-row">' +
           '<span class="row-title">' +
           formatTimestamp(b.id) +
           '</span>' +

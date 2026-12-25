@@ -159,7 +159,7 @@ content_style='height:85vh;', overlay_class='modal-bands-shell') %}
 {% endfor %}
 {% call modal_shell('modal-summary-settings', 'Summary Settings', max_width='640px', foot=true, z_index='1000', overlay_close=true, dirty_fields='#summary-settings-enabled,#summary-settings-instruction,#summary-settings-keep,#summary-settings-max-tokens,#summary-settings-provider', dirty_label='summary settings') %}
 <div class="flex flex-col gap-3" data-ui="summary-settings-form" data-default-instruction="{{ default_summary_instruction | e }}" data-default-template="{{ default_summary_template | e }}">
-  <div class="row flat">
+  <div class="row flat setting">
     {{ row_label('Enabled') }}
     <span class="row-actions">
       <input type="hidden" id="summary-settings-enabled" value="{{ 1 if summary_settings.active else 0 }}" />

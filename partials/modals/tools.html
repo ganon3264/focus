@@ -1,5 +1,5 @@
 {% from "macros.html" import hint_tooltip, reload_key, sort_dropdown, search_toolbar, slider_row, toggle, toggle_row %}
-<div x-data="toolsModal()" id="tools-modal-data" class="modal-bands" @multimodal-changed.window="enableMultimodal = $event.detail.value" @provider-changed.window="providerType = $event.detail.type || 'openai_compat'">
+<div x-data="toolsModal()" id="tools-modal-data" class="modal-bands" data-sort-mode="{{ tools_sort }}" @multimodal-changed.window="enableMultimodal = $event.detail.value" @provider-changed.window="providerType = $event.detail.type || 'openai_compat'">
 
   <div class="modal-band-head">
     <div class="rail">
@@ -13,7 +13,7 @@
     </div>
   </div>
 
-  <div class="modal-band-toolbar" x-show="enabled && providerSupportsTools">
+  <div class="modal-band-toolbar" :class="toolsDisabledClass" :aria-disabled="enabled && providerSupportsTools ? 'false' : 'true'">
     {% call search_toolbar('Search tools...', input_attrs='x-model="searchQuery"', wrapper_classes='') %}
       {{ sort_dropdown(tools_sort, 'sortTools', 'focus_tools_sort') }}
     {% endcall %}
@@ -23,8 +23,8 @@
     <div class="rail">Settings</div>
     <div class="tool-settings">
       {{ toggle_row('Enable tool calls', ':class="{ \'active\': enabled }" :aria-checked="enabled ? \'true\' : \'false\'" @click="toggleEnabled()"') }}
-      {{ toggle_row('Read-only mode', ':class="{ \'active\': readOnly }" :aria-checked="readOnly ? \'true\' : \'false\'" @click="toggleReadOnly()"', row_attrs='x-show="enabled" x-cloak') }}
-      <div x-show="enabled" x-cloak>
+      {{ toggle_row('Read-only mode', ':class="{ \'active\': readOnly }" :aria-checked="readOnly ? \'true\' : \'false\'" @click="toggleReadOnly()"', row_attrs=':class="settingsDisabledClass" :aria-disabled="enabled ? \'false\' : \'true\'"') }}
+      <div :class="settingsDisabledClass" :aria-disabled="enabled ? 'false' : 'true'">
         {{ slider_row('Max Tool Iterations', 'maxIterations', '0', '100', '1', 0,
           change='saveMaxIterations()', blur='', wrapper_classes='',
           hint='Tool rounds allowed per turn. Raise for long tasks. <span class="note warning">0 = unlimited</span>') }}
@@ -37,7 +37,7 @@
       </span>
     </div>
 
-    <div x-show="enabled && providerSupportsTools" class="tool-categories">
+    <div class="tool-categories" :class="toolsDisabledClass" :aria-disabled="enabled && providerSupportsTools ? 'false' : 'true'">
     <template x-for="(groupTools, category) in filteredTools" :key="category">
       <div class="tool-category">
         <div class="rail cursor-pointer select-none" @click="toggleCategory(category)">
@@ -50,15 +50,15 @@
         <template x-for="tool in groupTools" :key="tool.name">
           <div
             class="card"
-            :class="(tool.multimodal && !enableMultimodal) || (tool.writes && readOnly) || toolStates[tool.name] !== true ? 'disabled' : ''"
+            :class="!isToolOn(tool) ? 'disabled' : ''"
           >
             <div class="flex items-center justify-between gap-1">
               <div class="text-xs font-bold truncate" x-text="tool.name"></div>
-              {{ toggle(':class="{ \'active\': toolStates[tool.name] === true }" :aria-checked="toolStates[tool.name] === true ? \'true\' : \'false\'" @click="toggleTool(tool.name)"', extra_classes='shrink-0') }}
+              {{ toggle(':class="{ \'active\': isToolOn(tool), \'disabled\': isBlocked(tool) }" :aria-checked="isToolOn(tool) ? \'true\' : \'false\'" @click="toggleTool(tool.name)"', extra_classes='shrink-0') }}
             </div>
             <div class="flex items-center gap-1 mt-0.5">
-              <span class="tag" :class="tool.writes ? 'danger' : ''" x-text="tool.writes ? 'writes' : 'read-only'"></span>
-              <span x-show="tool.multimodal" class="tag">multimodal</span>
+              <span class="tag" :class="tool.writes ? (writesBlocked(tool) ? 'warning' : 'danger') : ''" x-text="tool.writes ? 'writes' : 'read-only'"></span>
+              <span x-show="tool.multimodal" class="tag" :class="multimodalBlocked(tool) ? 'warning' : ''">multimodal</span>
             </div>
             <div class="text-xs text-muted mt-1" x-text="tool.description"></div>
           </div>
@@ -70,176 +70,3 @@
   </div>
 </div>
 
-<script>
-document.addEventListener('alpine:init', function () {
-  Alpine.data('toolsModal', function () {
-    return {
-      enabled: false,
-      readOnly: true,
-      maxIterations: 25,
-      enableMultimodal: StateManager.get('multimodal_enabled') !== false,
-      providerType: (StateManager && StateManager.get('provider_type')) || 'openai_compat',
-      reloading: false,
-
-      tools: [],
-      toolStates: {},
-      searchQuery: '',
-      sortMode: '{{ tools_sort }}',
-      openCategories: {},
-
-      get providerSupportsTools() {
-        return this.providerType !== 'no_provider';
-      },
-
-      get enabledCount() {
-        var states = this.toolStates || {};
-        return Object.keys(states).filter(function (k) { return states[k] === true; }).length;
-      },
-
-      get filteredTools() {
-        var q = (this.searchQuery || '').toLowerCase();
-        var mode = this.sortMode;
-        var filtered = this.tools.filter(function (t) {
-          if (!q) return true;
-          return t.name.toLowerCase().indexOf(q) !== -1
-            || t.description.toLowerCase().indexOf(q) !== -1;
-        });
-        filtered.sort(function (a, b) {
-          if (mode === 'az') return a.name.localeCompare(b.name);
-          if (mode === 'za') return b.name.localeCompare(a.name);
-          var catCmp = a.category.localeCompare(b.category);
-          if (catCmp !== 0) return catCmp;
-          return mode === 'oldest' ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name);
-        });
-        var groups = {};
-        filtered.forEach(function (t) {
-          if (!groups[t.category]) groups[t.category] = [];
-          groups[t.category].push(t);
-        });
-        return groups;
-      },
-
-      init: function () {
-        var self = this;
-        window.reloadToolsState = function () {
-          return Promise.all([self._loadTools(), self._loadChatState()]).catch(function () {
-            self._expose();
-          });
-        };
-        window.reloadToolsState();
-      },
-
-      _loadTools: function () {
-        var self = this;
-        return hxFetch(api.tools)
-          .then(function (r) { return r.json(); })
-          .then(function (data) {
-            self.tools = data;
-            self._seedCategories();
-          });
-      },
-
-      // Categories start open and stay as the user left them across reloads: the
-      // flag is always a real boolean, so the toggle is just `!flag`.
-      _seedCategories: function () {
-        var self = this;
-        self.tools.forEach(function (t) {
-          if (self.openCategories[t.category] === undefined) self.openCategories[t.category] = true;
-        });
-      },
-
-      _loadChatState: function () {
-        var self = this;
-        var chatId = StateManager.get('chat_id');
-        if (!chatId) {
-          self._expose();
-          return Promise.resolve();
-        }
-        return hxFetch(api.chat(chatId))
-          .then(function (r) { return r.json(); })
-          .then(function (chat) {
-            self.enabled = chat.tool_calls_enabled === 1 || chat.tool_calls_enabled === true;
-            self.readOnly = chat.tool_read_only !== 0 && chat.tool_read_only !== false;
-            if (chat.max_tool_iterations != null) self.maxIterations = chat.max_tool_iterations;
-            self.normalizeIterations();
-            self.toolStates = chat.tool_states || {};
-            self._expose();
-          })
-          .catch(function () {});
-      },
-
-      toggleEnabled: function () {
-        this.enabled = !this.enabled;
-        this._save();
-      },
-
-      toggleReadOnly: function () {
-        this.readOnly = !this.readOnly;
-        this._save();
-      },
-
-      normalizeIterations: function () {
-        var v = parseInt(this.maxIterations, 10);
-        if (!isFinite(v)) v = 25;
-        this.maxIterations = Math.max(0, Math.min(100, v));
-      },
-
-      saveMaxIterations: function () {
-        this.normalizeIterations();
-        this._save();
-      },
-
-      toggleTool: function (name) {
-        var newState = this.toolStates[name] === true ? false : true;
-        this.toolStates[name] = newState;
-        var chatId = StateManager.get('chat_id');
-        if (chatId) {
-          hxJson(api.chatToolStates(chatId), 'PUT', { [name]: newState });
-        }
-      },
-
-      toggleCategory: function (category) {
-        this.openCategories[category] = !this.openCategories[category];
-      },
-
-      reloadTools: function () {
-        var self = this;
-        var loadingTimer = setTimeout(function () { self.reloading = true; }, 200);
-        hxJson(api.toolsReload, 'POST')
-          .then(function () { return hxFetch(api.tools); })
-          .then(function (r) { return r.json(); })
-          .then(function (data) {
-            clearTimeout(loadingTimer);
-            self.tools = data;
-            self.reloading = false;
-          })
-          .catch(function () {
-            clearTimeout(loadingTimer);
-            self.reloading = false;
-          });
-      },
-
-      _save: function () {
-        var chatId = StateManager.get('chat_id');
-        if (chatId) {
-          hxJson(api.chat(chatId), 'PATCH', {
-            tool_calls_enabled: this.enabled,
-            tool_read_only: this.readOnly,
-            max_tool_iterations: this.maxIterations,
-          });
-        }
-        this._expose();
-      },
-
-      _expose: function () {
-        window._toolConfig = { enabled: this.enabled, read_only: this.readOnly };
-      },
-    };
-  });
-});
-
-window.sortTools = function (mode) {
-  var root = document.getElementById('tools-modal-data');
-  if (root) Alpine.$data(root).sortMode = mode;
-};
-</script>

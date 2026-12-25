@@ -20,8 +20,10 @@ Companions — read the one that owns the area instead of re-deriving it here:
     node tests/frontend/test-x.js       # one JS test; helpers.js has the DOM mocks
 
 Agent venv: `.venv` belongs to the user and is not shared — never delete or rebuild
-it. Use `.venv-agent` with `UV_PROJECT_ENVIRONMENT=/workspace/.venv-agent` for any
-`uv run`/`uv sync`/pytest/server command, or call `.venv-agent/bin/python` directly.
+it. Use the env var `UV_PROJECT_ENVIRONMENT=/workspace/.venv-agent` for any `uv
+sync`/`uv run`/pytest/server command, e.g. run
+`UV_PROJECT_ENVIRONMENT=/workspace/.venv-agent uv sync --locked --group dev` first
+if the venv is missing or stale. Don't call `.venv-agent/bin/python` directly.
 
 `static/tailwind.css` is generated and gitignored — rebuild after any CSS or template
 change. `tests/frontend/grid-audit.js` is Playwright against a running server, so it

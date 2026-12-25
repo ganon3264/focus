@@ -13,7 +13,7 @@
     var name = info.name || '';
     var initial = esc((name || '?').charAt(0));
     var imageSrc = info.image ? window.assetUrl(info.image) : '';
-    var html = '<div class="row' + (info.meta ? ' entity-row trash-row' : '') + '">';
+    var html = '<div class="row readout' + (info.meta ? ' entity-row trash-row' : '') + '">';
     if (imageSrc) {
       html += '<span class="avatar"><img src="' + esc(imageSrc) + '" loading="lazy" alt=""></span>';
     } else {

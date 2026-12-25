@@ -112,16 +112,8 @@ html[data-tone='light'] .message {
   background-image: var(--msg-wash), linear-gradient(var(--mat-glow), var(--mat-shade));
 }
 
-.message[data-role]:hover {
-  background-image: var(--msg-wash), linear-gradient(var(--mat-hi), var(--mat-shade));
-}
-
 .message-ancestor {
   opacity: 0.72;
-}
-
-.message-ancestor:hover {
-  opacity: 1;
 }
 
 .message-ancestor .toolbar,
