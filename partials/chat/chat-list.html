@@ -16,7 +16,7 @@
   data-chat-id="{{ chat.id }}"
 >
   <a href="/chat/{{ chat.id }}" class="row-link">
-    <span class="row-title">{{ chat.last_message or "New chat" }}</span>
+    <span class="row-title markdown-content">{{ chat.last_message or "New chat" }}</span>
     <span class="row-meta">
       <span class="row-meta-date">{{ chat.updated_at[5:10] }}</span>
       {% if chat.persona_name %}<span class="row-meta-persona">{{ chat.persona_name }}</span>{% endif %}
