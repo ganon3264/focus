@@ -1,0 +1,7 @@
+{% from "modal-shell.html" import modal_shell %}
+{% from "macros.html" import empty_state %}
+{% call modal_shell('modal-presets', 'Presets', max_width='760px', content_style='height:70vh;', overlay_class='modal-bands-shell') %}
+<div id="presets-modal-body" class="flex-1 min-h-0 flex flex-col">
+  <div id="presets-modal-body-inner" class="h-full">{{ empty_state('Loading…', attrs='data-ui="loading"') }}</div>
+</div>
+{% endcall %}

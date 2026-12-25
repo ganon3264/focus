@@ -1,4 +1,6 @@
 {% from "macros.html" import hint_tooltip, reload_key, empty_state %}
+{% from "modal-shell.html" import modal_shell %}
+{% call modal_shell('modal-itemizer', 'Prompt Itemizer', max_width='700px', content_style='height:80vh;', overlay_class='modal-bands-shell') %}
 <div x-data="itemizerModal()" @itemizer-open.window="load()" class="modal-bands">
   <div class="modal-band-head">
     <div class="rail">
@@ -84,6 +86,7 @@
     </template>
   </div>
 </div>
+{% endcall %}
 
 <script>
   document.addEventListener('alpine:init', () => {

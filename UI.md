@@ -257,5 +257,4 @@ modal of their own.
 3. **Retry modal booleans are `.check`**, unlike every other toggle; read by id in
    `providers.js`.
 4. **Remaining `.link` sites** that could become other primitives: summary boundary
-   (`partials/chat/message.html`), "Restore default wording" (Summary Settings),
-   extension "Configure", persona note links.
+   (`partials/chat/message.html`), extension "Configure", persona note links.

@@ -934,6 +934,21 @@
   min-width: 0;
 }
 
+.summary-settings-provider {
+  flex: 0 1 calc(var(--u) * 32);
+  margin-left: auto;
+}
+
+.summary-instruction {
+  display: flex;
+  flex-direction: column;
+  gap: var(--inset);
+}
+
+.summary-instruction > .rail {
+  margin: 0;
+}
+
 /* ── Arranger rows ────────────────────────────────────────────────────────
    The prompt arranger and the Advanced list tabs share one anatomy: a row whose
    grip drags it, whose title group expands it, and whose trailing keys toggle

@@ -1,8 +1,11 @@
-{% from "macros.html" import icon_plus, icon_close, icon_expand, hint_tooltip, row_label, slider_row, toggle, toggle_row %}
+{% from "macros.html" import icon_plus, icon_close, icon_expand, hint_tooltip, row_label, slider_row, toggle, toggle_row, tab_bar %}
+{% from "modal-shell.html" import modal_shell %}
 {# Body of the Samplers modal: the tab strip rides in the modal head, so the body
    is the readout rail naming the provider these samplers are stored against and
    one lane per tab. The component root is the overlay, which is what lets the
    head and the body share `tab`. #}
+{% set sampler_head_tabs %}{{ tab_bar([('standard', 'Standard'), ('advanced', 'Advanced'), ('custom', 'Custom Body')]) }}{% endset %}
+{% call modal_shell('modal-sampler', 'Generation Parameters', max_width='620px', width='92vw', content_style='height:min(80vh, 700px);', overlay_class='modal-bands-shell', header_class='modal-head-tabs', head_extra=sampler_head_tabs, overlay_attrs='x-data="samplerModal()"') %}
 <div
   @provider-changed.window="onProviderChanged($event.detail)"
   @preset-changed.window="onPresetChanged($event.detail)"
@@ -143,6 +146,7 @@
     </div>
   </div>
 </div>
+{% endcall %}
 
 <script>
   document.addEventListener('alpine:init', () => {

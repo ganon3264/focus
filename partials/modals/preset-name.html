@@ -1,0 +1,16 @@
+{% from "modal-shell.html" import modal_shell %}
+{% from "macros.html" import modal_footer %}
+<!-- PRESET NAME MODAL — one dialog, three verbs: create, rename, duplicate.
+     The mode lives on the form; the title and the verb follow it. -->
+{% call modal_shell('modal-preset-name', 'New Preset', max_width='440px', foot=true) %}
+<form id="preset-name-form" class="stacked-form" data-action="actionSubmitPresetName" data-mode="new" data-preset-id="">
+  <div class="form-group">
+    <span class="field-label">Preset Name</span>
+    <input type="text" name="name" id="preset-name-input" class="field" required autocomplete="off" placeholder="e.g. General 1.2" />
+  </div>
+  {% call modal_footer(hint='') %}
+  <button type="button" class="btn" data-action="actionCloseModal" data-modal-id="modal-preset-name">Cancel</button>
+  <button type="submit" id="preset-name-submit" class="btn create">Create</button>
+  {% endcall %}
+</form>
+{% endcall %}

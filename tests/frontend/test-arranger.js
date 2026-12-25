@@ -99,16 +99,20 @@ add(
     '<div data-ui="summary-settings-form" data-default-instruction="Default instruction" data-default-template="&lt;summary&gt;{{summary}}&lt;/summary&gt;">' +
       '<input type="hidden" id="summary-settings-enabled" value="1" />' +
       '<div data-ui="summary-enabled" class="switch active" aria-checked="true"></div>' +
-      '<textarea id="summary-settings-instruction"></textarea>' +
-      '<input id="summary-settings-keep" />' +
-      '<input id="summary-settings-max-tokens" />' +
-      '<div data-ui="summary-provider-field">' +
-        '<div x-data="{ selectedValue: \'\' }">' +
-          '<input type="hidden" id="summary-settings-provider" />' +
-          '<div data-value="">Same as chat</div>' +
-          '<div data-value="prov1">Provider One</div>' +
+      '<div data-ui="summary-settings-children">' +
+        '<textarea id="summary-settings-instruction"></textarea>' +
+        '<input id="summary-settings-keep" />' +
+        '<input id="summary-settings-max-tokens" />' +
+        '<div data-ui="summary-provider-field">' +
+          '<div x-data="{ selectedValue: \'\' }">' +
+            '<input type="hidden" id="summary-settings-provider" />' +
+            '<button type="button" id="summary-settings-provider-trigger"></button>' +
+            '<div data-value="">Same as chat</div>' +
+            '<div data-value="prov1">Provider One</div>' +
+          '</div>' +
         '</div>' +
       '</div>' +
+      '<button type="button" id="summary-settings-restore"></button>' +
     '</div>' +
   '</div>'
 );
@@ -202,11 +206,25 @@ async function main() {
   assertEqual(String(doc.getElementById('summary-settings-max-tokens').value), '2048', 'summary open: fills max tokens');
   assertEqual(doc.getElementById('summary-settings-provider').value, 'prov1', 'summary open: fills provider');
   assertDeepEqual(openCalls, ['modal-summary-settings'], 'summary open: opens the modal');
+  assert(doc.getElementById('summary-settings-instruction').disabled, 'summary open: disabled setting disables instruction');
+  assert(doc.getElementById('summary-settings-keep').disabled, 'summary open: disabled setting disables keep');
+  assert(doc.getElementById('summary-settings-max-tokens').disabled, 'summary open: disabled setting disables max tokens');
+  assert(doc.getElementById('summary-settings-provider-trigger').disabled, 'summary open: disabled setting disables provider');
+  assert(doc.getElementById('summary-settings-restore').disabled, 'summary open: disabled setting disables restore');
+  assert(doc.querySelector('[data-ui="summary-settings-children"]').classList.contains('grayscale'), 'summary open: disabled setting grays out fields');
 
   // ── restore default wording uses the server-provided default ──
   doc.getElementById('summary-settings-instruction').value = 'changed';
   window.restoreSummaryInstruction();
   assertEqual(doc.getElementById('summary-settings-instruction').value, 'Default instruction', 'restore: default wording restored');
+
+  // ── toggling the master switch re-enables the dependent controls ──
+  window.toggleSummarySetting(doc.querySelector('[data-ui="summary-enabled"]'));
+  assertEqual(doc.getElementById('summary-settings-enabled').value, '1', 'summary toggle: enabled state written');
+  assert(!doc.getElementById('summary-settings-instruction').disabled, 'summary toggle: instruction enabled');
+  assert(!doc.getElementById('summary-settings-keep').disabled, 'summary toggle: keep enabled');
+  assert(!doc.getElementById('summary-settings-restore').disabled, 'summary toggle: restore enabled');
+  assert(!doc.querySelector('[data-ui="summary-settings-children"]').classList.contains('grayscale'), 'summary toggle: fields restored');
 
   // ── save persists the edited settings, closes, reloads and toasts ──
   clearCalls();

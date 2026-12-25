@@ -107,7 +107,6 @@ icon_sliders, in_chat_controls, toggle, verb_slot, media_tray, tab_bar %}
       {{ block_editor_preview(block.content, 'content', 'Empty, click to edit') }}
     </div>
     <div class="arranger-controls">
-      <div class="arranger-select">{{ role_select(block, 'role-' ~ block.id, role_onchange) }}</div>
       <button
         type="button"
         class="btn sm"
@@ -115,6 +114,7 @@ icon_sliders, in_chat_controls, toggle, verb_slot, media_tray, tab_bar %}
       >
         {{ icon_sliders(14) }} Summary settings
       </button>
+      <div class="arranger-select">{{ role_select(block, 'role-' ~ block.id, role_onchange) }}</div>
     </div>
 
     {% elif block.block_type == 'chat_history' %}

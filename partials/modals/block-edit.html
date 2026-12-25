@@ -1,0 +1,51 @@
+{% from "modal-shell.html" import modal_shell %}
+{% from "macros.html" import modal_footer, icon_chevron_left, icon_chevron_right %}
+{% call modal_shell('block-edit-modal', 'Edit Block Content', max_width='896px', width='90vw', foot=true, content_style='height:85vh;', z_index='200', overlay_close=true, dirty_fields='#block-modal-textarea,#block-modal-reasoning', dirty_label='this block') %}
+<div class="stacked-form">
+  <div class="msg-blocks">
+    <section class="msg-block" id="block-modal-content-block">
+      <div class="rail">
+        <span>Text</span>
+        <span class="tag role-system" data-ui="block-role-tag">System</span>
+        <span class="row-value" data-ui="block-count"></span>
+        <span class="row-value" data-ui="block-sep" aria-hidden="true">·</span>
+        <span class="row-value" data-ui="block-index"></span>
+        <div class="rail-actions flush">
+          <button type="button" class="key sm" data-ui="block-modal-prev" onclick="switchBlockModal(-1)" title="Previous block" aria-label="Previous block">
+            {{ icon_chevron_left(14) }}
+          </button>
+          <button type="button" class="key sm" data-ui="block-modal-next" onclick="switchBlockModal(1)" title="Next block" aria-label="Next block">
+            {{ icon_chevron_right(14) }}
+          </button>
+        </div>
+      </div>
+      <textarea id="block-modal-textarea" class="field sized msg-block-text" placeholder="Enter block content…"></textarea>
+    </section>
+    <section class="msg-block hidden" id="block-modal-reasoning-block">
+      <div class="rail">
+        <span class="tag active">Reasoning</span>
+        <span class="tag role-system" data-ui="block-role-tag">System</span>
+        <span class="row-value" data-ui="block-count"></span>
+        <span class="row-value" data-ui="block-sep" aria-hidden="true">·</span>
+        <span class="row-value" data-ui="block-index"></span>
+        <div class="rail-actions flush">
+          <button type="button" class="key sm" data-ui="block-modal-prev" onclick="switchBlockModal(-1)" title="Previous block" aria-label="Previous block">
+            {{ icon_chevron_left(14) }}
+          </button>
+          <button type="button" class="key sm" data-ui="block-modal-next" onclick="switchBlockModal(1)" title="Next block" aria-label="Next block">
+            {{ icon_chevron_right(14) }}
+          </button>
+        </div>
+      </div>
+      <textarea id="block-modal-reasoning" class="field sized msg-block-text" placeholder="Enter reasoning content that will be prefilled before the model response…"></textarea>
+    </section>
+  </div>
+  {% call modal_footer() %}
+  <button type="button" class="key" onclick="openMacroHelp()" title="Macro reference" aria-label="Macro reference">
+    <span class="hint-glyph">?</span>
+  </button>
+  <button type="button" class="btn" data-action="actionCloseModal" data-modal-id="block-edit-modal">Cancel</button>
+  <button type="button" class="btn primary" id="block-modal-save" data-dirty-save onclick="saveBlockModal()">Save</button>
+  {% endcall %}
+</div>
+{% endcall %}

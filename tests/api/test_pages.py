@@ -358,7 +358,9 @@ class TestListSortPrefs:
     async def test_tools_default_is_az(self, client):
         chat, _, _, _ = await _seed_chat(client)
         resp = await client.get(f"/chat/{chat['id']}")
-        assert re.search(r"sortMode:\s*'az'", resp.text)
+        node = parse_html(resp.text).find(id="tools-modal-data")
+        assert node is not None
+        assert node.get("data-sort-mode") == "az"
 
 
 class TestStandalonePagesGone:

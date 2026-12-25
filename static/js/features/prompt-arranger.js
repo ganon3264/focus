@@ -177,13 +177,29 @@
   };
 
   function setSummaryEnabled(enabled) {
+    enabled = !!enabled;
     var hidden = document.getElementById('summary-settings-enabled');
     if (hidden) hidden.value = enabled ? '1' : '0';
     var sw = document.querySelector('[data-ui="summary-enabled"]');
     if (sw) {
-      sw.classList.toggle('active', !!enabled);
+      sw.classList.toggle('active', enabled);
       sw.setAttribute('aria-checked', enabled ? 'true' : 'false');
     }
+    var children = document.querySelector('[data-ui="summary-settings-children"]');
+    if (children) {
+      children.classList.toggle('opacity-40', !enabled);
+      children.classList.toggle('grayscale', !enabled);
+      children.classList.toggle('pointer-events-none', !enabled);
+      children.setAttribute('aria-disabled', enabled ? 'false' : 'true');
+      ['textarea', 'input', 'button'].forEach(function (tag) {
+        children.querySelectorAll(tag).forEach(function (el) {
+          if (el.type === 'hidden' || el.getAttribute('type') === 'hidden') return;
+          el.disabled = !enabled;
+        });
+      });
+    }
+    var restore = document.getElementById('summary-settings-restore');
+    if (restore) restore.disabled = !enabled;
   }
 
   function setSummaryProvider(value) {
@@ -203,11 +219,21 @@
     }
   }
 
+  function updateSummaryInstructionCount() {
+    var ta = document.getElementById('summary-settings-instruction');
+    var el = document.getElementById('summary-settings-instruction-count');
+    if (!ta || !el) return;
+    el.textContent = typeof window.wordCountLabel === 'function' ? window.wordCountLabel(ta.value) : '';
+  }
+
+  window.updateSummaryInstructionCount = updateSummaryInstructionCount;
+
   function fillSummarySettings(settings) {
     settings = settings || {};
     setSummaryEnabled(settings.active);
     var instruction = document.getElementById('summary-settings-instruction');
     if (instruction) instruction.value = settings.instruction || '';
+    updateSummaryInstructionCount();
     var keep = document.getElementById('summary-settings-keep');
     if (keep) keep.value = settings.keep != null ? settings.keep : '';
     var maxTokens = document.getElementById('summary-settings-max-tokens');
@@ -235,20 +261,17 @@
 
   window.toggleSummarySetting = function (el) {
     var hidden = document.getElementById('summary-settings-enabled');
-    var next = hidden && hidden.value === '1' ? '0' : '1';
-    if (hidden) {
-      hidden.value = next;
-      if (hidden.dispatchEvent && typeof Event !== 'undefined')
-        hidden.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-    el.classList.toggle('active', next === '1');
-    el.setAttribute('aria-checked', next === '1' ? 'true' : 'false');
+    var next = !(hidden && hidden.value === '1');
+    setSummaryEnabled(next);
+    if (hidden && hidden.dispatchEvent && typeof Event !== 'undefined')
+      hidden.dispatchEvent(new Event('change', { bubbles: true }));
   };
 
   window.restoreSummaryInstruction = function () {
     var ta = document.getElementById('summary-settings-instruction');
     if (!ta) return;
     ta.value = summaryDefaults().instruction || window.SUMMARY_DEFAULT_INSTRUCTION || '';
+    updateSummaryInstructionCount();
     if (ta.dispatchEvent && typeof Event !== 'undefined')
       ta.dispatchEvent(new Event('input', { bubbles: true }));
   };

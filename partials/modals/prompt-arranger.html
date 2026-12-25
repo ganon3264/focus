@@ -1,0 +1,8 @@
+{% from "modal-shell.html" import modal_shell %}
+{% call modal_shell('modal-arranger', 'Prompt Arranger', max_width='600px', width='90vw',
+content_style='height:85vh;', overlay_class='modal-bands-shell') %}
+<div id="arranger-modal-body" class="modal-bands">
+  {% set arranger_lazy = true %}
+  {% include "presets/prompt-arranger-body.html" %}
+</div>
+{% endcall %}

@@ -1,0 +1,5 @@
+{% from "modal-shell.html" import modal_shell %}
+{% from "macros.html" import empty_state %}
+{% call modal_shell('modal-message-usage', 'Usage', max_width='440px') %}
+<div id="message-usage-body" class="flex flex-col gap-3">{{ empty_state('Loading…') }}</div>
+{% endcall %}
