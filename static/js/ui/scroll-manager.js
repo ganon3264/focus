@@ -5,8 +5,9 @@
 // — and pinning is its inverse, so the steady state is always "pinned" and the
 // only slack is subpixel jitter in the three scroll metrics. Growth is the only
 // signal: a token rendered, a reasoning block unfolded, a tool card opened, an
-// image decoded, pruned rows re-inflated. All of them resize the list, so all of
-// them land in onGrowth and no stream handler has to remember to scroll.
+// image decoded, pruned rows re-inflated, the composer expanding. All of them
+// resize the list or the scroller, so all of them land in onGrowth and no
+// stream handler has to remember to scroll.
 (function () {
   var SLACK = 1; // subpixel jitter in scrollHeight/scrollTop/clientHeight
 
@@ -63,8 +64,7 @@
       growth = Math.max(0, height - composerBase);
     }
     var next = Math.max(messageGap, baseHeadroom - growth) + 'px';
-    if (scroller.style.setProperty) scroller.style.setProperty('--chat-headroom', next);
-    else scroller.style['--chat-headroom'] = next;
+    scroller.style.setProperty('--chat-headroom', next);
   }
 
   function pin() {

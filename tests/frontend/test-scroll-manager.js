@@ -10,6 +10,13 @@ var fs = require('fs');
 
 var SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'ui', 'scroll-manager.js'), 'utf8');
 
+var BASE_HEADROOM = 140;
+var MESSAGE_GAP = 20;
+var COMPOSER_CLEARANCE = 40;
+var COMPOSER_MIN_HEIGHT = 60;
+var COMPOSER_BASE_HEIGHT = COMPOSER_CLEARANCE + COMPOSER_MIN_HEIGHT;
+var appliedHeadroom = BASE_HEADROOM;
+
 // ── DOM: a scroller with a list inside it ──
 var list = h.makeElement('div');
 list.id = 'message-list';
@@ -18,8 +25,13 @@ var scroller = h.makeElement('div');
 scroller.className = 'chat-center';
 scroller.dataset.ui = 'chat-center';
 scroller.style = {
-  _props: {},
-  setProperty: function (k, v) { this._props[k] = v; },
+  setProperty: function (k, v) {
+    if (k !== '--chat-headroom') return;
+    var next = parseFloat(v);
+    if (!isFinite(next) || next === appliedHeadroom) return;
+    scroller.scrollHeight -= appliedHeadroom - next;
+    appliedHeadroom = next;
+  },
 };
 scroller.appendChild(list);
 
@@ -27,7 +39,7 @@ var composerInput = h.makeElement('div');
 composerInput.id = 'standard-input-container';
 var composerBar = h.makeElement('div');
 composerBar.className = 'input-bar';
-composerBar._height = 80;
+composerBar._height = COMPOSER_BASE_HEIGHT;
 composerBar.getBoundingClientRect = function () { return { height: composerBar._height }; };
 
 var doc = h.createMockDocument();
@@ -43,9 +55,9 @@ doc.querySelector = function (sel) {
   return null;
 };
 global.getComputedStyle = function (el) {
-  if (el === list) return { paddingBottom: '96px', rowGap: '16px' };
-  if (el === composerBar) return { paddingBottom: '32px' };
-  if (el === composerInput) return { minHeight: '48px' };
+  if (el === list) return { paddingBottom: BASE_HEADROOM + 'px', rowGap: MESSAGE_GAP + 'px' };
+  if (el === composerBar) return { paddingBottom: COMPOSER_CLEARANCE + 'px' };
+  if (el === composerInput) return { minHeight: COMPOSER_MIN_HEIGHT + 'px' };
   return {};
 };
 
@@ -90,7 +102,8 @@ function grow(observer, delta) {
 // ── the first layout pass lands at the bottom ──
 (function () {
   var obs = load();
-  assert(!!obs, 'init observes the message list');
+  assert(obs._elements.indexOf(list) !== -1, 'init observes the message list');
+  assert(obs._elements.indexOf(scroller) !== -1, 'init observes the scroller');
   pins.length = 0;
   scroller.scrollHeight = 2000;
   obs._trigger();
@@ -158,26 +171,23 @@ function grow(observer, delta) {
   scrollHandler();
   var before = scroller.scrollTop;
   pins.length = 0;
-  composerBar._height = 120;
-  scroller.clientHeight -= 40;
-  scroller.scrollHeight -= 40;
+
+  composerBar._height = COMPOSER_BASE_HEIGHT + 30;
+  scroller.clientHeight -= 30;
   obs._trigger();
-  assertEqual(scroller.style._props['--chat-headroom'], '56px', 'composer eats the headroom');
   assertEqual(scroller.scrollTop, before, 'messages stay put while the headroom absorbs the composer');
   assertEqual(pins.length, 1, 'the pinned bottom is still re-asserted');
 
-  composerBar._height = 200;
-  scroller.clientHeight -= 80;
-  scroller.scrollHeight -= 40;
+  composerBar._height = COMPOSER_BASE_HEIGHT + 160;
+  scroller.clientHeight -= 130;
   obs._trigger();
-  assertEqual(scroller.style._props['--chat-headroom'], '16px', 'headroom floors at the message gap');
-  assertEqual(scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight, 'past the gap the composer pushes the view');
+  assertEqual(scroller.scrollTop, before + 40, 'past the gap the composer pushes the view');
+  assertEqual(scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight, 'the last turn stays at the bottom');
 
-  composerBar._height = 80;
-  scroller.clientHeight += 120;
-  scroller.scrollHeight += 80;
+  composerBar._height = COMPOSER_BASE_HEIGHT;
+  scroller.clientHeight += 160;
   obs._trigger();
-  assertEqual(scroller.style._props['--chat-headroom'], '96px', 'collapsing restores the full headroom');
+  assertEqual(scroller.scrollTop, before, 'collapsing restores the full headroom');
   window.ChatScroll.pin();
 })();
 
@@ -220,11 +230,14 @@ function grow(observer, delta) {
 // ── composer growth does not chase a reader who scrolled away ──
 (function () {
   var obs = MockRO._instances[MockRO._instances.length - 1];
+  composerBar._height = COMPOSER_BASE_HEIGHT + 120;
   scroller.clientHeight -= 120;
   pins.length = 0;
   obs._trigger();
   assertEqual(pins.length, 0, 'composer growth leaves an unpinned reader alone');
+  composerBar._height = COMPOSER_BASE_HEIGHT;
   scroller.clientHeight += 120;
+  obs._trigger();
 })();
 
 // ── a search hit owns the landing position ──

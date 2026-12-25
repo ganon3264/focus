@@ -12,9 +12,6 @@ function makeTextarea() {
   return {
     id: 'chat-input',
     value: '',
-    placeholder: 'Type a message…',
-    style: {},
-    scrollHeight: 20,
     addEventListener: function (name, fn) { (listeners[name] = listeners[name] || []).push(fn); },
     dispatch: function (name, ev) {
       var self = this;
@@ -48,7 +45,6 @@ global.document = {
   addEventListener: function (name, fn) { (docListeners[name] = docListeners[name] || []).push(fn); },
 };
 global.addEventListener = function (name, fn) { (winListeners[name] = winListeners[name] || []).push(fn); };
-global.getComputedStyle = function () { return { maxHeight: '248px' }; };
 global.getSvgSprite = function () { return ''; };
 global.StateManager = { get: function (key) { return key === 'chat_id' ? chatId : null; } };
 global.Prefs = { get: function () { return 'enter'; } };
@@ -83,12 +79,14 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   assertEqual(input.value, 'line one\nline two\nline three', 'draft: saved draft wins over restored form state');
 
   // ── Firefox fills the field after DOMContentLoaded, with no input event ──
-  input.value = '';
   input.value = 'restored by the browser\nafter our hook';
+  sendBtn.dataset.mode = 'stale';
   fireWin('load');
-  assertEqual(input.value, 'restored by the browser\nafter our hook', 'draft: page load leaves the browser-filled field alone');
+  assertEqual(input.value, 'restored by the browser\nafter our hook', 'draft: page load keeps the browser-filled field');
+  assertEqual(sendBtn.dataset.mode, 'send', 'draft: page load syncs the send button');
+  sendBtn.dataset.mode = 'stale';
   fireWin('pageshow');
-  assertEqual(input.value, 'restored by the browser\nafter our hook', 'draft: bfcache return leaves the field alone');
+  assertEqual(sendBtn.dataset.mode, 'send', 'draft: bfcache return syncs the send button');
 
   // ── Leaving the page flushes what the debounce still holds ──
   localStorage.removeItem('focus-draft-chat1');

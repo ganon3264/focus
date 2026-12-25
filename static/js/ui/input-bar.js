@@ -81,11 +81,6 @@
     }
   };
 
-  function syncComposer() {
-    if (!input) return;
-    updateSendButtonState();
-  }
-
   // A saved draft is the newest thing the user typed, so it wins over whatever
   // the browser kept from the last session.
   function restoreDraft() {
@@ -99,7 +94,7 @@
       }
     }
     if (saved) input.value = saved;
-    syncComposer();
+    updateSendButtonState();
   }
 
   if (input) {
@@ -130,8 +125,8 @@
   // Firefox applies its own form-state restoration after DOMContentLoaded and
   // does not fire an input event, so the send button is synced once the page
   // has settled and again when a bfcache navigation brings it back.
-  window.addEventListener('load', syncComposer);
-  window.addEventListener('pageshow', syncComposer);
+  window.addEventListener('load', updateSendButtonState);
+  window.addEventListener('pageshow', updateSendButtonState);
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') flushDraft();
