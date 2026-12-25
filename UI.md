@@ -1,76 +1,50 @@
 # UI layer — reference
 
-Everything here is about how Focus *looks and lays out*. Behaviour (state flow,
-streaming, providers, tools, compaction) is documented in `AGENTS.md`; this file
-owns the CSS architecture, the geometry numbers and the traps that keep biting.
-It is the detailed companion to `AGENTS.md`: the UI paragraphs there are the
-short version, and where the two disagree, this file is right.
-
----
+Visual system and layout rules. Behaviour lives in `AGENTS.md`; where this file
+and `AGENTS.md` disagree, this file wins.
 
 ## 1. Run and verify
 
 ```bash
-fuser -k 8010/tcp; uv run python main.py --host 127.0.0.1 --port 8010
+UV_PROJECT_ENVIRONMENT=/workspace/.venv-agent uv sync --locked --group dev
+UV_PROJECT_ENVIRONMENT=/workspace/.venv-agent uv run python main.py --host 127.0.0.1 --port 8000
 
-# static/tailwind.css is generated and gitignored — rebuild after ANY css/template change
-./bin/tailwindcss-linux-x64 -i static/tailwind-input.css -o static/tailwind.css
-
-node tests/frontend/grid-audit.js http://127.0.0.1:8010   # the ruler (check count scales with the seeded data)
-uv run pytest tests/ -q                                    # backend + all frontend
-uv run pytest tests/frontend -q -p no:cacheprovider        # frontend only
+./bin/tailwindcss-linux-x64 -i static/tailwind-input.css -o static/tailwind.css --minify
+node tests/frontend/grid-audit.js http://127.0.0.1:8000
+UV_PROJECT_ENVIRONMENT=/workspace/.venv-agent uv run pytest tests/units tests/api tests/frontend -q
+UV_PROJECT_ENVIRONMENT=/workspace/.venv-agent uv run pytest tests/frontend -q -p no:cacheprovider
 ```
 
-The ruler is the design gate: panes, chat rows, messages, every modal chassis
-(including nested dialogs and alternate tabs), band rhythm, foot symmetry, the
-theme split, toasts, the hint tooltip and the lightbox. Run it after layout work,
-not after every colour tweak.
-
-Screenshot both schemes (`colorScheme` in Playwright) and **zoom in** — clip the
-panel, never the full page; 1–2px errors are invisible at 1600×1000.
-
-Untracked scratch at repo root (`paste*.png`, `Screenshot_*`, `todo*.txt`,
-`workspace/`, `anima.md`) is the user's. Never `git add -A`.
-
----
+`static/tailwind.css` is generated — rebuild after any CSS or template change.
+`grid-audit.js` is Playwright against a running server, so `test.sh` skips it.
+Screenshot both schemes with `colorScheme` and clip/zoom the panel; 1–2px drift
+is invisible at full-page scale. Scratch files at repo root are the user's.
 
 ## 2. Layer model
 
 ```
-variables.css   grid + material + ink/tint tokens     (single source)
+variables.css   grid + material + ink/tint tokens      (single source)
 tokens.css      Tailwind @theme
 base.css        reset, scroll rule, media slot, sortable ghost
 animations.css  keyframes only
-surfaces/*      shell · sidebar · messages · forms · modals
+surfaces/*      shell · sidebar · messages · forms · modals · editor
 primitives.css  THE vocabulary — the only file that styles a control
 ```
 
-Import order (`static/tailwind-input.css`) is load-bearing:
+Import order is load-bearing (`static/tailwind-input.css`):
 `tailwindcss → variables → tokens → base → animations → surfaces/* → primitives`.
-Primitives come last so they win every collision. Surfaces may set **layout** on
-their own containers; they may not restyle a primitive.
+Primitives load last so they win collisions. Surfaces may set **layout** on their
+own containers; they may not restyle a primitive. `test_css_ownership.py` enforces
+that split (and scans every surface file).
 
-**Tone.** `variables.css` declares the material recipes twice: `:root` is the dark
-physics (a plate lit along its top edge, shaded along its bottom) and
-`html[data-tone='light']` is the light one — an outline plus a cast line, a recess
-that is a darker fill, a dark brushed texture, a 42% scrim. `data-tone` is set by
-`core/theme-palette.js` from the palette's own `--bg`, never from the scheme: a
-light theme parked in the dark slot still gets light physics. A new material token
-needs a value in both blocks, or a light theme silently falls back to nothing; a
-surface that overrides a `--mat-*` recipe locally (only `.message` does) needs its
-tone block too. Translucent intent washes and their ink are also tone-scoped: light
-themes keep daylight semantic hues, darken only hover steps, and get stronger
-tint alphas because the same alpha over a white surface washes out. Never
-re-derive a palette in another file — `resolve()`, the accent derivatives and
-`--text-on-accent` live in that one module.
+**Tone.** `variables.css` declares material recipes twice: `:root` is dark physics
+(lit top edge, shaded bottom), `html[data-tone='light']` is light physics
+(outline + cast line, darker recess, 42% scrim). `data-tone` comes from
+`core/theme-palette.js` based on the palette's `--bg`, never the OS scheme. A new
+`--mat-*` token needs both blocks; a surface overriding one locally needs its own
+tone block too (only `.message` does). Don't re-derive a palette elsewhere.
 
-`tests/frontend/test_css_ownership.py` enforces it: no look property
-(background/color/box-shadow/border*/font*/text-transform/letter-spacing) on a
-primitive's selector outside `primitives.css`, and no `:not(` anywhere. Layout
-properties (flex, width, padding, margin, gap, min-height) ARE allowed on
-primitives from a surface — that is how a container spaces its children.
-
-Vocabulary (closed set, shapes fixed, modifiers compose):
+Vocabulary (closed set):
 
 ```
 controls   .btn .key .nav .link .chip .tab .pager
@@ -79,319 +53,209 @@ structure  .rail .row .well .frame .panel .card .divider .disclosure .grip
 feedback   .toast .tooltip .spinner .empty .note .tag .avatar
 ```
 
-Intents `.primary .create .danger`; sizes `.sm .lg .xl`; plates `.raised`
-(a key in a well) and `.scrim` (a key over imagery — a translucent backing, never
-opaque); state classes as JS toggles them (`.active .hidden .expanded .drag-over
-.favorite-active …`).
+Intents `.primary .create .danger`; sizes `.sm .lg` (`.xl` only on `.key`/`.avatar`);
+plates `.raised`, `.scrim`; states `.active .hidden .disabled .expanded .drag-over
+.favorite-active …`. `.link` is a sans text action with no underline; `.link.meta`
+borrows a readout line's mono/faint voice.
 
-**Type discipline:** engraved type (mono, caps, tracked) belongs to section
-headers and modal titles only. Buttons, fields and row values are quiet sans;
-rows' data readouts are lowercase mono. `.link` is a sans text action that
-earns its affordance from ink and cursor — **no underline** (a rule under the
-text turned every text action into a link in a document, not a verb). `.link.meta`
-borrows a readout line's voice (mono, faint) for actions that live inside one,
-like the message rail's reasoning toggle.
+**Type discipline:** engraved type (mono, caps, tracked) is for section headers and
+modal titles only. Controls, fields and row values are quiet sans; row readouts
+are lowercase mono.
 
----
-
-## 3. Geometry — one number
-
-`--modal-pad` **20** — the panel inset. Head, body, foot and every band pad their
-content by it on all four sides, and there are no gaps between bands. A band's
-content therefore always has the same air above, below and beside it, whatever it
-is next to.
+## 3. Geometry and layout
 
 ### Banded chassis (`.modal-bands`)
 
 ```
-.modal-bands-shell   (modal_shell overlay_class)  tints head + body chrome
-  .modal-band-head        rail: the collection's readout and verbs
-  .modal-band-toolbar     optional: search / filter / sort  (no vertical padding of its own — the bands around it supply it)
-  .modal-band-lane        the one scrolling plane, full-bleed groove, own 20 padding
-  .modal-band-foot        optional closing verb plate, right-aligned verbs
+.modal-bands-shell (modal_shell overlay_class)  tints head + body chrome
+  .modal-band-head        rail: collection readout and verbs
+  .modal-band-toolbar     optional search/filter/sort (top pad 0, bottom 20)
+  .modal-band-lane        the one scrolling plane, full-bleed groove, own 20 pad
+  .modal-band-foot        optional closing verb plate, right-aligned
 ```
 
-- Bands pull out to the panel's inner edges (`margin-inline: -20; padding-inline:
-  20`) so grooves and plane edges run full width while content keeps the inset.
-- The stack has **no gap**; the first and last children carry the panel edge
-  (`.modal-bands > :first-child { padding-top: 20 }` etc.).
-- **Chrome is one tint.** The shell paints `--ink-1` on the head and the body
-  *once*; bands are transparent over it. `--ink-1` is a translucent colour-mix —
-  a band that paints it too doubles the layer and steps ~5 RGB lighter exactly
-  where it starts (that was a real, long-lived "why is there a seam" bug).
-- **Shell selectors must be direct-child** (`> .modal-panel > .modal-head`) —
-  nested modals (provider form inside the banded providers modal, retry modal
-  inside that) otherwise inherit `padding-block: 0` and a doubled tint.
-- `.modal-head` is `padding: 20` (title inset equally above and below).
-  `.modal-foot` (a *footed, unbanded* modal) is `padding: 20`.
-- **Tabs live in the head, not in the chassis.** A tabbed modal
-  (`.modal-head-tabs`, `head_extra=<tab_bar(...)>`) names two things on one
-  faceplate row: the modal by its engraved title, the section by the strip
-  beside it — strip `flex: 1 1 auto`, close key `margin-left: auto`, and the
-  strip centred in the same head height as an untabbed modal (its vertical
-  padding shrinks to fit the 32px tabs, horizontal stays 20). The
-  selection state sits on the overlay (`overlay_attrs`), which is what lets the
-  head and the body share `tab`. The strip paints nothing: a tab is a bare
-  label and the selected one is the `.chip.active` plate recipe, so the modal
-  needs no well and no underline. Every tab body keeps its own head band — the
-  section rail names the tab you are on and carries its explainer, plus the
-  section's verbs when it has any. Per-tab banded bodies live in `.modal-tabs >
-  .modal-tab > .modal-bands`.
-- Never put `.rail` on `.modal-head` (its 24px height collapses the head).
+`--modal-pad: calc(var(--u) * 5)` = 20. Bands pull out to the panel's inner edges
+(`margin-inline: -20; padding-inline: 20`) so grooves run full width while content
+keeps the inset. The stack has **no gap**; first/last children carry the panel edge.
+Chrome is one tint: the shell paints `--ink-1` on head and body *once*; bands are
+transparent over it. Painting `--ink-1` twice steps ~5 RGB and creates a seam.
+Shell selectors must be direct-child (`> .modal-panel > .modal-head`); nested modals
+otherwise inherit padding/tint. `.modal-head` and an unbanded `.modal-foot` pad 20.
+
+**Tabs live in the head**, not the chassis: `.modal-head-tabs`, `head_extra=tab_bar`.
+The strip paints nothing; a tab is a bare label and the selected one is the
+`.chip.active` plate recipe. Selection state lives on the overlay (`overlay_attrs`),
+shared by head and body. Every tab body keeps its own head band. Per-tab banded
+bodies are `.modal-tabs > .modal-tab > .modal-bands`. Never put `.rail` on
+`.modal-head` — its 24px height collapses the head.
 
 ### Rows and settings columns
 
-Three row kinds — using the wrong one is the most common way to wreck a layout:
-
 | class | height | what it is |
 |---|---|---|
-| `.row` | 32 | a clickable list row: hover band, groove, cursor |
-| `.row.sm` | 24 | a compact list row |
-| `.row.setting` / `.field-row.setting` | 28 | **one line of a settings column**: caption + control, no groove, 8px inline padding so a hover band has margins |
+| `.row` | 32 | clickable list row: hover band, groove, cursor |
+| `.row.sm` | 24 | compact list row |
+| `.row.setting` / `.field-row.setting` | 28 | settings line: caption + control, no groove, no hover band, 8px inline padding |
+| `.row.readout` | 32 | readout row: no hover band, no groove, no cursor |
 
-Modifiers that compose with either row kind:
+Modifiers compose with row kinds: `.labeled` caption 176px (`44u`), `.labeled.tight`
+88px (`22u`), `.fit` field fills row, `.row-cell` composite control fills row,
+`.grooved` keeps the dark bottom groove on a lone control row. A `.row` that is
+not clickable should be `.readout` or `.setting` — hover bands are for interactive
+targets only. `.card` is not clickable: no hover highlight, no pointer cursor.
 
-- `.labeled` — caption takes a fixed 176px (`44u`) column, so every control in a
-  column starts on the same line (sliders' tracks, provider inputs).
-- `.fit` — the `.field` in the row fills the remaining width.
-- `.row-cell` — a composite control (the shared `custom_select`) fills the row.
-- `.labeled.tight` — a caption column sized for a side pane (88px, the entity
-  editor's identity rows), where the full 176px would leave the control unreadable.
-- `.grooved` — a lone row that is a *control*, not the tail of a list: keeps the
-  groove's dark bottom line instead of closing on the lit edge (the sidebar's
-  preset readout).
+Settings columns (`sampler-group`, `tool-pane`, `tool-category`, `regex-group`,
+`prefs-group`, `retry-rows`, `provider-section`, `theme-group`) stack lines with
+**one gap: 12** (`--inset`). Sliders are lines too (`slider_row` emits
+`.field-row.setting.labeled`). A caption has one voice: `.setting > .row-title`
+is 13px/500/82% for both row kinds; use `row_label`, `toggle_row`, `slider_row`.
+`hint_tooltip` inherits its caption's size/line height, so keep it inside the
+caption's inline flex. Prose captions use `.row-title.wrap` and top-align the row.
 
-Settings columns (`sampler-group`, `tool-settings`, `provider-section`,
-`retry-rows`, `theme-colors`) stack their lines with **one gap: 12**. Sliders are
-lines too: `slider_row` emits `.field-row.setting.labeled` + range + value, not a
-two-line block.
+Dependent settings live in a `.well` plate directly under their enabling row:
+gap 12, `.sampler-children` pad 4px 8px, `.provider-plate` pad 4px 8px 8px.
+Prose fields stay stacked (`.form-group`: label above control, 4px gap). A
+textarea with controlled height carries `textarea.field.sized` (no native resize;
+min-height 96px including padding); never `.fixed`.
 
-**A caption has one voice.** `.setting > .row-title` owns the caption type
-(13px/500/82%) for both row kinds; a `.field-row` has no type of its own, so a
-slider caption and a toggle caption drift apart the moment that rule is missing.
-Use the macros (`row_label`, `toggle_row`, `slider_row`) instead of authoring the
-caption's inline flex by hand. `hint_tooltip` inherits its caption's size and line
-height, so keep it inside that caption's inline flex — a sibling of a `text-xs`
-label in an unstyled flex row renders the `?` at the 16px document default. A caption
-that is prose (an extension parameter's description) carries `.row-title.wrap` and
-the row top-aligns its control.
+### Text modals
 
-**Dependent settings live in a plate** — `.well` + `gap: 12` + `padding: 4px 8px`
-(`.sampler-children`, `.provider-plate`), directly under the row that enables
-them. The plate is the nesting cue; nothing is indented into no-man's land, and
-the children stay on the row grid. (The old `.branch` indent idiom is gone.)
+The message editor is two panes: a 224px (`56u`) side column (sequence outline —
+one `.row.sm` per block, active lit, All/Text filter in its rail — above the
+attachments rail and tray) beside `.msg-editor-main`. Only the editor lane scrolls;
+it bleeds to the panel's right edge so the modal inset clears the scrollbar. The
+lane renders one `.msg-block` per segment. Editable text/reasoning blocks are a
+sticky tool-chip strip toggling an inset card; text starts open, reasoning folded.
+Tool boundaries reuse the shared tool-group strip + hidden `.disclosure` cards
+(open in call order, remaining chips in the footer rail, Close all once >1 open).
+The textarea sits flush in the card body and has no resize grip.
 
-**Prose fields stay stacked** (`.form-group`: label above control, 4px between).
-Textareas and long text are not rows; that split is deliberate. A textarea whose
-height is decided for it (a pane filler, or one sized by its own `rows`) carries
-`textarea.field.sized`, which turns the native resize grip off — never `.fixed`,
-that is a Tailwind utility and utilities beat this file.
+Attachments are a rail + `.well` tray (`.well.media-row`); the thumb layer uses
+`.contents`, the add tile is last, cells are 48px and the tray hugs up to 176px
+before scrolling. `.well` is the drop target (`.well.drag-over`). The text
+expander is the same shape with one field and one foot.
 
-**The text modals are block-per-segment.** The message editor is two panes in
-the form: a 224px side column (the sequence outline — one `.row.sm` per block,
-the active one lit, with the All/Text filter in its rail — above the
-attachments rail and tray pinned to its floor) beside the editor lane
-(`.msg-editor-main`). Only the editor lane scrolls; it bleeds to the panel's
-right edge so the modal inset clears the scrollbar from the content, while a
-long sequence scrolls itself inside the side column. The lane renders one
-`.msg-block` per segment. Editable blocks (text and reasoning) are a tool-strip
-chip row toggling an inset card; the chip stays sticky while the hairline and
-expand key scroll away. Text starts open, reasoning folded, and both fold the
-same way (`.msg-block.collapsed` mirrors the closed card). Tool boundaries use
-the shared tool group with no outer block header: one inline strip of chips on
-top and a stack of hidden `.disclosure` cards beneath it, each card opening in
-call order when its chip is clicked, with the remaining closed chips in the
-footer rail and `Close all` in both rails once more than one card is open. The
-same strip-and-cards kit renders the chat's tool runs (contiguous calls and
-post-tool reasoning): chips and cards share a tool index, every card uses the
-primitive `.disclosure` head (`.disclosure-head`) with title/meta slots, sheen
-and disclosure behaviour. Nothing floats over the text, and the textarea has no
-grip (`sized`). Fields grow with their content down to a four-line floor and
-expanded tool results flow in full, so the lane is the only scroll plane — no
-field or card opens a second scrollbar inside it. The textarea sits flush in the
-card body like a tool result rather than carrying a second field border. Attachments are a rail + a `.well` tray: the
-well **is** the media gallery (`.well.media-row`), the thumb layer dissolves
-into it (`display: contents`) so the thumbs are the tray's own grid items, the
-add tile lives inside the tray, and it hugs its rows up to a 176 cap and
-scrolls past that. The entity editor's tray uses the same rule. The well is the
-drop target, so `.well.drag-over` gives the edge for free. The text expander is
-the same shape reduced to one field and one foot — the note is the footer's
-`hint='note'` variant, the length is a `.row-value` readout, and `Done` (indigo)
-is the closing verb.
+### Theme customizer
 
-**The theme customizer is one column.** A theme is a name and a palette, so the
-row is the theme and the row opens into its editor: the plate under it holds the
-name, the two slot assignments and a two-column board of colour lines, all ten
-tokens visible at once. A separate palette pane beside a short list is two
-columns of different heights for one object, and it put every swatch an arm's
-length from its caption.
+One column: each theme row carries its palette thumbnail, name, slot chips
+(Dark/Light) and verbs; selecting opens `.theme-editor` underneath with the Name
+row, a two-column `.theme-board` of `.theme-group` colour lines (all ten tokens),
+and the character-theme note.
 
-**The entity editor is two panes.** Identity (Portrait, Name / Group / Theme and
-Media as `row.setting.labeled.tight` rows on one caption/control column) beside the
-content (Description, Greeting), each pane naming its groups with a `.rail` that also
-carries the readouts and verbs (char count + expand, greeting pager). **No
-vertical divider**: a short identity column would leave a cut line hanging next
-to a tall description. The identity pane ends where its content ends
-(`align-self: start`) and scrolls only when the legacy card fields open; the
-extras (Custom blocks door, legacy card fields as a `.disclosure.rowlike`) follow
-the fields instead of being pinned to the floor, which is what used to leave a
-void in the middle of the column. The media gallery is the control of its own
-row: a `.well` grid of 48px cells whose left and right edges connect with the
-text inputs above, hugging its rows up to a 176px cap (`overflow-y: auto`) so
-six references no longer stretch the identity area; the add tile is its last
-cell, and the Media caption centers against the gallery like Portrait.
+### Entity editor and provider form
 
-**The provider form is three named groups**, and it is the reference for a
-settings column with more than one subject: a `.rail` header ("Connection",
-"Credentials", "Advanced") at `gap: 16` between groups, `gap: 12` within one,
-one caption column across all of them. Only a group the *type* brings (OpenRouter
-routing, Vertex project/region) is a plate, and it sits under the Model row that
-makes it appear — not at the bottom of the form, which is what made it look
-unrelated. The key list is flat grooved rows (drag handle, label, delete) with
-the count in the rail and the create verb in the rail too; an empty list is a
-`.provider-keys-empty` note, not a `.row` under the rail's hairline (two
-parallel rules 20px apart read as a bug). The retry row carries a readout
-(`5× · 2s → 20s`) so the toggle is not opaque. The key library "Add Key" opens is
-its own banded modal at 600px: the count and the create verb share the head
-rail, and the rows are readouts (name, masked preview, delete) that become pick
-targets in pick mode. Adding one is a **separate stacked form** (`modal-secret-new`)
-rather than a band inside the list — a form opening inside a content-sized modal
-moves the whole panel, and a collection that changes height under the pointer is
-the kind of jump this file exists to prevent. `grid-audit.js` measures it:
-rails on the modal inset, one caption column, one control line, one pitch per
-group.
+Entity editor: two panes, no vertical divider. Identity rows are
+`row.setting.labeled.tight`; extras (Custom blocks, legacy Card fields) are
+`.row` buttons, and Card fields opens its own nested modal, not an inline
+disclosure. The identity pane is `align-self: start` and scrolls on overflow. The
+media gallery is a `.well` grid of 48px cells hugging up to 176px before scrolling.
 
----
+Provider form: three named groups (Connection, Credentials, Advanced) with gap 16
+between groups and 12 within; one caption column across all. Type-specific plates
+sit under the Model row: OpenRouter routing, NanoGPT routing, Vertex project/region.
+The key list is flat grooved rows (drag handle, label, delete), count/create in the
+rail; an empty list is `.provider-keys-empty`, not a `.row`. The retry row carries a
+readout (`5× · 2s → 20s`). The key library is its own banded modal at 600px; rows
+are readouts that become pick targets in pick mode; adding a key is a separate
+stacked form (`modal-secret-new`).
 
 ## 4. Which modal is which shape
 
-| shape | modals |
-|---|---|
-| banded list | characters, personas, providers, presets, trash, char-blocks, itemizer, prompt arranger, saved keys |
-| head strip + one banded chassis per tab | System (Preferences · Tools · Extensions · Regex · Backups · Usage) |
-| head strip + shared bands | Samplers |
-| one column: the selected row opens into its palette board | Themes |
-| stacked form + foot | provider create/edit, auto-retry, new key, new theme, edit entity, edit message, summary, export, regex items, the preset naming dialog, the text expander |
+- **Banded list** (`overlay_class='modal-bands-shell'`): characters, personas,
+  providers, presets, trash, char-blocks, itemizer, prompt arranger, saved keys,
+  chat search, macro reference, option picker, fetch models.
+- **Head strip + one banded chassis per tab**: System (Preferences · Tools ·
+  Extensions · Regex · Backups · Usage); Samplers shares the head strip.
+- **One column: selected row opens into its palette**: Themes.
+- **Stacked form + foot**: provider create/edit, auto-retry, new key, new theme,
+  edit entity, edit message, summary, summary settings, the preset naming dialog,
+  the text expander.
+- **Share sheet**: `modal-share` (there is no separate export modal).
 
-Deliberately not banded: the stacked forms above (a form is not a collection).
+Regex items are `.arranger-item` rows inside the System modal's Regex tab, not a
+modal of their own.
 
----
+## 5. Live behaviour invariants
 
-## 5. Live behaviour you must not break from the UI side
-
-`AGENTS.md` has the detail; these are the UI-adjacent invariants.
-
-- **Refresh registry** (`core/refresh.js`) — one place maps resources to
-  surfaces. Mutation sites declare what they wrote; never hand-wire reloads from
-  a loader. Entity grids (`characterCards`, `personaCards`) re-fetch through
-  `window.reloadCharacterCards` / `reloadPersonaCards`, gated on the modal being
+- **Refresh registry** (`core/refresh.js`) maps resources to surfaces. Mutation
+  sites declare what they wrote; never hand-wire reloads from a loader. Entity
+  grids reload through `reloadCharacterCards`/`reloadPersonaCards`, gated on modal
   open.
-- **Presets are a collection modal.** The left section's preset control is a
-  readout row (`#preset-selector .preset-trigger`) that opens `modal-presets`;
-  choosing, creating, renaming, duplicating, deleting and importing all happen
-  in that one banded list (`features/presets.js`). The old dropdown-hanging-off-a-
-  field and its two separate rename/duplicate dialogs are gone — do not
-  reintroduce a second place where presets are managed. The naming dialog
-  (`modal-preset-name`) is one form with a `data-mode` of `new | rename |
-  duplicate`; its title and verb follow the mode.
-- **hxQueue** (`core/hx-queue.js`) — `hxGet`/`hxPost`/`hxFetch` share one
-  serializer AND issue from a dedicated `#hx-source` element carrying
-  `hx-sync="this:queue all"`. htmx queues per source element with a "last wins"
-  policy, so concurrent programmatic requests used to be *silently dropped*; the
-  dedicated source turns a drop into a queue. `hxJson(url, method, body)` is the
-  JSON write shape (`jsonOpts` when the options are composed with
-  `Refresh.mutate`), so no call site re-authors the header + stringify. Raw
-  `fetch` is reserved for transports the queue cannot carry (SSE readers, stop
-  requests with their own timeout, binary downloads, one slow external command)
-  and each carries a `// raw: <reason>` marker that
-  `tests/frontend/test_fetch_guard.py` enforces.
-- **Never short-circuit an htmx request you do not have to.** `ui/confirm.js`
-  only intercepts `htmx:confirm` when there is a question. Intercepting
-  unconditionally resolves `htmx.ajax`'s promise without sending anything, which
-  both lies to hxQueue and races htmx's queue.
-- **Streaming DOM** — message markup has one source (macros →
+- **Presets are a collection modal.** The sidebar preset control is a readout row
+  (`#preset-selector .preset-trigger`) that opens `modal-presets`; choosing,
+  creating, renaming, duplicating, deleting and importing all happen there. The
+  naming dialog (`modal-preset-name`) is one form with `data-mode` `new | rename |
+  duplicate`; title and verb follow the mode.
+- **hxQueue** (`core/hx-queue.js`) serializes `hxGet`/`hxPost`/`hxFetch` through a
+  dedicated `#hx-source` with `hx-sync="this:queue all"`. `hxJson(url, method,
+  body)` is the JSON write shape (`jsonOpts` when composed with `Refresh.mutate`).
+  Raw `fetch` is only for transports the queue cannot carry (SSE, stop timeout,
+  binary download, slow external command) and needs a `// raw: <reason>` marker
+  (`test_fetch_guard.py` enforces it).
+- **Never short-circuit an htmx request unnecessarily.** `ui/confirm.js` only
+  intercepts `htmx:confirm` when there is a question.
+- **Streaming DOM**: message markup has one source (macros →
   `partials/chat/message-templates.html` → `message-builder.js` clones; fixture
-  `tests/frontend/fixtures/message-templates.html` is guarded). Never
-  htmx-swap `#message-list`; `refreshMessageList` reconciles in place.
-- **Modal lifecycle** — everything opens/closes through `ModalController`.
-  Dirty tracking is opt-in via `modal_shell` params; save handlers close with
-  `{ discard: true }`.
+  guarded by `test_message_template.py`). Never htmx-swap `#message-list`;
+  `refreshMessageList` reconciles in place.
+- **Modal lifecycle**: everything opens/closes through `ModalController`; dirty
+  tracking is opt-in; save handlers close with `{ discard: true }`.
 
----
+## 6. Traps that have bitten
 
-## 6. Traps that have actually bitten
+- A translucent token painted twice is a seam (`--ink-1` and any
+  `color-mix(… transparent)`).
+- Descendant selectors on a shell class leak into nested modals — scope through
+  `> .modal-panel >`.
+- An `.hxGet` promise can resolve before the swap; wire post-swap work on
+  `htmx:afterSwap` keyed on the target id.
+- A partial gets at most one `<script>`; duplicating the block is valid HTML that
+  half-runs and loses wiring.
+- Writes must be serialized through `hxFetch`/`Refresh.mutate`; two raw PATCHes can
+  commit out of order.
+- `custom_select`'s `extra_classes` land on the trigger button, not its wrapper;
+  wrap in `.row-cell`.
+- `x-show` needs `x-cloak`; Alpine is deferred. Prefer it over `style="display:none"`.
+- `:has()` is not a substitute for an explicit flag in a swapped body.
+- Tailwind utilities lose to unlayered surface/primitives rules.
+- `:not(` is banned by convention (ownership module docstring); the current
+  `test_css_ownership.py` enforces primitive look ownership only.
+- A row missing its last verb reserves the slot (`verb_slot()`).
+- A collapsed pane's grip is a flex item, not an overlay — an absolute 40px strip
+  eats the chat scrollbar.
+- Rows inside a `.well` or `.card` paint no groove.
+- Hover bands belong only on interactive targets; non-clickable rows use
+  `.readout`/`.setting`, and `.card` has no hover/pointer cursor.
+- Don't rename `id`, `data-ui`, `data-action`, `hx-*`, or JS state classes
+  (`hidden active disabled expanded drag-over processed ready copied
+  favorite-active reasoning-open message-placeholder toast*`).
+- Screenshot with a hover applied when touching rows — the hover band exposes
+  padding/peek bugs.
 
-- **A translucent token painted twice is a seam.** See §3. Applies to any
-  `color-mix(… transparent)` token, not just `--ink-1`.
-- **Descendant selectors on a shell class leak into nested modals.** Always
-  scope through `> .modal-panel >`.
-- **`.hxGet`'s promise can resolve before the swap.** Wire post-swap work
-  (Sortable, counts) on `htmx:afterSwap` keyed on the target id.
-- **A partial gets exactly one `<script>`.** A duplicated block is valid HTML;
-  the browser parses half and the page loses its wiring.
-  `test_partial_has_one_inline_script` guards it.
-- **Writes must be serialised** — two `PATCH`es fired back to back can commit out
-  of order. Route them through `hxFetch` / `Refresh.mutate`.
-- **`custom_select`'s `extra_classes` land on the trigger button**, not its
-  `w-full` wrapper. Wrap it in `.row-cell` to size it inside a row.
-- **`x-show` needs `x-cloak`** (Alpine is deferred); `[x-cloak]` is defined in
-  `tailwind-input.css`. Prefer it over `style="display:none"`.
-- **`:has()` is not a substitute for an explicit flag** in a swapped body —
-  nested modals make `:has(.modal-foot)` match.
-- **Tailwind utilities lose** to unlayered surface/primitives rules. If a utility
-  "does nothing", a primitive already decided it.
-- **No `:not(`** anywhere (`test_css_ownership.py`).
-- **A row missing its last verb reserves the slot** (`verb_slot()`).
-- **A collapsed pane's grip is a flex item, not an overlay.** An absolutely
-  positioned 40px strip sits exactly on the chat scroller's right edge and eats
-  its scrollbar (the bar rides the scroller's border box, so padding or a gutter
-  does not move it — only taking the width out of the row does).
-- **Rows inside a `.well` or `.card` paint no groove** (primitive rule).
-- **Don't rename** `id`, `data-ui`, `data-action`, `hx-*`, or the state classes
-  JS toggles (`hidden active disabled expanded details drag-over processed ready
-  copied favorite-active reasoning-open message-placeholder toast*`).
-- **Screenshot with a hover applied** when touching rows — the hover band is
-  where the "no padding / 1px peek" class of bug shows up.
+## 7. Standing preferences
 
----
-
-## 7. User's standing preferences
-
-- **Symmetry over cleverness.** A band, a row, a caption gets the same air above
-  as below, or it reads as a bug. Mixed 24/12 rhythms were rejected outright.
-- **One inset.** Every modal region pads its content 20 on all four sides. Do
-  not introduce a second number.
-- **Hover and focus targets need margins around their text.** A highlight flush
-  with the caption looks cheap.
-- **A caption is a caption.** Same size, weight and colour on every line of a
-  column, whatever control sits beside it.
-- **Do not preserve a bad base.** Rebuild the structure when the structure is
-  the problem — polishing an invalid shape produces polish that still reads
-  wrong. (The provider form and the sampler were both rewritten, not nudged.)
-- **Two lines beat four things on one baseline.** Entity rows carry title over
-  meta; a row that needs a readout and verbs gets the height for it.
-- **The grip carries the role** in block lists, not the row's left edge.
-- Destructive verbs are ink + edge, not red washes; create is a tinted plate,
-  never solid. One create per surface where possible.
+- Symmetry over cleverness: same air above/below on bands, rows, captions.
+- One inset: modal regions pad content 20 on all four sides.
+- Hover/focus targets need margins around their text.
+- A caption is a caption: same size, weight, colour on every line of a column.
+- Don't preserve a bad base — rebuild the structure when the structure is wrong.
+- Two lines beat four things on one baseline: title over meta for entity rows.
+- The grip carries the role in block lists, not the row's left edge.
+- Destructive verbs are ink + edge, not red washes; create is a tinted plate, never
+  solid; one create per surface where possible.
 - Separators are grooves (dark + lit line), never a lone dark line. Carets and
   separator dots are drawn (`.caret-mark`), never glyphs.
 - Hairlines are `inset box-shadow`, never `border`. Geometry on the 4px grid.
 
----
-
 ## 8. Known debt
 
-1. **New overlays need a ruler hook** — `grid-audit.js` measures panes, chat
-   rows, messages, every modal layer, band rhythm, foot symmetry, the theme
-   split, toasts, the hint tooltip and the lightbox; a new surface needs its own
-   selectors and checks added there.
-2. **Form read/write** — ~15 implementations, ~100 hardcoded ids. Biggest churn,
-   no visible payoff; leave it unless a feature needs it.
-3. **The retry modal's booleans are `.check`, every other setting is a
-   `.switch`** — they are `<input type=checkbox>` read by id from
-   `providers.js`, so switching them means teaching `refreshRetryHint` /
-   `populateRetryForm` the `.switch` shape.
-4. **`.link` users still to eyeball after the underline removal** — summary
-   boundary button, itemizer reasoning toggle, extensions "Configure", the
-   arranger's "Restore default". The message rail's reasoning toggle is settled
-   (`.link.meta`).
+1. **New overlays need a ruler hook** — `grid-audit.js` measures panes, chat rows,
+   messages, every modal layer, band rhythm, foot symmetry, theme split, toasts,
+   hint tooltip and lightbox; add selectors/checks for new surfaces.
+2. **Form read/write duplication** — many implementations and hardcoded ids; leave
+   unless a feature needs it.
+3. **Retry modal booleans are `.check`**, unlike every other toggle; read by id in
+   `providers.js`.
+4. **Remaining `.link` sites** that could become other primitives: summary boundary
+   (`partials/chat/message.html`), "Restore default wording" (Summary Settings),
+   extension "Configure", persona note links.
