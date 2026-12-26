@@ -224,6 +224,8 @@ modal of their own.
 - A collapsed pane's grip is a flex item, not an overlay — an absolute 40px strip
   eats the chat scrollbar.
 - Rows inside a `.well` or `.card` paint no groove.
+- A textarea sized with `round(down, …)` to line rows leaves dead space inside its
+  flex/grid cell; let it fill the cell so the pane's gap stays the one number.
 - Hover bands belong only on interactive targets; non-clickable rows use
   `.readout`/`.setting`, and `.card` has no hover/pointer cursor.
 - Don't rename `id`, `data-ui`, `data-action`, `hx-*`, or JS state classes

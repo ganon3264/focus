@@ -283,11 +283,11 @@ async function measureEntityEditor(page) {
     const panel = document.querySelector('#modal-edit-character > .modal-panel');
     if (!panel) return null;
     const q = (sel) => panel.querySelector(sel);
-    // The card-fields form is a nested overlay inside this editor's panel, so
-    // its foot is not this editor's foot: the first `.modal-foot .btn.primary`
-    // in DOM order is its hidden "Done", not the editor's Save.
-    const ownFootBtn = [...panel.querySelectorAll('.modal-foot .btn.primary')]
-      .find((b) => !panel.contains(b.closest('.modal-overlay')));
+    // The card-fields overlay is nested inside this panel, so pick the foot
+    // whose own panel is this one.
+    const ownFoot = [...panel.querySelectorAll('.modal-foot')]
+      .find((f) => f.closest('.modal-panel') === panel);
+    const ownFootBtn = ownFoot.querySelector('.btn.primary');
     const rows = [...panel.querySelectorAll('.edit-fields > .row')].filter((r) => r.getBoundingClientRect().height > 0);
     return {
       panel: rect(panel),
@@ -296,6 +296,8 @@ async function measureEntityEditor(page) {
       identityRail: rect(q('.edit-entity-side > .rail')),
       descRail: rect(q('.edit-doc > .rail')),
       greetRail: rect(q('.edit-greeting > .rail')),
+      doc: rect(q('.edit-doc')),
+      greeting: rect(q('.edit-greeting')),
       desc: rect(q('.edit-doc > .edit-text')),
       greet: rect(q('.edit-greeting > .edit-text')),
       avatar: rect(q('.edit-avatar')),
@@ -305,6 +307,7 @@ async function measureEntityEditor(page) {
       door: rect(q('[data-action="actionOpenCharBlocks"]')),
       cardFields: rect(q('[onclick*="modal-char-card-fields"]')),
       greetKeys: [...panel.querySelectorAll('.edit-greeting .rail-actions > .key')].map(rect),
+      foot: rect(ownFoot),
       footBtn: rect(ownFootBtn),
     };
   });
@@ -1138,6 +1141,21 @@ async function measureOffbeat(page) {
         mmEditor.door.x === mmEditor.side.x,
       `door=${mmEditor.door.x}..${mmEditor.door.right} card-fields=${mmEditor.cardFields.x}..${mmEditor.cardFields.right} pane=${mmEditor.side.x}`,
     );
+    check(
+      'editor text fields fill their panes',
+      mmEditor.desc.bottom === mmEditor.doc.bottom && mmEditor.greet.bottom === mmEditor.greeting.bottom,
+      `desc=${mmEditor.desc.bottom} doc=${mmEditor.doc.bottom} greet=${mmEditor.greet.bottom} pane=${mmEditor.greeting.bottom}`,
+    );
+    check(
+      'editor text panes keep one gap',
+      mmEditor.greeting.y - mmEditor.doc.bottom === 12,
+      `gap=${mmEditor.greeting.y - mmEditor.doc.bottom}`,
+    );
+    check(
+      'editor last field clears the foot by the form gap',
+      mmEditor.foot.y - mmEditor.greet.bottom === 16,
+      `gap=${mmEditor.foot.y - mmEditor.greet.bottom}`,
+    );
     const lastKey = mmEditor.greetKeys[mmEditor.greetKeys.length - 1];
     check(
       'editor greeting verbs close on the rail right edge',
@@ -1164,6 +1182,12 @@ async function measureOffbeat(page) {
         Math.abs(f.x - (p.x + modalPad)) < 1 && Math.abs(p.right - modalPad - f.right) < 1,
         `field=${f.x}..${f.right} body=${p.x + modalPad}..${p.right - modalPad}`,
       ),
+    );
+    const expanderField = expander.fields[0];
+    check(
+      'text expander: field clears the foot by the form gap',
+      expanderField && expander.foot && expander.foot.y - expanderField.bottom === 16,
+      expanderField && expander.foot ? `gap=${expander.foot.y - expanderField.bottom}` : 'missing field or foot',
     );
     const lastBtn = expander.footButtons[expander.footButtons.length - 1];
     check(

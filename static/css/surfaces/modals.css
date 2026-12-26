@@ -610,8 +610,8 @@
   flex-direction: column;
 }
 
-/* A text screen: its rail carries the readout and the verbs, the field takes
-   whole line rows inside the height left. */
+/* A text screen: its rail carries the readout and the verbs, the field fills
+   the height left. */
 .edit-doc {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -631,16 +631,6 @@
 .edit-text {
   flex: 1 1 auto;
   min-height: 0;
-}
-
-.edit-doc > .edit-text,
-.edit-greeting > .edit-text,
-.text-expander-form > .edit-text {
-  align-self: start;
-  height: calc(
-    2 * var(--gutter) +
-    round(down, 100% - 2 * var(--gutter), calc(var(--u) * 6))
-  );
 }
 
 .stacked-form.text-expander-form {
