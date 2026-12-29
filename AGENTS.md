@@ -54,6 +54,8 @@ test; it asserts incorrect behaviour and discourages refactors.
                         progress_stream, request_transforms, regex_scripts, summary,
                         search, usage_stats, cache, clock, sse, uploads, greetings,
                         logger
+    focus/generation/   registry, accumulator, context, provider, persistence,
+                        engine, hooks, transport
     focus/db/           CRUD per domain, _core, settings, prefs, cleanup
     focus/providers/    base, registry, profile, quirks, schema, config, adapters
     focus/routers/      pages, chats, stream(+_utils), presets, providers, settings,
@@ -217,13 +219,14 @@ hidden input + display span.
 token | meta | retry | tool_calls | tool_result | plugin | debug | done | error`.
 Reasoning rides `meta` with `field: "reasoning"`. `usage`/`superseded` stay internal;
 superseded runs close silently. `done` carries `finish_reason`, canonicalised by
-`_finish_reason()` (OpenAI `length` + Gemini `MAX_TOKENS` → `length`, one info toast).
+`finish_reason()` in `focus/generation/engine.py` (OpenAI `length` + Gemini `MAX_TOKENS` → `length`, one info toast).
 Dispatch is `HANDLERS[type]`; unknown types warn.
 
-- `_active_generations` maps `message_id → _ActiveGeneration` (`chat_id`,
-  `provider_id`, stop event, `superseded`). New generation supersedes any other in
-  chat; editing/deleting a provider stops its runs (`stop_generations_for_provider`).
-- Buffered mode: with `stream_enabled` off, `_run_generation` makes a non-streaming
+- `focus/generation/registry.py` tracks active generations: `_active_generations`
+  maps `message_id → ActiveGeneration` (`chat_id`, `provider_id`, stop event,
+  `superseded`). New generation supersedes any other in chat; editing/deleting a
+  provider stops its runs (`stop_generations_for_provider`).
+- Buffered mode: with `stream_enabled` off, `run_generation` makes a non-streaming
   call and replays finished text as one `token` before `done` — retry/error feedback
   still reaches client, no partial content shown.
 - Auto-retry (`focus/core/retry.py`): failures before first token retry with backoff +
@@ -232,11 +235,12 @@ Dispatch is `HANDLERS[type]`; unknown types warn.
   delay, 180s budget per generation; 429s retry only with `on_rate_limit` (off).
   Each attempt emits `retry` (`attempt`, `max`, `delay`, `kind`, `status`, `reason`) as
   one live `gen-retry` toast. Empty completion is an error, never a retry.
-  `_error_reason()` prefers SDK `.message`.
-- Checkpoints: `_maybe_checkpoint()` at most once per `_CHECKPOINT_INTERVAL_SECS`
-  (wall clock), forced at tool boundaries; `done`/`error` run final save; disconnect
-  persists via `_finalize_detached` (shielded cancel scope, own connection).
-- Plugins: `_run_generation` loops up to `max_tool_iterations` (default 25, `0` =
+  `error_reason()` prefers SDK `.message`.
+- Checkpoints (`focus/generation/persistence.py`): `maybe_checkpoint()` at most once
+  per `CHECKPOINT_INTERVAL_SECS` (wall clock), forced at tool boundaries;
+  `done`/`error` run final save; disconnect persists via `finalize_detached`
+  (shielded cancel scope, own connection).
+- Plugins: `run_generation` loops up to `max_tool_iterations` (default 25, `0` =
   unlimited, else clamp 1–100). Stream → detect `tool_calls` → execute → emit
   `tool_result` → loop. Finite cap still emits `done`. Unified plugin system under
   `focus/plugins/` (`PLUGINS.md`): folders under `plugins/` with `plugin.json`, plus
@@ -248,7 +252,7 @@ Dispatch is `HANDLERS[type]`; unknown types warn.
   long-lived NDJSON subprocess (`focus/plugins/stream.py`), observer-only, buffered mode
   feeds the full text as one token.
 - Continue: `prepare_generation_messages()` appends prefill to API context;
-  `_run_generation_with_prefill()` synthesizes existing text as events for providers
+  `run_generation_with_prefill()` synthesizes existing text as events for providers
   that don't echo it, so stream carries full text and client never seeds content
   (binds existing `.message-content` as first segment). `echoes_prefill` is a per-type
   default.

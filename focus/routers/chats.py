@@ -338,7 +338,7 @@ async def summarize_chat(chat_id: str, body: SummarizeRequest, _db=Depends(get_d
         _release()
         raise
 
-    from focus.routers.stream import _error_reason, buffered_completion_with_retry
+    from focus.core.retry import buffered_completion_with_retry, error_reason
 
     chat = prep["chat"]
 
@@ -379,7 +379,7 @@ async def summarize_chat(chat_id: str, body: SummarizeRequest, _db=Depends(get_d
                 await _db.commit()
             except Exception as e:
                 logger.exception("Failed to persist summary for chat_id=%s", chat_id)
-                yield sse_event({"type": "error", "error": f"Failed to save summary: {_error_reason(e)}"})
+                yield sse_event({"type": "error", "error": f"Failed to save summary: {error_reason(e)}"})
                 return
             yield sse_event({"type": "done", "id": child_id})
         finally:
@@ -475,17 +475,17 @@ async def _prepare_summary(_db, chat_id: str, body: SummarizeRequest) -> dict:
             covered_to_position = (await cur.fetchone())[0]
 
     from focus.core.models import StreamRequest
-    from focus.routers.stream import _load_provider
+    from focus.generation.provider import load_provider
     from focus.routers.stream_utils import get_prompt_context, prepare_generation_messages
 
     # A provider saved on the preset can dangle (deleted, or imported preset).
     try:
-        provider, prov_dict = await _load_provider(_db, provider_id)
+        provider, prov_dict = await load_provider(_db, provider_id)
     except HTTPException:
         fallback = body.provider_id or await _active_provider_id(_db)
         if not fallback or fallback == provider_id:
             raise
-        provider, prov_dict = await _load_provider(_db, fallback)
+        provider, prov_dict = await load_provider(_db, fallback)
 
     ctx = await get_prompt_context(
         _db, chat_id, regenerate=False,

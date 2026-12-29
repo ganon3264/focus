@@ -22,7 +22,8 @@ import pytest
 
 from focus.core.models import StreamRequest
 from focus.db.chats import delete_stranded_assistant_messages
-from focus.routers.stream import _GenCtx, _stream_generate
+from focus.generation.context import GenCtx
+from focus.generation.transport import stream_generate
 from focus.routers.stream_utils import PromptCtx
 
 
@@ -104,7 +105,7 @@ def _ctx(db, chat_id, asst_msg_id, provider, *, regenerate=False, next_variant_i
         user_message="" if regenerate else "Hello",
         regenerate=regenerate,
     )
-    return _GenCtx(
+    return GenCtx(
         body=body,
         prompt=PromptCtx(
             messages=[{"role": "user", "content": "Hello"}],
@@ -130,7 +131,7 @@ async def _drive_until_disconnect(ctx, provider) -> list[str]:
     chunks: list[str] = []
 
     async def drain():
-        async for chunk in _stream_generate(ctx):
+        async for chunk in stream_generate(ctx):
             chunks.append(chunk)
 
     task = asyncio.create_task(drain())
@@ -172,9 +173,9 @@ class TestDisconnectFinalize:
 
     async def test_disconnect_persists_partial_text(self, client, tmp_test_dir, monkeypatch):
         """Tokens already produced must reach the DB even though we stop reading."""
-        from focus.routers import stream as stream_module
+        from focus.generation import persistence
 
-        monkeypatch.setattr(stream_module, "_CHECKPOINT_INTERVAL_SECS", 0)
+        monkeypatch.setattr(persistence, "CHECKPOINT_INTERVAL_SECS", 0)
         path = _db_path(tmp_test_dir)
         chat = await _insert_chat_and_slot(path, content="Hello")
         provider = StallingProvider([

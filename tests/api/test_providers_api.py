@@ -331,17 +331,17 @@ class TestActiveKey:
 
         import asyncio
 
-        from focus.routers import stream
+        from focus.generation import registry
 
         event = asyncio.Event()
-        record = stream._register_generation("msg-1", "chat-1", event, provider_id=pid)
+        record = registry.register_generation("msg-1", "chat-1", event, provider_id=pid)
         try:
             resp = await client.post(f"/api/providers/{pid}/active-key", json={"key": "SECRET:k2"})
             assert resp.status_code == 200
             assert not event.is_set(), "a key switch must not abort in-flight generations"
         finally:
             event.set()
-            stream._unregister_generation("msg-1", record)
+            registry.unregister_generation("msg-1", record)
 
     async def test_fetch_models_uses_active_key(self, client, monkeypatch, tmp_test_dir):
         captured = {}

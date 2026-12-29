@@ -451,10 +451,8 @@ class TestPluginsApi:
             ]
         )
         import focus.providers as providers_mod
-        from focus.routers import stream as stream_module
 
         monkeypatch.setattr(providers_mod, "create_provider", lambda row: fake)
-        monkeypatch.setattr(stream_module, "create_provider", lambda row: fake)
 
         resp = await client.post(
             "/api/stream",

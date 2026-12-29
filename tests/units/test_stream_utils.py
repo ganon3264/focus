@@ -486,13 +486,13 @@ class TestAppendHistoryWithToolCalls:
 
 class TestFinishReason:
     def test_token_limit_is_one_word(self):
-        from focus.routers.stream import _finish_reason
+        from focus.generation.engine import finish_reason
 
-        assert _finish_reason("length") == "length"
-        assert _finish_reason("MAX_TOKENS") == "length"
-        assert _finish_reason("stop") == "stop"
-        assert _finish_reason(None) is None
-        assert _finish_reason("") is None
+        assert finish_reason("length") == "length"
+        assert finish_reason("MAX_TOKENS") == "length"
+        assert finish_reason("stop") == "stop"
+        assert finish_reason(None) is None
+        assert finish_reason("") is None
 
 
 class TestEstimateImageTokens:

@@ -314,7 +314,7 @@ async def update_provider(
     # generations still bound to it when the change affects the request so they
     # can't keep retrying with the old key/model/params.
     if {"type", "base_url", "api_key", "model", "params_json", "config_json"} & updates.keys():
-        from focus.routers.stream import stop_generations_for_provider
+        from focus.generation.registry import stop_generations_for_provider
 
         stop_generations_for_provider(provider_id)
     return {"ok": True}
@@ -324,7 +324,7 @@ async def update_provider(
 async def delete_provider(provider_id: str, _db=Depends(get_db)):
     await db.delete_provider(_db, provider_id)
     await _db.commit()
-    from focus.routers.stream import stop_generations_for_provider
+    from focus.generation.registry import stop_generations_for_provider
 
     stop_generations_for_provider(provider_id)
 

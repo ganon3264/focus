@@ -1,6 +1,6 @@
 """Happy-path tests for the /api/stream generation endpoint.
 
-Uses a fake provider (injected via ``focus.routers.stream.create_provider``)
+Uses a fake provider (injected via ``focus.providers.create_provider``)
 to exercise the real generation loop end-to-end: SSE streaming, meta/reasoning
 accumulation, tool iteration with real builtin tools, graceful stop,
 non-stream mode, and the continue/prefill path.
@@ -165,10 +165,8 @@ def patch_provider(monkeypatch):
 
     def _patch(provider: FakeProvider):
         import focus.providers as providers_mod
-        from focus.routers import stream as stream_module
 
         monkeypatch.setattr(providers_mod, "create_provider", lambda row: provider)
-        monkeypatch.setattr(stream_module, "create_provider", lambda row: provider)
 
     return _patch
 
@@ -274,8 +272,8 @@ class TestStreamingGeneration:
     async def test_timed_midstream_checkpoint(self, client, tmp_test_dir, patch_provider, monkeypatch):
         """With the checkpoint interval at zero, partial text must hit the DB
         while the generation is still in flight (wall-clock driven)."""
-        from focus.routers import stream as stream_module
-        monkeypatch.setattr(stream_module, "_CHECKPOINT_INTERVAL_SECS", 0)
+        from focus.generation import persistence
+        monkeypatch.setattr(persistence, "CHECKPOINT_INTERVAL_SECS", 0)
 
         chat, prov_id = await _setup(client)
         release = asyncio.Event()
@@ -489,7 +487,7 @@ class TestStreamingGeneration:
         """Hitting the per-chat tool iteration cap must emit done and persist segments.
 
         Regression: the loop used to fall off the end without a done event, so
-        _finalize_gen never ran and the last checkpoint's NULL segments_json
+        finalize_gen never ran and the last checkpoint's NULL segments_json
         wiped every tool-call boundary from the re-rendered message.
         """
         chat, prov_id = await _setup(client)

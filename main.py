@@ -25,6 +25,7 @@ from focus.routers import (
     characters,
     chats,
     exchange,
+    itemize,
     pages,
     personas,
     plugins,
@@ -198,6 +199,7 @@ app.include_router(presets.router, prefix="/api/presets", tags=["presets"])
 app.include_router(providers.router, prefix="/api/providers", tags=["providers"])
 app.include_router(personas.router, prefix="/api/personas", tags=["personas"])
 app.include_router(stream.router, prefix="/api", tags=["stream"])
+app.include_router(itemize.router, prefix="/api", tags=["itemize"])
 app.include_router(pages.router)
 app.include_router(backup.router, prefix="/api/backups", tags=["backups"])
 app.include_router(settings.router, prefix="/api/settings", tags=["settings"])

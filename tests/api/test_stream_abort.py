@@ -136,11 +136,9 @@ class TestStreamAbortBehavior:
         provider_id = await self._make_provider(client)
 
         import focus.providers
-        from focus.routers import stream as stream_module
 
         original_provider = focus.providers.create_provider
         focus.providers.create_provider = lambda row: _FailingProvider()
-        stream_module.create_provider = focus.providers.create_provider
         try:
             resp = await client.post(
                 "/api/stream",
@@ -155,7 +153,6 @@ class TestStreamAbortBehavior:
             )
         finally:
             focus.providers.create_provider = original_provider
-            stream_module.create_provider = original_provider
 
         events = await _consume_sse_events(resp)
         assert any(e.get("error") for e in events), f"Expected an error event, got: {events}"
@@ -195,8 +192,6 @@ class TestStreamAbortBehavior:
 
         original_provider = focus.providers.create_provider
         focus.providers.create_provider = lambda row: _FailingProvider()
-        stream_module = focus.routers.stream
-        stream_module.create_provider = focus.providers.create_provider
         try:
             resp = await client.post(
                 "/api/stream",
@@ -211,7 +206,6 @@ class TestStreamAbortBehavior:
             )
         finally:
             focus.providers.create_provider = original_provider
-            stream_module.create_provider = original_provider
 
         events = await _consume_sse_events(resp)
         assert any(e.get("error") for e in events), (

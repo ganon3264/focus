@@ -4,7 +4,6 @@ import html
 import json
 import logging
 import weakref
-from dataclasses import dataclass
 from io import BytesIO
 from typing import Any
 
@@ -31,6 +30,7 @@ from focus.db.chats import (
     create_message_with_variant,
     get_chat_summary_chain,
 )
+from focus.generation.context import PromptCtx
 from focus.prompt_chain import (
     assemble_prompt,
     build_content,
@@ -39,15 +39,6 @@ from focus.prompt_chain import (
     strip_section_tokens,
 )
 from focus.providers.quirks import apply_request_quirks
-
-
-@dataclass
-class PromptCtx:
-    """Typed result of prompt assembly.  Single carrier through the chain."""
-    messages: list[dict]
-    asst_msg_id: str | None
-    next_variant_index: int
-    user_msg_id: str | None
 
 logger = logging.getLogger("focus.routers.stream_utils")
 
@@ -758,20 +749,6 @@ async def prepare_generation_messages(
     return await apply_request_quirks(
         prov_dict, body, messages, provider, chat_id,
     )
-
-
-def prefill_reasoning(body: StreamRequest, messages: list[dict]) -> str | None:
-    """Return the prefill reasoning text that the provider won't echo back.
-
-    Checks body.continue_reasoning first (explicit continue/regenerate),
-    then falls back to the last message if it's an assistant thinking-only
-    block (reasoning with empty content).  Returns None if no such text.
-    """
-    if body.continue_reasoning:
-        return body.continue_reasoning
-    if messages and messages[-1].get("role") == "assistant" and messages[-1].get("reasoning"):
-        return messages[-1]["reasoning"]
-    return None
 
 
 AUDIO_TOKEN_ESTIMATE = 100

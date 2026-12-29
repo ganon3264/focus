@@ -1,18 +1,23 @@
 """Retry policy for provider requests.
 
-Pure decision logic only — no I/O, no async, no event handling. The retry
-*loop* lives in ``focus/routers/stream.py`` because it has to interleave with
-SSE event yielding and per-tool-iteration state.
+Decision logic, error shaping and the shared stop-aware await/sleep primitives.
+The retry *loop* lives in ``focus/generation/`` because it has to interleave
+with SSE event yielding and per-tool-iteration state.
 """
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import random
 import re
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any
+
+logger = logging.getLogger("focus.retry")
 
 _RATE_LIMIT_STATUSES = frozenset({429})
 
@@ -289,3 +294,173 @@ def plan_retry(
         and waited_total + delay <= cfg.total_budget
     )
     return RetryPlan(cls, allowed, delay)
+
+
+def format_error(e: Exception) -> str:
+    """Return a non-empty string representation of an exception."""
+    msg = str(e)
+    if not msg or msg == "()":
+        msg = repr(e)
+    return msg
+
+
+def error_reason(e: Exception) -> str:
+    """Best human-readable line for a provider error.
+
+    SDK exceptions expose ``.message``; Google's is far cleaner than its
+    ``str()``, which appends the raw JSON body. Fall back to ``format_error``
+    when the attribute is missing or empty.
+    """
+    msg = getattr(e, "message", None)
+    if isinstance(msg, str) and msg.strip():
+        return msg.strip()
+    return format_error(e)
+
+
+def retry_event(plan: RetryPlan, attempt: int, retry_config: RetryConfig, exc: Exception) -> dict:
+    cls = plan.classification
+    return {
+        "type": "retry",
+        "attempt": attempt + 1,
+        "max": retry_config.max_retries,
+        "delay": round(plan.delay, 2),
+        "kind": cls.kind,
+        "status": cls.status,
+        "reason": error_reason(exc),
+    }
+
+
+async def sleep_or_stop(delay: float, stop_event: asyncio.Event | None) -> bool:
+    """Sleep for *delay*, returning True if a stop was requested instead."""
+    if stop_event is None:
+        await asyncio.sleep(delay)
+        return False
+    try:
+        await asyncio.wait_for(stop_event.wait(), timeout=delay)
+        return True
+    except TimeoutError:
+        return False
+
+
+async def await_or_stop(awaitable, stop_event: asyncio.Event | None):
+    """Await *awaitable*, cancelling it when *stop_event* fires first.
+
+    Returns ``(result, False)`` or ``(None, True)`` on cancellation. A buffered
+    upstream call is one long await, so a stop must cut the request instead of
+    waiting for it to finish or time out.
+    """
+    task = asyncio.ensure_future(awaitable)
+    if stop_event is None:
+        return await task, False
+    stop_task = asyncio.ensure_future(stop_event.wait())
+    try:
+        await asyncio.wait({task, stop_task}, return_when=asyncio.FIRST_COMPLETED)
+        if task.done():
+            return task.result(), False
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            pass
+        return None, True
+    finally:
+        stop_task.cancel()
+        if not task.done():
+            task.cancel()
+        await asyncio.gather(task, stop_task, return_exceptions=True)
+
+
+_SAFETY_FINISH_HINTS = (
+    "safety", "recitation", "block", "prohibited", "spii", "content_filter", "image_safety",
+)
+
+
+def empty_response_error(raw_finish_reason: str | None) -> str:
+    """Explain a generation that produced no text, reasoning, or tool calls."""
+    reason = (raw_finish_reason or "").lower()
+    if any(hint in reason for hint in _SAFETY_FINISH_HINTS):
+        return (
+            "The provider returned no content — the response was likely blocked by its "
+            f"safety filter (finish_reason={raw_finish_reason})."
+        )
+    if "length" in reason or "max_tokens" in reason:
+        return (
+            "The provider returned no content before hitting the token limit "
+            f"(finish_reason={raw_finish_reason})."
+        )
+    if reason:
+        return f"The provider returned an empty response (finish_reason={raw_finish_reason})."
+    return "The provider returned an empty response."
+
+
+async def buffered_completion_with_retry(
+    provider,
+    messages: list[dict],
+    gen_kwargs: dict,
+    retry_config: RetryConfig,
+    stop_event: asyncio.Event | None = None,
+    attempt_timeout: float | None = None,
+) -> AsyncIterator[dict]:
+    """Buffered completion with the shared retry policy.
+
+    Yields zero or more ``retry`` events while backing off, then exactly one
+    terminal event: ``{"type": "text", ...}`` on success, ``{"type": "error",
+    ...}`` on failure, or ``{"type": "error", "stopped": True}`` when stopped.
+    Used by paths that need a final string rather than a live token stream
+    (summarization). Because nothing is shown to the client before completion,
+    a failed attempt is always safe to replay — unlike live streaming, there
+    is no partial output to duplicate.
+    """
+    attempt = 0
+    waited_total = 0.0
+
+    async def _collect() -> str:
+        parts: list[str] = []
+        async for event in provider.stream_complete(messages, **gen_kwargs):
+            etype = event.get("type")
+            if etype == "token":
+                parts.append(event.get("text") or "")
+            elif etype == "error":
+                raise RuntimeError(event.get("error") or "Provider error")
+        return "".join(parts).strip()
+
+    while True:
+        if stop_event is not None and stop_event.is_set():
+            yield {"type": "error", "error": "Stopped", "stopped": True}
+            return
+        try:
+            pending = (
+                asyncio.wait_for(_collect(), timeout=attempt_timeout)
+                if attempt_timeout is not None
+                else _collect()
+            )
+            text, stopped = await await_or_stop(pending, stop_event)
+        except Exception as e:
+            plan = plan_retry(e, attempt, retry_config, waited_total)
+            if plan.retry:
+                logger.warning(
+                    "Buffered completion attempt %d/%d failed (%s); retrying in %.1fs: %s",
+                    attempt + 1, retry_config.max_retries, plan.classification.kind, plan.delay,
+                    format_error(e),
+                )
+                yield retry_event(plan, attempt, retry_config, e)
+                if await sleep_or_stop(plan.delay, stop_event):
+                    yield {"type": "error", "error": "Stopped", "stopped": True}
+                    return
+                waited_total += plan.delay
+                attempt += 1
+                continue
+            logger.exception("Buffered completion failed")
+            yield {"type": "error", "error": error_reason(e)}
+            return
+
+        if stopped:
+            yield {"type": "error", "error": "Stopped", "stopped": True}
+            return
+        if not text:
+            yield {"type": "error", "error": empty_response_error(None)}
+            return
+        yield {"type": "text", "text": text}
+        return

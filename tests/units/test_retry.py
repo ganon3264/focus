@@ -14,9 +14,10 @@ from focus.core.retry import (
     classify,
     coerce_statuses,
     delay_for,
+    error_reason,
     is_retryable,
+    sleep_or_stop,
 )
-from focus.routers.stream import _error_reason, _sleep_or_stop
 
 
 class FakeResponse:
@@ -204,21 +205,21 @@ class TestErrorReason:
         class MessageError(Exception):
             message = "human readable"
 
-        assert _error_reason(MessageError("raw dump")) == "human readable"
+        assert error_reason(MessageError("raw dump")) == "human readable"
 
     def test_falls_back_to_str(self):
-        assert _error_reason(Exception("boom")) == "boom"
+        assert error_reason(Exception("boom")) == "boom"
 
     def test_blank_message_falls_back(self):
         class MessageError(Exception):
             message = "   "
 
-        assert _error_reason(MessageError("boom")) == "boom"
+        assert error_reason(MessageError("boom")) == "boom"
 
 
 class TestSleepOrStop:
     async def test_sleeps_and_returns_false(self):
-        assert await _sleep_or_stop(0.01, None) is False
+        assert await sleep_or_stop(0.01, None) is False
 
     async def test_returns_true_when_stop_fires(self):
         event = asyncio.Event()
@@ -228,7 +229,7 @@ class TestSleepOrStop:
             event.set()
 
         asyncio.create_task(set_soon())
-        assert await _sleep_or_stop(5.0, event) is True
+        assert await sleep_or_stop(5.0, event) is True
 
     async def test_returns_false_when_timeout_elapses_first(self):
-        assert await _sleep_or_stop(0.01, asyncio.Event()) is False
+        assert await sleep_or_stop(0.01, asyncio.Event()) is False

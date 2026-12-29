@@ -172,10 +172,8 @@ class SlowProvider(FakeProvider):
 def patch_provider(monkeypatch):
     def _patch(provider):
         import focus.providers as providers_mod
-        from focus.routers import stream as stream_module
 
         monkeypatch.setattr(providers_mod, "create_provider", lambda row: provider)
-        monkeypatch.setattr(stream_module, "create_provider", lambda row: provider)
 
     return _patch
 
