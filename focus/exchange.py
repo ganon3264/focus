@@ -374,7 +374,7 @@ async def export_data(db: aiosqlite.Connection, req: ExportRequest, progress=Non
     plugin_folders: set[str] = set()
     if PLUGINS_DIR.is_dir():
         for folder in sorted(PLUGINS_DIR.iterdir()):
-            if not folder.is_dir() or folder.name.startswith("."):
+            if not folder.is_dir() or folder.name.startswith(".") or folder.name == "examples":
                 continue
             if not (folder / "plugin.json").is_file():
                 continue

@@ -215,6 +215,18 @@ class TestLoader:
         assert specs[0].directory == good.resolve()
         assert any(r.levelno >= logging.WARNING for r in caplog.records)
 
+    def test_loads_examples_and_top_level_wins_name_conflict(self, tmp_path):
+        root = tmp_path / "plugins"
+        root.mkdir()
+        _write_plugin(root, "examples/shipped", {"name": "shipped", "command": ["true"]})
+        _write_plugin(root, "examples/override", {"name": "override", "command": ["example"]})
+        _write_plugin(root, "override", {"name": "override", "command": ["user"]})
+
+        specs = {s.name: s for s in load_plugins(root)}
+        assert set(specs) == {"shipped", "override"}
+        assert specs["shipped"].directory == (root / "examples" / "shipped").resolve()
+        assert specs["override"].command == ["user"]
+
     def test_missing_directory_is_empty(self, tmp_path):
         assert load_plugins(tmp_path / "missing") == []
 

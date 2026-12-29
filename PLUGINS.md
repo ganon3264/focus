@@ -7,9 +7,13 @@ a `tool` block.
 
 ```
 plugins/
-  edit_reply/
+  my_plugin/
     plugin.json
-    edit_reply.py
+    my_plugin.py
+  examples/
+    edit_reply/
+      plugin.json
+      edit_reply.py
 ```
 
 `plugin.json` is the manifest. `command` runs with `cwd` set to the plugin folder, so
@@ -18,7 +22,10 @@ relative paths resolve from there. Built-in plugins (`read_file`, `list_dir`,
 result contract; they have no JSON manifest and are not user-editable.
 
 Place plugin folders under `plugins/` at the project root. They are loaded on startup
-and re-scanned on **Reload**. Malformed manifests are skipped with a warning.
+and re-scanned on **Reload**. Malformed manifests are skipped with a warning. Shipped
+examples live under `plugins/examples/`; they are loaded too, but excluded from
+backups/exports. A top-level plugin with the same `name` overrides an example. Plugin
+config and per-chat enable states are still included in backups.
 
 ## Manifest
 

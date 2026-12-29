@@ -172,6 +172,11 @@ class TestExport:
         (cache / "run.cpython.pyc").write_bytes(b"pyc")
         (fake_plugins / "no_manifest").mkdir()
         (fake_plugins / "no_manifest" / "x.py").write_text("x")
+        example = fake_plugins / "examples" / "shipped"
+        example.mkdir(parents=True)
+        (example / "plugin.json").write_text(
+            json.dumps({"name": "shipped", "command": ["python3", "run.py"]})
+        )
         monkeypatch.setattr("focus.exchange.PLUGINS_DIR", fake_plugins)
 
         resp = await client.post("/api/export", json={"characters": []})
@@ -182,6 +187,7 @@ class TestExport:
         assert {"plugins/demo/plugin.json", "plugins/demo/run.py"} <= names
         assert not any(n.endswith(".hidden") or "__pycache__" in n for n in names)
         assert not any(n.startswith("plugins/no_manifest/") for n in names)
+        assert not any(n.startswith("plugins/examples/") for n in names)
         assert manifest["entities"]["plugins"] == 1
 
     async def test_export_includes_plugin_configs_and_chat_states(self, client):

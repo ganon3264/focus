@@ -15,15 +15,29 @@ PLUGINS_DIR = _DEFAULT_PLUGINS_DIR
 _cache: list[PluginSpec] | None = None
 
 
+def _plugin_folders(d: Path) -> list[Path]:
+    top: list[Path] = []
+    examples: list[Path] = []
+    for folder in sorted(d.iterdir()):
+        if not folder.is_dir() or folder.name.startswith("."):
+            continue
+        if folder.name == "examples":
+            for child in sorted(folder.iterdir()):
+                if child.is_dir() and not child.name.startswith("."):
+                    examples.append(child)
+            continue
+        top.append(folder)
+    return top + examples
+
+
 def load_plugins(directory: Path | None = None) -> list[PluginSpec]:
     d = Path(directory) if directory else PLUGINS_DIR
     if not d.is_dir():
         return []
 
     specs: list[PluginSpec] = []
-    for folder in sorted(d.iterdir()):
-        if not folder.is_dir() or folder.name.startswith("."):
-            continue
+    seen_names: set[str] = set()
+    for folder in _plugin_folders(d):
         manifest = folder / "plugin.json"
         if not manifest.is_file():
             continue
@@ -33,6 +47,10 @@ def load_plugins(directory: Path | None = None) -> list[PluginSpec]:
         except Exception as exc:
             logger.warning("Skipping plugin %s: %s", manifest, exc)
             continue
+        if spec.name in seen_names:
+            logger.warning("Skipping duplicate plugin %s in %s", spec.name, manifest)
+            continue
+        seen_names.add(spec.name)
         spec.directory = folder.resolve()
         specs.append(spec)
     return specs
