@@ -496,6 +496,11 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
 
 /* The head pins to the scrollport while its own body scrolls under it. Its
    fill matches the card's own plate, so content never shows through. */
+.tool-card-head > .disclosure-title {
+  flex: none;
+  max-width: 100%;
+}
+
 .message .disclosure > summary,
 .message .tool-card-head,
 .msg-editor-main .disclosure > summary,
@@ -573,17 +578,19 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
 
 .tool-chip {
   gap: calc(var(--u) * 1.5);
-  max-width: 100%;
+  max-width: min(100%, calc(var(--u) * 72));
   min-width: 0;
 }
 
 .tool-chip-name {
-  min-width: 0;
+  flex: none;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .tool-chip-args {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -643,6 +650,18 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
 .reasoning-content pre {
   margin: var(--gutter) 0;
   background: var(--ink-1);
+}
+
+.tool-call-args {
+  margin: 0 0 var(--gutter);
+  padding: 0 0 var(--gutter);
+  box-shadow: inset 0 calc(-1 * var(--hair-w)) 0 var(--hair);
+  font-family: var(--font-mono-ui);
+  font-size: var(--text-code);
+  line-height: var(--leading-code);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .tool-result-body pre {

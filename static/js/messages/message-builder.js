@@ -187,11 +187,16 @@
     };
   }
 
+  function _toolArgsString(call) {
+    var argStr = typeof call.arguments === 'string' ? call.arguments : JSON.stringify(call.arguments || {});
+    return argStr && argStr !== '{}' ? argStr : '';
+  }
+
   function _fillToolMeta(nameEl, argsEl, call) {
     if (nameEl) nameEl.textContent = call.name;
     if (argsEl) {
-      var argStr = typeof call.arguments === 'string' ? call.arguments : JSON.stringify(call.arguments || {});
-      if (argStr && argStr !== '{}') argsEl.textContent = argStr;
+      var argStr = _toolArgsString(call);
+      if (argStr) argsEl.textContent = argStr;
       else argsEl.remove();
     }
   }
@@ -214,15 +219,18 @@
     if (!card) return null;
     var c = _normalizeToolCall(call);
     card.dataset.toolIndex = String(index);
-    _fillToolMeta(
-      card.querySelector('[data-ui="tool-name"]'),
-      card.querySelector('[data-ui="tool-args"]'),
-      c,
-    );
+    var nameEl = card.querySelector('[data-ui="tool-name"]');
+    if (nameEl) nameEl.textContent = c.name;
 
     if (c.callId) card.setAttribute('data-call-id', c.callId);
 
     var body = card.querySelector('[data-ui="tool-result-body"]');
+    var fullArgs = body.querySelector('[data-ui="tool-call-args"]');
+    if (fullArgs) {
+      var argStr = _toolArgsString(c);
+      if (argStr) fullArgs.textContent = argStr;
+      else fullArgs.remove();
+    }
     var img = body.querySelector('img');
     if (c.image) {
       if (!img) {

@@ -49,7 +49,9 @@ function build(calls) {
   assertEqual(chip.querySelector('[data-ui="tool-chip-name"]').textContent, 'read_file', 'chip takes the name');
   assertEqual(chip.querySelector('[data-ui="tool-chip-args"]').textContent, '{"path":"README.md"}', 'chip takes the args');
   assertEqual(card.querySelector('[data-ui="tool-name"]').textContent, 'read_file', 'card takes the name');
-  assertEqual(card.querySelector('[data-ui="tool-args"]').textContent, '{"path":"README.md"}', 'card takes the args');
+  assert(card.querySelector('[data-ui="tool-args"]') === null, 'card header carries no args');
+  assertEqual(card.querySelector('[data-ui="tool-call-args"]').textContent, '{"path":"README.md"}',
+    'expanded card body carries the full args');
   assert(!card.classList.contains('has-open'), 'cards start folded away');
   assert(card.classList.contains('hidden'), 'card body starts hidden');
 
@@ -60,15 +62,15 @@ function build(calls) {
 (function () {
   var built = build([{ id: 'call-2', name: 'list_dir', arguments: '{}' }]);
   assert(built.chips[0].querySelector('[data-ui="tool-chip-args"]') === null, 'empty args drop the chip args');
-  assert(built.cards[0].querySelector('[data-ui="tool-args"]') === null, 'empty args drop the card args');
+  assert(built.cards[0].querySelector('[data-ui="tool-call-args"]') === null, 'empty args drop the full args block');
 })();
 
 (function () {
   var built = build([{ id: 'call-3', name: 'read_file', arguments: { path: 'a.txt' } }]);
   assertEqual(built.chips[0].querySelector('[data-ui="tool-chip-args"]').textContent, '{"path":"a.txt"}',
     'object args are stringified in the chip');
-  assertEqual(built.cards[0].querySelector('[data-ui="tool-args"]').textContent, '{"path":"a.txt"}',
-    'object args are stringified in the card');
+  assertEqual(built.cards[0].querySelector('[data-ui="tool-call-args"]').textContent, '{"path":"a.txt"}',
+    'object args are stringified in the full args block');
 })();
 
 (function () {

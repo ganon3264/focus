@@ -732,19 +732,19 @@
 {{ tool_chip({'function': {'name': 'Reasoning', 'arguments': ''}}, index) }}
 {% endmacro %}
 
-{% macro tool_card_head(name, args, close_label, name_hook=False) %}
+{% macro tool_card_head(name, close_label, name_hook=False) %}
 <button type="button" class="disclosure-head tool-card-head" data-ui="tool-card-head" data-action="actionCloseToolCard" aria-label="{{ close_label }}">
   <span class="tool-dot" aria-hidden="true"></span>
   <span class="disclosure-title"{% if name_hook %} data-ui="tool-name"{% endif %}>{{ name }}</span>
-  {% if args %}<span class="disclosure-meta" data-ui="tool-args">{{ args }}</span>{% endif %}
 </button>
 {% endmacro %}
 
 {% macro tool_card(tc, index) %}
 {% set args = tc.function.arguments if tc.function and tc.function.arguments and tc.function.arguments != '{}' else '' %}
 <div class="disclosure inset tool-card hidden" data-ui="tool-card" data-tool-index="{{ index }}"{% if tc.get('id') %} data-call-id="{{ tc.get('id') }}"{% endif %}>
-  {{ tool_card_head(tc.function.name, args, 'Close tool result', true) }}
+  {{ tool_card_head(tc.function.name, 'Close tool result', true) }}
   <div class="disclosure-body tool-result-body" data-ui="tool-result-body">
+    {% if args %}<div class="tool-call-args" data-ui="tool-call-args">{{ args }}</div>{% endif %}
     <pre>{{ tc.get('result') or '' }}</pre>
     {% set img = tc.get('image_data') or tc.get('image_url') %}
     {% if img %}<img src="{{ img }}" alt="" />{% endif %}
@@ -754,7 +754,7 @@
 
 {% macro tool_reasoning_card(html, think_id, index) %}
 <div class="disclosure inset tool-card tool-reasoning hidden" data-ui="tool-card" data-tool-index="{{ index }}" data-think-id="{{ think_id }}">
-  {{ tool_card_head('Reasoning', '', 'Close reasoning') }}
+  {{ tool_card_head('Reasoning', 'Close reasoning') }}
   <div class="disclosure-body reasoning-content markdown-content" data-ui="reasoning-content markdown-content">{{ html }}</div>
 </div>
 {% endmacro %}

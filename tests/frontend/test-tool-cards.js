@@ -155,4 +155,26 @@ function visibleIndexes() {
   assertEqual(unpins, 1, 'unfolding reasoning in a turn followed only by placeholders unpins');
 })();
 
+(function () {
+  var g = window.buildToolCallsGroup([
+    { id: 'short', name: 'read_file', arguments: '{"path":"a.md"}' },
+    { id: 'long', name: 'sd_image_gen', arguments: '{"prompt":"a very long prompt that will not fit"}' },
+  ]);
+  var chips = g.querySelectorAll('[data-ui="tool-chip"]');
+  var cards = g.querySelectorAll('[data-ui="tool-card"]');
+  var shortArgs = chips[0].querySelector('[data-ui="tool-chip-args"]');
+  shortArgs.scrollWidth = 80;
+  shortArgs.clientWidth = 80;
+  var longArgs = chips[1].querySelector('[data-ui="tool-chip-args"]');
+  longArgs.scrollWidth = 400;
+  longArgs.clientWidth = 120;
+
+  window.actionToggleToolCard(chips[0]);
+  window.actionToggleToolCard(chips[1]);
+  assert(cards[0].querySelector('[data-ui="tool-call-args"]').classList.contains('hidden'),
+    'body args hide when the chip already shows them whole');
+  assert(!cards[1].querySelector('[data-ui="tool-call-args"]').classList.contains('hidden'),
+    'body args show when the chip truncates them');
+})();
+
 h.printSummary();

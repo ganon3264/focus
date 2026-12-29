@@ -15,6 +15,36 @@
     return map;
   }
 
+  var _argObservers = new WeakMap();
+
+  function _syncArgs(group) {
+    var strip = _strip(group);
+    if (!strip) return;
+    var chips = _byIndex(strip.querySelectorAll('[data-ui="tool-chip"]'));
+    var cards = group.querySelectorAll('[data-ui="tool-card"]');
+    for (var i = 0; i < cards.length; i++) {
+      var bodyArgs = cards[i].querySelector('[data-ui="tool-call-args"]');
+      if (!bodyArgs) continue;
+      var chip = chips[cards[i].dataset.toolIndex];
+      var chipArgs = chip ? chip.querySelector('[data-ui="tool-chip-args"]') : null;
+      var truncated = !!chipArgs && chipArgs.scrollWidth > chipArgs.clientWidth + 1;
+      bodyArgs.classList.toggle('hidden', !truncated);
+    }
+  }
+
+  function _observeArgs(group) {
+    if (typeof window.ResizeObserver !== 'function') return;
+    var ro = _argObservers.get(group);
+    if (!ro) {
+      ro = new window.ResizeObserver(function () { _syncArgs(group); });
+      _argObservers.set(group, ro);
+    }
+    var strip = _strip(group);
+    if (strip) ro.observe(strip);
+    var chips = strip ? strip.querySelectorAll('[data-ui="tool-chip"]') : [];
+    for (var i = 0; i < chips.length; i++) ro.observe(chips[i]);
+  }
+
   function _card(group, index) {
     var cards = group.querySelectorAll('[data-ui="tool-card"]');
     for (var i = 0; i < cards.length; i++) {
@@ -25,6 +55,8 @@
 
   function _sync(group) {
     if (!group) return;
+    _syncArgs(group);
+    _observeArgs(group);
     var cards = group.querySelectorAll('[data-ui="tool-card"]');
     var strip = _strip(group);
     var chips = _byIndex(strip ? strip.querySelectorAll('[data-ui="tool-chip"]') : []);
