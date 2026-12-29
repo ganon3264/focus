@@ -66,8 +66,9 @@ def main():
 
     # --- Mode 1: Query available LoRAs ---
     if data.get("list_loras") or data.get("action") == "list_loras":
-        loras = get_available_loras()
-        print(json.dumps({"status": "done", "output": json.dumps({"loras": loras, "count": len(loras)})}))
+        names = [item.get("name") or item.get("path", "").rsplit(".", 1)[0] for item in get_available_loras()]
+        names = [n for n in names if n]
+        print(json.dumps({"status": "done", "output": json.dumps({"loras": names, "count": len(names)})}))
         return
 
     # --- Mode 2: Generate Image ---
