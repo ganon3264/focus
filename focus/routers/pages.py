@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import FileSystemLoader
 
 import focus.crud as crud
-import focus.db.extensions as db_extensions
+import focus.db.plugins as db_plugins
 import focus.db.regex_scripts as regex_db
 import focus.db.themes as db_themes
 from focus.core.database import get_db
@@ -154,7 +154,7 @@ LIST_SORTS = {
     "characters_sort": ("focus_char_sort", "newest", SORT_MODES),
     "personas_sort": ("focus_persona_sort", "newest", SORT_MODES),
     "providers_sort": ("focus_providers_sort", "newest", SORT_MODES),
-    "tools_sort": ("focus_tools_sort", "az", SORT_MODES),
+    "plugins_sort": ("focus_plugins_sort", "az", SORT_MODES),
     "usage_sort": ("focus_usage_sort", "tokens", USAGE_SORT_MODES),
 }
 
@@ -371,7 +371,7 @@ async def chat_page(request: Request, chat_id: str, db: aiosqlite.Connection = D
 
     has_chars = await crud.has_characters(db)
     active_provider = await crud.get_active_provider(db)
-    enabled_extensions = await db_extensions.get_enabled_extensions(db, chat_id)
+    enabled_plugins = await db_plugins.get_enabled_plugins(db, chat_id)
 
     theme_ctx = await _theme_context(db, char)
     window = _message_window(messages, request.query_params.get("at"))
@@ -410,7 +410,7 @@ async def chat_page(request: Request, chat_id: str, db: aiosqlite.Connection = D
             "current_preset_id": preset["id"] if preset else None,
             "active_provider_id": active_provider["provider_id"],
             "active_provider_type": active_provider["provider_type"],
-            "enabled_extensions": enabled_extensions,
+            "enabled_plugins": enabled_plugins,
             "prefs": await load_prefs(db),
             **_summary_ctx(preset),
             **(await _sort_modes(db)),
@@ -431,7 +431,7 @@ async def message_list_partial(
 
     _resolve_macros_for_display(messages, char, persona, preset_blocks, chat.get("created_at"))
     await _apply_display_regex(db, chat_id, messages)
-    enabled_extensions = await db_extensions.get_enabled_extensions(db, chat_id)
+    enabled_plugins = await db_plugins.get_enabled_plugins(db, chat_id)
     rendered_messages, message_order = _render_set(messages, ids)
 
     return templates.TemplateResponse(
@@ -444,7 +444,7 @@ async def message_list_partial(
             "chat_id": chat_id,
             "character": char,
             "persona": persona,
-            "enabled_extensions": enabled_extensions,
+            "enabled_plugins": enabled_plugins,
         },
     )
 
@@ -452,7 +452,7 @@ async def message_list_partial(
 @router.get("/partials/message-toolbars/{chat_id}", response_class=HTMLResponse)
 async def message_toolbars_partial(request: Request, chat_id: str, db: aiosqlite.Connection = Depends(get_db)):
     messages = await crud.get_lineage_messages(db, chat_id)
-    enabled_extensions = await db_extensions.get_enabled_extensions(db, chat_id)
+    enabled_plugins = await db_plugins.get_enabled_plugins(db, chat_id)
 
     return templates.TemplateResponse(
         request,
@@ -460,7 +460,7 @@ async def message_toolbars_partial(request: Request, chat_id: str, db: aiosqlite
         {
             "messages": messages,
             "chat_id": chat_id,
-            "enabled_extensions": enabled_extensions,
+            "enabled_plugins": enabled_plugins,
         },
     )
 
@@ -483,7 +483,7 @@ async def single_message_partial(
 
     _resolve_macros_for_display([message], char, persona, preset_blocks, chat.get("created_at"))
     await _apply_display_regex(db, chat_id, [message])
-    enabled_extensions = await db_extensions.get_enabled_extensions(db, chat_id)
+    enabled_plugins = await db_plugins.get_enabled_plugins(db, chat_id)
 
     return templates.TemplateResponse(
         request,
@@ -495,7 +495,7 @@ async def single_message_partial(
             "persona": persona,
             "msg_index": msg_index,
             "is_latest": is_latest,
-            "enabled_extensions": enabled_extensions,
+            "enabled_plugins": enabled_plugins,
         },
     )
 

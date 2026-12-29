@@ -5,7 +5,7 @@ import logging
 from google.genai import types
 
 from ..core.logger import get_logger
-from ..tools import ToolCall
+from ..plugins import ToolCall
 from .base import BaseProvider, sdk_dump
 from .config import ProviderConfig
 from .google_safety import AI_STUDIO_HARM_CATEGORIES, VERTEX_HARM_CATEGORIES

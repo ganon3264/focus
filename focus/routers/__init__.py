@@ -3,10 +3,10 @@ from . import (  # noqa: F401
     chats,
     pages,
     personas,
+    plugins,
     presets,
     providers,
     settings,
     stream,
     themes,
-    tools,
 )

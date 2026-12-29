@@ -43,15 +43,15 @@
           {{ icon_forward() }}
         </button>
         {% endif %}
-        {% for ext in (enabled_extensions | default([])) if message.role in (ext.roles if ext.roles is sequence else []) and 'manual' in (ext.triggers if ext.triggers is sequence else []) %}
+        {% for plugin in (enabled_plugins | default([])) if message.role in (plugin.roles if plugin.roles is sequence else []) and 'manual' in (plugin.triggers if plugin.triggers is sequence else []) %}
         <button
           class="key"
-          title="{{ ext.description }}"
-          aria-label="{{ ext.description }}"
-          data-action="actionRunExtension"
-          data-ext-name="{{ ext.name }}"
+          title="{{ plugin.description }}"
+          aria-label="{{ plugin.description }}"
+          data-action="actionRunPlugin"
+          data-plugin-name="{{ plugin.name }}"
         >
-          {% if ext.icon %}<span class="ext-icon w-4 h-4 shrink-0">{{ ext.icon | safe }}</span>{% else %}{{ icon_plug() }}{% endif %}
+          {% if plugin.icon %}<span class="ext-icon w-4 h-4 shrink-0">{{ plugin.icon | safe }}</span>{% else %}{{ icon_plug() }}{% endif %}
         </button>
         {% endfor %}
         <button

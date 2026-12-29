@@ -195,8 +195,8 @@ class TestAccumulatorSnapshot:
     """Mid-stream checkpoints must keep the in-flight tool boundary."""
 
     def test_snapshot_includes_latest_tool_boundary(self):
+        from focus.plugins import ToolCall
         from focus.routers.stream import _GenAccumulator
-        from focus.tools import ToolCall
 
         acc = _GenAccumulator()
         acc.add_text("pre")
@@ -215,8 +215,8 @@ class TestAccumulatorSnapshot:
         assert acc.build_segments() == snapshot
 
     def test_snapshot_includes_multiple_tool_boundaries(self):
+        from focus.plugins import ToolCall
         from focus.routers.stream import _GenAccumulator
-        from focus.tools import ToolCall
 
         acc = _GenAccumulator()
         acc.add_text("first")

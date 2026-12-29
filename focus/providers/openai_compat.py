@@ -8,7 +8,7 @@ from openai import AsyncOpenAI
 
 from ..core.logger import get_logger
 from ..core.tracked_fields import TRACKED_FIELDS
-from ..tools import ToolCall
+from ..plugins import ToolCall
 from .base import DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE, OPENAI_HTTP_TIMEOUT, BaseProvider, sdk_dump, shared_client
 from .config import ProviderConfig
 from .profile import Capabilities, ProviderProfile

@@ -12,9 +12,9 @@ from focus.core.paths import (
     DATA_DIR,
     DB_PATH,
     PERSONAS_DIR,
+    PLUGINS_DIR,
     PRESETS_DIR,
     TOOL_ASSETS_DIR,
-    TOOLS_DIR,
 )
 
 SCHEMA = """
@@ -240,21 +240,14 @@ CREATE TABLE IF NOT EXISTS generation_usage (
     created_at        TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS chat_tool_states (
-    chat_id   TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
-    tool_name TEXT NOT NULL,
-    enabled   INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (chat_id, tool_name)
-);
-
-CREATE TABLE IF NOT EXISTS extension_states (
+CREATE TABLE IF NOT EXISTS plugin_states (
     chat_id   TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
     name      TEXT NOT NULL,
     enabled   INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (chat_id, name)
 );
 
-CREATE TABLE IF NOT EXISTS extension_configs (
+CREATE TABLE IF NOT EXISTS plugin_configs (
     name        TEXT PRIMARY KEY,
     config_json TEXT NOT NULL DEFAULT '{}'
 );
@@ -317,7 +310,7 @@ def init_directories():
     ATTACHMENTS_DIR.mkdir(parents=True, exist_ok=True)
     COMPRESSED_DIR.mkdir(parents=True, exist_ok=True)
     TOOL_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
-    TOOLS_DIR.mkdir(parents=True, exist_ok=True)
+    PLUGINS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 async def init_db():
@@ -326,6 +319,9 @@ async def init_db():
     async with open_db() as db:
         db.row_factory = aiosqlite.Row
         await db.executescript(SCHEMA)
+
+        for legacy in ("chat_tool_states", "extension_states", "extension_configs"):
+            await db.execute(f"DROP TABLE IF EXISTS {legacy}")
 
         async with db.execute("SELECT COUNT(*) FROM personas") as cur:
             count = (await cur.fetchone())[0]

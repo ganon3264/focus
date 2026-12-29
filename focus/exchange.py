@@ -9,7 +9,7 @@ import aiosqlite
 
 from focus.core.clock import now_iso
 from focus.core.models import ExportRequest
-from focus.core.paths import ASSETS_DIR, TOOLS_DIR, asset_relative_path
+from focus.core.paths import ASSETS_DIR, PLUGINS_DIR, asset_relative_path
 from focus.db.chats import get_chat_summary_chain
 from focus.db.themes import BUILTIN_THEMES
 from focus.exchange_remap import PATH_FIELDS, build_id_map, collect_fk_columns, remap_database, remap_path
@@ -19,7 +19,7 @@ from focus.exchange_sanitize import (
     is_safe_zip_entry,
     sanitize_segments_json,
 )
-from focus.tools.external import ExternalToolConfig
+from focus.plugins import PluginSpec
 
 logger = logging.getLogger("focus.exchange")
 FOCUS_VERSION = "0.3.0"
@@ -65,6 +65,8 @@ EXPORT_TABLES = [
     "message_attachments",
     "tool_calls",
     "settings",
+    "plugin_configs",
+    "plugin_states",
 ]
 
 # Insertion order: parents before children
@@ -86,6 +88,8 @@ INSERT_ORDER = [
     "message_attachments",
     "tool_calls",
     "settings",
+    "plugin_configs",
+    "plugin_states",
 ]
 
 
@@ -347,6 +351,8 @@ async def export_data(db: aiosqlite.Connection, req: ExportRequest, progress=Non
             t for t in await _query_table_all(db, "themes") if not t["is_system"]
         ],
         "settings": await _query_table_all(db, "settings"),
+        "plugin_configs": await _query_table_all(db, "plugin_configs"),
+        "plugin_states": await _query_table(db, "plugin_states", "chat_id", chat_ids),
     }
 
     if req.include_providers and not req.include_secrets:
@@ -364,14 +370,25 @@ async def export_data(db: aiosqlite.Connection, req: ExportRequest, progress=Non
     fk_columns = await collect_fk_columns(db, [t for t in EXPORT_TABLES if t in database])
     database = remap_database(database, id_map, fk_columns, null_unmapped_fks=True, rebase_attachments=True)
 
+    plugin_files: list[tuple[Path, str]] = []
+    plugin_folders: set[str] = set()
+    if PLUGINS_DIR.is_dir():
+        for folder in sorted(PLUGINS_DIR.iterdir()):
+            if not folder.is_dir() or folder.name.startswith("."):
+                continue
+            if not (folder / "plugin.json").is_file():
+                continue
+            plugin_folders.add(folder.name)
+            for f in sorted(folder.rglob("*")):
+                if not f.is_file():
+                    continue
+                rel = f.relative_to(folder)
+                if any(part.startswith(".") or part == "__pycache__" for part in rel.parts):
+                    continue
+                plugin_files.append((f, f"plugins/{folder.name}/{rel.as_posix()}"))
+
     buf = BytesIO()
     with ZipFile(buf, "w", ZIP_DEFLATED) as zf:
-        tool_count = 0
-        if TOOLS_DIR.is_dir():
-            for f in sorted(TOOLS_DIR.iterdir()):
-                if f.suffix == ".json" and f.is_file():
-                    tool_count += 1
-
         manifest = {
             "app": "focus",
             "version": FOCUS_VERSION,
@@ -394,7 +411,9 @@ async def export_data(db: aiosqlite.Connection, req: ExportRequest, progress=Non
                 "tool_calls": len(database.get("tool_calls", [])),
                 "themes": len(database.get("themes", [])),
                 "settings": len(database.get("settings", [])),
-                "tools": tool_count,
+                "plugin_configs": len(database.get("plugin_configs", [])),
+                "plugin_states": len(database.get("plugin_states", [])),
+                "plugins": len(plugin_folders),
             },
         }
         zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
@@ -405,10 +424,9 @@ async def export_data(db: aiosqlite.Connection, req: ExportRequest, progress=Non
             zf.write(src, entry)
             await report("Archiving files", i, len(assets))
 
-        if TOOLS_DIR.is_dir():
-            for f in sorted(TOOLS_DIR.iterdir()):
-                if f.suffix == ".json" and f.is_file():
-                    zf.write(f, f"tools/{f.name}")
+        if plugin_files:
+            for src, entry in plugin_files:
+                zf.write(src, entry)
 
     await report("Backup written")
     return buf.getvalue()
@@ -422,7 +440,8 @@ async def _query_table_all(db: aiosqlite.Connection, table: str) -> list[dict]:
 async def import_data(db: aiosqlite.Connection, zip_bytes: bytes, *, require_pack: bool = False) -> dict:
     total_bytes = 0
     created: list[Path] = []
-    tool_originals: dict[Path, bytes | None] = {}
+    plugin_originals: dict[Path, bytes | None] = {}
+    validated_plugins: set[str] = set()
     extracted_dests: set[Path] = set()
 
     def read_entry(zf: ZipFile, name: str) -> bytes:
@@ -522,7 +541,7 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes, *, require_pac
         existing_names.add(candidate)
 
     assets_abs = ASSETS_DIR.resolve()
-    tools_abs = TOOLS_DIR.resolve()
+    plugins_abs = PLUGINS_DIR.resolve()
     legacy_assets_prefix = "assets/"
     asset_subdirs = ("characters/", "attachments/", "blocks/", "personas/", "presets/")
 
@@ -540,22 +559,33 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes, *, require_pac
                     if not name.startswith(PACK_ASSET_PREFIXES):
                         raise ValueError(f"Unsupported entry in share pack: {name!r}")
                     dest = ASSETS_DIR / remap_path(name, id_map)
-                elif name.startswith("tools/"):
-                    rel = Path(name).relative_to("tools")
-                    dest = (TOOLS_DIR / rel).resolve()
-                    if not dest.is_relative_to(tools_abs):
+                elif name.startswith("plugins/"):
+                    rel = Path(name).relative_to("plugins")
+                    folder = rel.parts[0] if rel.parts else ""
+                    if len(rel.parts) < 2 or not folder:
+                        raise ValueError(f"Invalid plugin entry in archive: {name!r}")
+                    if folder not in validated_plugins:
+                        manifest_name = f"plugins/{folder}/plugin.json"
+                        if manifest_name not in names:
+                            raise ValueError(f"Plugin folder missing plugin.json: {folder!r}")
+                        try:
+                            PluginSpec.model_validate(json.loads(read_entry(zf, manifest_name)))
+                        except Exception as e:
+                            raise ValueError(
+                                f"Invalid plugin manifest in archive: {manifest_name!r}: {e}"
+                            )
+                        validated_plugins.add(folder)
+                    dest = (PLUGINS_DIR / rel).resolve()
+                    if not dest.is_relative_to(plugins_abs):
                         raise ValueError(f"Unsafe path in archive: {name!r}")
-                    if dest.suffix != ".json":
-                        raise ValueError(f"Non-JSON file in tools/: {name!r}")
                     data = read_entry(zf, name)
-                    try:
-                        ExternalToolConfig.model_validate(json.loads(data))
-                    except Exception as e:
-                        raise ValueError(f"Invalid tool config in archive: {name!r}: {e}")
                     dest.parent.mkdir(parents=True, exist_ok=True)
-                    if dest not in tool_originals:
-                        tool_originals[dest] = dest.read_bytes() if dest.exists() else None
+                    if dest not in plugin_originals:
+                        plugin_originals[dest] = dest.read_bytes() if dest.exists() else None
                     dest.write_bytes(data)
+                    continue
+                elif name.startswith("tools/") or name.startswith("extensions/"):
+                    logger.warning("Ignoring legacy archive entry: %s", name)
                     continue
                 elif legacy:
                     if name.startswith("tool/"):
@@ -629,6 +659,29 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes, *, require_pac
                     )
                 counts[table] = len(rows)
                 continue
+            if table == "plugin_configs":
+                for row in rows:
+                    if not isinstance(row.get("name"), str):
+                        raise ValueError("Invalid plugin_configs row in archive")
+                    config_json = row.get("config_json")
+                    if not isinstance(config_json, str):
+                        config_json = json.dumps(config_json if config_json is not None else {})
+                    await db.execute(
+                        "INSERT OR REPLACE INTO plugin_configs (name, config_json) VALUES (?, ?)",
+                        (row["name"], config_json),
+                    )
+                counts[table] = len(rows)
+                continue
+            if table == "plugin_states":
+                for row in rows:
+                    if not isinstance(row.get("chat_id"), str) or not isinstance(row.get("name"), str):
+                        raise ValueError("Invalid plugin_states row in archive")
+                    await db.execute(
+                        "INSERT OR REPLACE INTO plugin_states (chat_id, name, enabled) VALUES (?, ?, ?)",
+                        (row["chat_id"], row["name"], int(bool(row.get("enabled")))),
+                    )
+                counts[table] = len(rows)
+                continue
 
             cols = await db.execute(f"PRAGMA table_info({table})")
             schema_rows = await cols.fetchall()
@@ -682,17 +735,17 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes, *, require_pac
         for path in created:
             path.unlink(missing_ok=True)
             parent = path.parent
-            while parent not in (assets_abs, tools_abs):
+            while parent != assets_abs and parent.is_relative_to(assets_abs):
                 try:
                     parent.rmdir()
                 except OSError:
                     break
                 parent = parent.parent
-        for dest, original in tool_originals.items():
+        for dest, original in plugin_originals.items():
             if original is None:
                 dest.unlink(missing_ok=True)
                 parent = dest.parent
-                while parent not in (assets_abs, tools_abs):
+                while parent != plugins_abs and parent.is_relative_to(plugins_abs):
                     try:
                         parent.rmdir()
                     except OSError:
@@ -702,21 +755,15 @@ async def import_data(db: aiosqlite.Connection, zip_bytes: bytes, *, require_pac
             try:
                 dest.write_bytes(original)
             except OSError as e:
-                logger.warning("Failed to restore tool config %s: %s", dest, e)
+                logger.warning("Failed to restore plugin file %s: %s", dest, e)
         raise
 
     try:
-        from focus.tools.builtin import reload_tools
+        from focus.plugins.loader import reload_plugins
 
-        reload_tools()
+        reload_plugins()
     except Exception as e:
-        logger.warning("Failed to reload tools after import: %s", e)
-    try:
-        from focus.extensions.loader import reload_extensions
-
-        reload_extensions()
-    except Exception as e:
-        logger.warning("Failed to reload extensions after import: %s", e)
+        logger.warning("Failed to reload plugins after import: %s", e)
 
     summary = {
         "imported": counts,

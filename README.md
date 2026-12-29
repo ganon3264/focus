@@ -62,8 +62,8 @@ start.bat           # Windows
 - Easily themable
 - Multimodal support as first class citizen
   - Attach images to prompt blocks, character cards, and personas; choose attachment's position within the card using a macro
-- Basic toolcalling support
-  - See [TOOLS.md](TOOLS.md) for custom tools
+- Tool calling and message plugins
+  - See [PLUGINS.md](PLUGINS.md) for custom plugins
 - Prefill `reasoning_content` support for toolcalls and more complex presets
   - Actual support for sending `reasoning_content` back properly if model needs it
 - Preset variables exposed in the UI with switches

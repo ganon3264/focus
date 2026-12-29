@@ -18,7 +18,7 @@ from focus.core.sse import sse_event
 from focus.core.summary import summary_config
 from focus.core.uploads import read_upload
 from focus.exchange_sanitize import sanitize_segments_json
-from focus.extensions.triggers import schedule_trigger
+from focus.plugins.triggers import schedule_trigger
 
 logger = logging.getLogger("focus.routers.chats")
 
@@ -92,29 +92,19 @@ async def get_chat(chat_id: str, _db=Depends(get_db)):
     messages = await crud.fetch_active_variants(_db, chat_id, extra_cols="m.created_at")
 
     async with _db.execute(
-        "SELECT tool_name, enabled FROM chat_tool_states WHERE chat_id = ?", (chat_id,)
+        "SELECT name, enabled FROM plugin_states WHERE chat_id = ?", (chat_id,)
     ) as cur:
-        tool_states = {row["tool_name"]: bool(row["enabled"]) for row in await cur.fetchall()}
+        plugin_states = {row["name"]: bool(row["enabled"]) for row in await cur.fetchall()}
 
     result = dict(chat)
     result["messages"] = messages
-    result["tool_states"] = tool_states
+    result["plugin_states"] = plugin_states
     return result
 
 
 @router.patch("/{chat_id}")
 async def update_chat(chat_id: str, body: dict, _db=Depends(get_db)):
     await db.update_chat(_db, chat_id, body)
-    await _db.commit()
-    return {"ok": True}
-
-
-@router.put("/{chat_id}/tool-states")
-async def update_chat_tool_states(chat_id: str, body: dict[str, bool], _db=Depends(get_db)):
-    async with _db.execute("SELECT id FROM chats WHERE id = ?", (chat_id,)) as cur:
-        if not await cur.fetchone():
-            raise HTTPException(404, "Chat not found")
-    await db.update_chat_tool_states(_db, chat_id, body)
     await _db.commit()
     return {"ok": True}
 
@@ -239,7 +229,7 @@ async def edit_message(
         _db, chat_id, message_id, body.content, body.reasoning, body.attachment_ids, segments,
     )
     await _db.commit()
-    # Fire-and-forget: auto-run extensions subscribed to the edit event.
+    # Fire-and-forget: auto-run plugins subscribed to the edit event.
     await schedule_trigger(_db, chat_id, "edit", message_id)
     return {"ok": True, **result}
 
@@ -276,7 +266,7 @@ async def swipe_message(
     """
     result = await db.swipe_message(_db, chat_id, message_id, direction)
     await _db.commit()
-    # Fire-and-forget: auto-run extensions subscribed to the swipe event.
+    # Fire-and-forget: auto-run plugins subscribed to the swipe event.
     await schedule_trigger(_db, chat_id, "swipe", message_id)
     return {"ok": True, **result}
 

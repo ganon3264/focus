@@ -8,8 +8,7 @@ Companions — read the owner of the area instead of re-deriving it here:
 
 - `UI.md` — CSS layers, modal chassis/bands, geometry, layout traps. Wins over this
   file if they disagree.
-- `TOOLS.md` — external tool JSON schema and script stdin/stdout contract.
-- `EXTENSIONS.md` — extension schema, triggers, result contract.
+- `PLUGINS.md` — unified plugin manifest, stdin/stdout contract, actions, triggers.
 
 ## Run and test
 
@@ -58,17 +57,16 @@ test; it asserts incorrect behaviour and discourages refactors.
     focus/db/           CRUD per domain, _core, settings, prefs, cleanup
     focus/providers/    base, registry, profile, quirks, schema, config, adapters
     focus/routers/      pages, chats, stream(+_utils), presets, providers, settings,
-                        themes, tools, extensions, backup, exchange, regex_scripts,
+                        themes, plugins, backup, exchange, regex_scripts,
                         characters, personas, share
-    focus/tools/        builtin, external, executor, provider_adapter, helpers
-    focus/extensions/   loader, runner, triggers
+    focus/plugins/      models, loader, runner, actions, triggers, builtin, tools, executor
     focus/              crud.py, exchange*.py, prompt_chain.py, backup.py, share.py
     templates/          full pages
     partials/           HTMX fragments; every modal owns its shell in partials/modals/
     static/css/         variables, tokens, base, animations, surfaces/*, primitives
     static/js/          core/ messages/ modals/ ui/ features/ utils/
     static/fonts/ static/vendor/            self-hosted faces; vendor libs
-    assets/ data/ tools/                    media, focus.db/backups, tool configs
+    assets/ data/ plugins/                  media, focus.db/backups, plugin folders
     tests/              api/ units/ frontend/ e2e/
 
 ## Frontend core
@@ -216,7 +214,7 @@ hidden input + display span.
 ## Generation server side
 
 `/api/stream` always answers `text/event-stream`; payloads are `{"type": …}`: `start |
-token | meta | retry | tool_calls | tool_result | extension | debug | done | error`.
+token | meta | retry | tool_calls | tool_result | plugin | debug | done | error`.
 Reasoning rides `meta` with `field: "reasoning"`. `usage`/`superseded` stay internal;
 superseded runs close silently. `done` carries `finish_reason`, canonicalised by
 `_finish_reason()` (OpenAI `length` + Gemini `MAX_TOKENS` → `length`, one info toast).
@@ -238,13 +236,17 @@ Dispatch is `HANDLERS[type]`; unknown types warn.
 - Checkpoints: `_maybe_checkpoint()` at most once per `_CHECKPOINT_INTERVAL_SECS`
   (wall clock), forced at tool boundaries; `done`/`error` run final save; disconnect
   persists via `_finalize_detached` (shielded cancel scope, own connection).
-- Tools: `_run_generation` loops up to `max_tool_iterations` (default 25, `0` =
+- Plugins: `_run_generation` loops up to `max_tool_iterations` (default 25, `0` =
   unlimited, else clamp 1–100). Stream → detect `tool_calls` → execute → emit
-  `tool_result` → loop. Finite cap still emits `done`. Builtins in
-  `focus/tools/builtin.py` (`read_file`, `list_dir`, `read_image`, `execute_shell`,
-  each with `writes`); external tools are JSON under `tools/` (`ExternalToolConfig`,
-  see `TOOLS.md`); both carry `category` + `multimodal`. Extensions
-  (`focus/extensions/`, see `EXTENSIONS.md`) share executor, report `extension` events.
+  `tool_result` → loop. Finite cap still emits `done`. Unified plugin system under
+  `focus/plugins/` (`PLUGINS.md`): folders under `plugins/` with `plugin.json`, plus
+  Python-registered builtins (`read_file`, `list_dir`, `read_image`, `execute_shell`).
+  A plugin with a `tool` block is LLM-callable; triggers/manual/llm share one envelope
+  and result contract. Tool actions (`create_swipe`, `patch`) are deferred to finalize;
+  `stop: true` ends with `finish_reason: "plugin_stop"`. Plugin results surface as
+  `plugin` SSE events. `triggers: ["stream"]` plugins observe a live generation via a
+  long-lived NDJSON subprocess (`focus/plugins/stream.py`), observer-only, buffered mode
+  feeds the full text as one token.
 - Continue: `prepare_generation_messages()` appends prefill to API context;
   `_run_generation_with_prefill()` synthesizes existing text as events for providers
   that don't echo it, so stream carries full text and client never seeds content

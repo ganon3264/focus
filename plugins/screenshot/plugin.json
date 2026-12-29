@@ -1,0 +1,30 @@
+{
+  "name": "screenshot",
+  "description": "Capture a screenshot of the current monitor and return it as an image for the model to view.",
+  "command": [
+    "python3",
+    "screenshot.py"
+  ],
+  "timeout": 30,
+  "category": "Sample",
+  "icon": "",
+  "roles": [
+    "assistant"
+  ],
+  "needs": [],
+  "triggers": [],
+  "config": [],
+  "tool": {
+    "description": "Capture a screenshot of the current monitor and return it as an image for the model to view.",
+    "writes": false,
+    "multimodal": true,
+    "args": [
+      {
+        "name": "monitor",
+        "type": "string",
+        "description": "Which monitor to capture: 'current' (default), 'fullscreen', 'activewindow'",
+        "required": false
+      }
+    ]
+  }
+}

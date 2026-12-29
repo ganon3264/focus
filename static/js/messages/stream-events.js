@@ -327,13 +327,24 @@
     dbg('SSE done: message_id=%s', data.message_id);
   };
 
-  // A generation_end extension ran and its result is surfaced as a toast.
-  HANDLERS.extension = function (state, data) {
+  HANDLERS.plugin = function (state, data) {
     (data.logs || []).forEach(function (log) {
       var msg = log.message || '';
       if (log.level === 'error') { if (window.showErrorToast) window.showErrorToast(msg); }
       else if (log.level === 'success') { if (window.showSuccessToast) window.showSuccessToast(msg); }
       else { if (window.showInfoToast) window.showInfoToast(msg); }
+    });
+    (data.files || []).forEach(function (f) {
+      if (!f || !f.data || !f.mime || f.mime.indexOf('audio/') !== 0) return;
+      try {
+        var bin = atob(f.data);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        var url = URL.createObjectURL(new Blob([bytes], { type: f.mime }));
+        var audio = new Audio(url);
+        audio.onended = function () { URL.revokeObjectURL(url); };
+        audio.play().catch(function () {});
+      } catch (e) {}
     });
     if (data.status === 'error') {
       if (window.showErrorToast) window.showErrorToast(data.error || (data.name + ' failed'));

@@ -418,3 +418,16 @@ class TestPackImportSafety:
             zf.writestr("tools/evil.json", "{}")
         imp = await _import_pack(client, buf.getvalue())
         assert imp.status_code == 400
+
+    async def test_rejects_plugins_entry_in_pack(self, client):
+        char = await create_character(client, "PluginsCarrier")
+        resp = await _export(client, "character", char["id"])
+        with ZipFile(BytesIO(resp.content)) as src:
+            files = {name: src.read(name) for name in src.namelist()}
+        buf = BytesIO()
+        with ZipFile(buf, "w") as zf:
+            for name, data in files.items():
+                zf.writestr(name, data)
+            zf.writestr("plugins/evil/plugin.json", "{}")
+        imp = await _import_pack(client, buf.getvalue())
+        assert imp.status_code == 400

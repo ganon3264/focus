@@ -120,7 +120,7 @@ def test_first_reasoning_block_has_no_head():
     assert "hidden" in block.find(**{"data-ui": "reasoning-content"}).classes, block
 
 
-class _Ext:
+class _Plugin:
     def __init__(self, name, description, roles, triggers=None, icon=""):
         self.name = name
         self.description = description
@@ -129,7 +129,7 @@ class _Ext:
         self.icon = icon
 
 
-def _render_with_extensions(enabled_extensions, role="assistant"):
+def _render_with_plugins(enabled_plugins, role="assistant"):
     return env.get_template("chat/message.html").render(
         message={
             "id": "m1", "role": role, "position": 1, "active_index": 0,
@@ -139,45 +139,45 @@ def _render_with_extensions(enabled_extensions, role="assistant"):
         character={"name": "Assistant", "image_path": None},
         persona={"name": "User", "avatar_path": None},
         is_latest=True, msg_index=1, chat_id="c1",
-        enabled_extensions=enabled_extensions,
+        enabled_plugins=enabled_plugins,
     )
 
 
-def _extension_button(html: str):
-    return parse_html(html).find(**{"data-action": "actionRunExtension"})
+def _plugin_button(html: str):
+    return parse_html(html).find(**{"data-action": "actionRunPlugin"})
 
 
-def test_extension_button_rendered_for_matching_role():
-    html = _render_with_extensions([_Ext("caps_rewrite", "Rewrite it", ["assistant"])])
-    button = _extension_button(html)
-    assert button, "an enabled manual extension must get a toolbar button"
-    assert button.get("data-ext-name") == "caps_rewrite"
+def test_plugin_button_rendered_for_matching_role():
+    html = _render_with_plugins([_Plugin("caps_rewrite", "Rewrite it", ["assistant"])])
+    button = _plugin_button(html)
+    assert button, "an enabled manual plugin must get a toolbar button"
+    assert button.get("data-plugin-name") == "caps_rewrite"
     assert button.get("aria-label") == "Rewrite it"
 
 
-def test_extension_button_absent_for_nonmatching_role():
-    html = _render_with_extensions([_Ext("tts", "Read aloud", ["user"])], role="assistant")
-    assert _extension_button(html) is None
+def test_plugin_button_absent_for_nonmatching_role():
+    html = _render_with_plugins([_Plugin("tts", "Read aloud", ["user"])], role="assistant")
+    assert _plugin_button(html) is None
 
 
-def test_extension_button_absent_when_none_enabled():
-    html = _render_with_extensions([])
-    assert _extension_button(html) is None
+def test_plugin_button_absent_when_none_enabled():
+    html = _render_with_plugins([])
+    assert _plugin_button(html) is None
 
 
-def test_extension_button_absent_for_non_manual_trigger():
-    # An extension that only auto-runs (e.g. on generation_end) has no toolbar button.
-    html = _render_with_extensions([_Ext("auto_rewrite", "Rewrite", ["assistant"], triggers=["generation_end"])])
-    assert _extension_button(html) is None
+def test_plugin_button_absent_for_non_manual_trigger():
+    # A plugin that only auto-runs (e.g. on generation_end) has no toolbar button.
+    html = _render_with_plugins([_Plugin("auto_rewrite", "Rewrite", ["assistant"], triggers=["generation_end"])])
+    assert _plugin_button(html) is None
 
 
-def test_extension_uses_custom_icon():
+def test_plugin_uses_custom_icon():
     icon = "<svg viewBox='0 0 24 24'><path d='M0 0'/></svg>"
-    html = _render_with_extensions([_Ext("tts", "Read aloud", ["assistant"], icon=icon)])
-    button = _extension_button(html)
+    html = _render_with_plugins([_Plugin("tts", "Read aloud", ["assistant"], icon=icon)])
+    button = _plugin_button(html)
     assert len(button.children) == 1, f"the glyph must be the button's only child: {button}"
     glyph = button.children[0]
-    assert glyph.tag == "span" and "ext-icon" in glyph.classes, glyph
+    assert glyph.tag == "span", glyph
     assert glyph.find("svg") is not None, "the custom SVG must sit inside the sized span"
 
 

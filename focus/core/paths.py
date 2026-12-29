@@ -24,8 +24,7 @@ COMPRESSED_DIR = ASSETS_DIR / "compressed"
 BLOCKS_DIR = ASSETS_DIR / "blocks"
 TOOL_ASSETS_DIR = ASSETS_DIR / "tool"
 
-TOOLS_DIR = Path("tools")
-EXTENSIONS_DIR = Path("extensions")
+PLUGINS_DIR = Path("plugins")
 
 
 def asset_relative_path(path_str: str) -> Path | None:

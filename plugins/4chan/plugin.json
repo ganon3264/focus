@@ -1,0 +1,66 @@
+{
+  "name": "f4chan",
+  "description": "Browse the catalogue of any 4chan board and fetch any available thread. Returns formatted markdown with OP content, reply excerpts, and image links.",
+  "command": [
+    "python3",
+    "4chan.py"
+  ],
+  "timeout": 30,
+  "category": "Sample",
+  "icon": "",
+  "roles": [
+    "assistant"
+  ],
+  "needs": [],
+  "triggers": [],
+  "config": [],
+  "tool": {
+    "description": "Browse the catalogue of any 4chan board and fetch any available thread. Returns formatted markdown with OP content, reply excerpts, and image links.",
+    "writes": false,
+    "multimodal": false,
+    "args": [
+      {
+        "name": "action",
+        "type": "string",
+        "description": "'catalog' to list threads on a board page (optionally filtered by search), or 'thread' to fetch a specific thread (optionally filtered by search)",
+        "required": true
+      },
+      {
+        "name": "board",
+        "type": "string",
+        "description": "Board name (e.g. 'g', 'pol', 'b', 'po', 'v', 'ck', 'w')",
+        "required": true
+      },
+      {
+        "name": "page",
+        "type": "integer",
+        "description": "Catalog page number (default 1, ignored when action is 'thread' or when search is provided)",
+        "required": false
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "description": "Search term. When action is 'catalog', fetches the full catalog (/{board}/catalog.json — one API call) and returns only threads whose subject or comment matches. When action is 'thread', returns only replies whose comment matches.",
+        "required": false
+      },
+      {
+        "name": "thread_id",
+        "type": "integer",
+        "description": "Thread number (required when action is 'thread')",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "description": "Skip this many replies (thread only, default 0)",
+        "required": false
+      },
+      {
+        "name": "limit",
+        "type": "integer",
+        "description": "Max replies to return (thread only, default 50, max 100)",
+        "required": false
+      }
+    ]
+  }
+}

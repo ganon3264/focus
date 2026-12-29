@@ -14,7 +14,7 @@ from focus.core.media import persist_tool_image
 from focus.core.message_render import render_message_segments
 from focus.core.paths import ATTACHMENTS_DIR
 from focus.db._core import _db_conn
-from focus.tools.helpers import clamp_tool_iterations
+from focus.plugins.tools import clamp_tool_iterations
 
 
 async def create_chat(
@@ -135,15 +135,6 @@ async def update_chat(db: aiosqlite.Connection, chat_id: str, updates: dict) -> 
     except aiosqlite.IntegrityError as e:
         from fastapi import HTTPException
         raise HTTPException(400, f"Invalid reference: {e}")
-
-
-async def update_chat_tool_states(db: aiosqlite.Connection, chat_id: str, states: dict[str, bool]) -> None:
-    for tool_name, enabled in states.items():
-        await db.execute(
-            "INSERT INTO chat_tool_states (chat_id, tool_name, enabled) VALUES (?, ?, ?) "
-            "ON CONFLICT(chat_id, tool_name) DO UPDATE SET enabled = excluded.enabled",
-            (chat_id, tool_name, enabled),
-        )
 
 
 async def delete_chat(db: aiosqlite.Connection, chat_id: str) -> None:
@@ -301,6 +292,7 @@ async def edit_message_create_variant(
     reasoning: str | None = None,
     attachment_ids: list[str] | None = None,
     segments: list[dict] | None = None,
+    activate: bool = True,
 ) -> dict:
     async with db.execute(
         "SELECT active_index FROM messages WHERE id = ? AND chat_id = ?", (message_id, chat_id)
@@ -397,7 +389,8 @@ async def edit_message_create_variant(
                  tc.get("provider_call_id"), tc["created_at"]),
             )
 
-    await db.execute("UPDATE messages SET active_index = ? WHERE id = ?", (new_index, message_id))
+    if activate:
+        await db.execute("UPDATE messages SET active_index = ? WHERE id = ?", (new_index, message_id))
     await db.execute("UPDATE chats SET updated_at = ? WHERE id = ?", (now, chat_id))
     return {"variant_index": new_index, "variant_id": new_variant_id}
 
@@ -807,7 +800,7 @@ async def persist_tool_calls(
 
             if result.image_data_url:
                 result_image_path = persist_tool_image(result.image_data_url)
-            elif result.extra_message:
+            if result_image_path is None and result.extra_message:
                 extra_msg = json.dumps(result.extra_message)
 
             await conn.execute(

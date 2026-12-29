@@ -25,9 +25,9 @@ from focus.routers import (
     characters,
     chats,
     exchange,
-    extensions,
     pages,
     personas,
+    plugins,
     presets,
     providers,
     regex_scripts,
@@ -35,7 +35,6 @@ from focus.routers import (
     share,
     stream,
     themes,
-    tools,
 )
 
 
@@ -203,10 +202,9 @@ app.include_router(pages.router)
 app.include_router(backup.router, prefix="/api/backups", tags=["backups"])
 app.include_router(settings.router, prefix="/api/settings", tags=["settings"])
 app.include_router(themes.router, prefix="/api/themes", tags=["themes"])
-app.include_router(tools.router, prefix="/api", tags=["tools"])
+app.include_router(plugins.router, prefix="/api", tags=["plugins"])
 app.include_router(exchange.router, prefix="/api", tags=["import-export"])
 app.include_router(share.router, prefix="/api/share", tags=["share"])
-app.include_router(extensions.router, prefix="/api", tags=["extensions"])
 app.include_router(regex_scripts.router, prefix="/api", tags=["regex-scripts"])
 
 # check_dir stays off: init_directories() creates this tree during the

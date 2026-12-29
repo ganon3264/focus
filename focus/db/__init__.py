@@ -39,7 +39,6 @@ from focus.db.chats import (
     set_message_pinned,
     swipe_message,
     update_chat,
-    update_chat_tool_states,
     update_summary_content,
     upsert_variant,
 )
@@ -102,7 +101,7 @@ __all__ = [
     "delete_message_and_after", "edit_message_create_variant",
     "persist_tool_calls", "restore_chat", "rollback_assistant", "save_usage",
     "set_message_pinned",
-    "swipe_message", "update_chat", "update_chat_tool_states",
+    "swipe_message", "update_chat",
     "upsert_variant",
     "delete_block_image", "upload_block_image",
     "clean_database",

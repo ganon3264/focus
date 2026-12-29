@@ -247,7 +247,7 @@
     });
   };
 
-  // Swipe/edit/extension updates never change order, so they keep the cheaper
+  // Swipe/edit/plugin updates never change order, so they keep the cheaper
   // single-node endpoint. A node that is gone (pruned away) falls back to the
   // full reconcile.
   async function refreshSingleMessage(chatId, messageId) {
@@ -273,7 +273,7 @@
   }
   window.refreshSingleMessage = refreshSingleMessage;
 
-  // Extensions only change the per-message toolbars (they render no message
+  // Plugins only change the per-message toolbars (they render no message
   // content), so patch just the .toolbar in place instead of swapping whole
   // message nodes — a server swap would collapse every open reasoning block.
   // Pruned rows are skipped: they have no live node and re-render on scroll-back.

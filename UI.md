@@ -164,8 +164,8 @@ stacked form (`modal-secret-new`).
 - **Banded list** (`overlay_class='modal-bands-shell'`): characters, personas,
   providers, presets, trash, char-blocks, itemizer, prompt arranger, saved keys,
   chat search, macro reference, option picker, fetch models.
-- **Head strip + one banded chassis per tab**: System (Preferences · Tools ·
-  Extensions · Regex · Backups · Usage); Samplers shares the head strip.
+- **Head strip + one banded chassis per tab**: System (Preferences · Plugins ·
+  Regex · Backups · Usage); Samplers shares the head strip.
 - **One column: selected row opens into its palette**: Themes.
 - **Stacked form + foot**: provider create/edit, auto-retry, new key, new theme,
   edit entity, edit message, summary, summary settings, the preset naming dialog,

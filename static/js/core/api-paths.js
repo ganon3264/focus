@@ -29,11 +29,8 @@ window.api = {
   chatSummary: function (chatId) {
     return '/api/chats/' + chatId + '/summary';
   },
-  chatToolStates: function (chatId) {
-    return '/api/chats/' + chatId + '/tool-states';
-  },
-  chatExtensions: function (chatId) {
-    return '/api/chats/' + chatId + '/extensions';
+  chatPlugins: function (chatId) {
+    return '/api/chats/' + chatId + '/plugins';
   },
   messagePin: function (chatId, msgId) {
     return '/api/chats/' + chatId + '/messages/' + msgId + '/pin';
@@ -161,20 +158,17 @@ window.api = {
   regexReorder: '/api/regex-scripts/reorder',
   regexPreview: '/api/regex-scripts/preview',
 
-  tools: '/api/tools',
-  toolsReload: '/api/tools/reload',
-
-  extensions: '/api/extensions',
-  extensionsReload: '/api/extensions/reload',
-  extensionsConfig: '/api/extensions/config',
-  extensionRun: function (name) {
-    return '/api/extensions/' + encodeURIComponent(name) + '/run';
+  plugins: '/api/plugins',
+  pluginsReload: '/api/plugins/reload',
+  pluginsConfig: '/api/plugins/config',
+  pluginRun: function (name) {
+    return '/api/plugins/' + encodeURIComponent(name) + '/run';
   },
-  extensionConfig: function (name) {
-    return '/api/extensions/' + encodeURIComponent(name) + '/config';
+  pluginConfig: function (name) {
+    return '/api/plugins/' + encodeURIComponent(name) + '/config';
   },
-  extensionTest: function (name) {
-    return '/api/extensions/' + encodeURIComponent(name) + '/test';
+  pluginTest: function (name) {
+    return '/api/plugins/' + encodeURIComponent(name) + '/test';
   },
 
   cleanDb: '/api/db/clean',

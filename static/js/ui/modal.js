@@ -305,15 +305,13 @@
   ModalController.onOpen('modal-system', function () {
     if (window.Refresh) {
       Refresh.load('regexList');
-      Refresh.load('tools');
-      Refresh.load('extensions');
+      Refresh.load('plugins');
       Refresh.load('backups');
       Refresh.load('usageStats');
       return;
     }
     if (window.reloadRegexScripts) window.reloadRegexScripts();
-    if (window.reloadToolsState) window.reloadToolsState();
-    if (window.reloadExtensionsState) window.reloadExtensionsState();
+    if (window.reloadPluginsState) window.reloadPluginsState();
     if (window.BackupManager) BackupManager.loadList();
   });
 

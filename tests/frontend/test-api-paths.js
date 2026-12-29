@@ -8,6 +8,9 @@ eval(require('fs').readFileSync(path.join(__dirname, '..', '..', 'static', 'js',
 
 assertEqual(api.providerSecret('my key'), '/api/providers/secrets/my%20key', 'providerSecret encodes');
 assertEqual(api.providerOpenRouterCapabilities('vendor/model'), '/api/providers/openrouter/capabilities?model=vendor%2Fmodel', 'capabilities encode the model id');
-assertEqual(api.extensionRun('a b'), '/api/extensions/a%20b/run', 'extensionRun encodes');
+assertEqual(api.pluginRun('a b'), '/api/plugins/a%20b/run', 'pluginRun encodes');
+assertEqual(api.pluginConfig('a b'), '/api/plugins/a%20b/config', 'pluginConfig encodes');
+assertEqual(api.pluginTest('a b'), '/api/plugins/a%20b/test', 'pluginTest encodes');
+assertEqual(api.chatPlugins('c1'), '/api/chats/c1/plugins', 'chatPlugins builds');
 
 h.printSummary();

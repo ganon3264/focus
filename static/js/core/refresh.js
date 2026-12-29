@@ -22,7 +22,7 @@
   var RESOURCES = [
     'chats', 'messages', 'characters', 'personas', 'presets', 'preset_blocks',
     'preset_variables', 'providers', 'themes', 'regex_scripts',
-    'extensions', 'settings', 'backups',
+    'plugins', 'settings', 'backups',
     'secrets',
   ];
 
@@ -63,7 +63,7 @@
       },
     },
     messageToolbars: {
-      deps: ['extensions'],
+      deps: ['plugins'],
       guard: 'not-streaming',
       load: function () {
         var cid = chatId();
@@ -122,20 +122,11 @@
         if (reload) return reload();
       },
     },
-    tools: {
-      // In-modal state edited in place; reload only on open / chat change.
+    plugins: {
       deps: ['chats'],
       when: systemOpen,
       load: function () {
-        var reload = fn('reloadToolsState');
-        if (reload) return reload();
-      },
-    },
-    extensions: {
-      deps: ['chats'],
-      when: systemOpen,
-      load: function () {
-        var reload = fn('reloadExtensionsState');
+        var reload = fn('reloadPluginsState');
         if (reload) return reload();
       },
     },

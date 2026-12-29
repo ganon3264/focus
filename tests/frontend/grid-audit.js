@@ -709,7 +709,7 @@ async function measureOffbeat(page) {
   await closeEveryModal();
   await page.evaluate(() => window.openModal('modal-system'));
   await page.waitForTimeout(1200);
-  for (const label of ['Preferences', 'Tools', 'Extensions', 'Regex', 'Backups', 'Usage']) {
+  for (const label of ['Preferences', 'Plugins', 'Regex', 'Backups', 'Usage']) {
     await page.locator('#modal-system .tab', { hasText: label }).click();
     await page.waitForTimeout(350);
     await sweep('system:' + label);

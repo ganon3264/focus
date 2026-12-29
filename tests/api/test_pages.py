@@ -355,12 +355,20 @@ class TestListSortPrefs:
         resp = await client.get("/partials/characters-modal")
         assert 'data-sort-mode="newest"' in resp.text
 
-    async def test_tools_default_is_az(self, client):
+    async def test_plugins_default_is_az(self, client):
         chat, _, _, _ = await _seed_chat(client)
         resp = await client.get(f"/chat/{chat['id']}")
-        node = parse_html(resp.text).find(id="tools-modal-data")
+        node = parse_html(resp.text).find(id="plugins-modal-data")
         assert node is not None
         assert node.get("data-sort-mode") == "az"
+
+    async def test_plugins_sort_mode_roundtrip(self, client):
+        chat, _, _, _ = await _seed_chat(client)
+        await client.patch("/api/settings/", json={"key": "focus_plugins_sort", "value": "za"})
+        resp = await client.get(f"/chat/{chat['id']}")
+        node = parse_html(resp.text).find(id="plugins-modal-data")
+        assert node is not None
+        assert node.get("data-sort-mode") == "za"
 
 
 class TestStandalonePagesGone:

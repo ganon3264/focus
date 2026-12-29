@@ -402,12 +402,15 @@ class TestChatTrashRestore:
 
 
 class TestChatUpdates:
-    async def test_tool_states_roundtrip(self, client, tmp_test_dir):
+    async def test_plugin_states_roundtrip(self, client, tmp_test_dir):
         chat, _, _ = await _chat_with_messages(client, _db_path(tmp_test_dir))
-        resp = await client.put(f"/api/chats/{chat['id']}/tool-states", json={"read_file": True, "execute_shell": False})
+        resp = await client.put(
+            f"/api/chats/{chat['id']}/plugins",
+            json={"states": {"read_file": True, "execute_shell": False}},
+        )
         assert resp.json() == {"ok": True}
         detail = await client.get(f"/api/chats/{chat['id']}")
-        assert detail.json()["tool_states"] == {"read_file": True, "execute_shell": False}
+        assert detail.json()["plugin_states"] == {"read_file": True, "execute_shell": False}
 
     async def test_update_chat_empty_body_ok(self, client, tmp_test_dir):
         chat, _, _ = await _chat_with_messages(client, _db_path(tmp_test_dir))

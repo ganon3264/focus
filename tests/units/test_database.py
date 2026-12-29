@@ -231,6 +231,33 @@ async def test_init_db_drops_chat_title_and_backfills_search(legacy_chats_db):
         assert await crud.search_messages(db, "keys") == []
 
 
+async def test_init_db_retires_legacy_plugin_tables_and_creates_plugin_tables(tmp_path, monkeypatch):
+    db_path = tmp_path / "focus.db"
+    async with aiosqlite.connect(db_path) as db:
+        await db.executescript(LEGACY_SCHEMA)
+        await db.executescript(
+            "CREATE TABLE chat_tool_states (chat_id TEXT, name TEXT, enabled INTEGER);"
+            "CREATE TABLE extension_states (chat_id TEXT, name TEXT, enabled INTEGER);"
+            "CREATE TABLE extension_configs (name TEXT, config_json TEXT);"
+        )
+        await db.commit()
+
+    monkeypatch.setattr(database, "DB_PATH", db_path)
+    await database.init_db()
+
+    from focus.db import plugins as plugin_db
+
+    async with aiosqlite.connect(str(db_path)) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("SELECT name FROM sqlite_master WHERE type = 'table'") as cur:
+            tables = {row[0] for row in await cur.fetchall()}
+        assert {"plugin_states", "plugin_configs"} <= tables
+        assert not ({"chat_tool_states", "extension_states", "extension_configs"} & tables)
+        await plugin_db.set_config(db, "demo", {"k": "v"})
+        await db.commit()
+        assert await plugin_db.get_config(db, "demo") == {"k": "v"}
+
+
 async def test_second_boot_rewrites_no_table(tmp_path, monkeypatch):
     """A current database must boot without DDL — retiring a column rewrites
     the whole table, and that must not happen on every start."""

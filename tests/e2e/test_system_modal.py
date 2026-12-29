@@ -23,14 +23,13 @@ async def open_tab(page, label):
 async def test_every_tab_loads_its_collection(page, app, world):
     await open_system(page, app)
 
-    # Tools: the builtin adapters are listed with their enable switches.
-    await open_tab(page, "Tools")
-    await expect(page.locator("#tools-modal-data")).to_contain_text("read_file")
-    await expect(page.locator("#tools-modal-data")).to_contain_text("execute_shell")
-
-    # Extensions: the sample extensions shipped in the repo are discovered.
-    await open_tab(page, "Extensions")
-    await expect(page.locator("#extensions-modal-data .tool-categories")).to_be_visible()
+    # Plugins: the builtin tools and sample plugins shipped in the repo are listed.
+    await open_tab(page, "Plugins")
+    await expect(page.locator("#plugins-modal-data")).to_contain_text("read_file")
+    await expect(page.locator("#plugins-modal-data")).to_contain_text("execute_shell")
+    await expect(page.locator("#plugins-modal-data")).to_contain_text("audiocpp_tts")
+    await expect(page.locator("#plugins-modal-data")).to_contain_text("prose_rewriter")
+    await expect(page.locator("#plugins-modal-data .tool-categories")).to_be_visible()
 
     # Regex starts empty on a fresh install.
     await open_tab(page, "Regex")

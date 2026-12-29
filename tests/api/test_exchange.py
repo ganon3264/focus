@@ -158,6 +158,54 @@ class TestExport:
         assert db["personas"] == []
         assert db["chats"] == []
 
+    async def test_export_includes_plugin_folders(self, client, monkeypatch, tmp_test_dir):
+        fake_plugins = Path(tmp_test_dir) / "plugins"
+        demo = fake_plugins / "demo"
+        demo.mkdir(parents=True)
+        (demo / "plugin.json").write_text(
+            json.dumps({"name": "demo", "command": ["python3", "run.py"]})
+        )
+        (demo / "run.py").write_text("print(1)")
+        (demo / ".hidden").write_text("x")
+        cache = demo / "__pycache__"
+        cache.mkdir()
+        (cache / "run.cpython.pyc").write_bytes(b"pyc")
+        (fake_plugins / "no_manifest").mkdir()
+        (fake_plugins / "no_manifest" / "x.py").write_text("x")
+        monkeypatch.setattr("focus.exchange.PLUGINS_DIR", fake_plugins)
+
+        resp = await client.post("/api/export", json={"characters": []})
+        assert resp.status_code == 200
+        with ZipFile(BytesIO(resp.content)) as zf:
+            names = set(zf.namelist())
+            manifest = json.loads(zf.read("manifest.json"))
+        assert {"plugins/demo/plugin.json", "plugins/demo/run.py"} <= names
+        assert not any(n.endswith(".hidden") or "__pycache__" in n for n in names)
+        assert not any(n.startswith("plugins/no_manifest/") for n in names)
+        assert manifest["entities"]["plugins"] == 1
+
+    async def test_export_includes_plugin_configs_and_chat_states(self, client):
+        char = await create_character(client, "PluginChar")
+        chat = await create_chat(client, char["id"])
+        await client.put(
+            f"/api/chats/{chat['id']}/plugins",
+            json={"states": {"read_file": True, "execute_shell": False}},
+        )
+        await client.put("/api/plugins/read_file/config", json={"limit": 5})
+
+        resp = await client.post("/api/export", json={"chats": [chat["id"]]})
+        db = _extract_database_from_zip(resp.content)
+
+        exported_chat_id = db["chats"][0]["id"]
+        assert exported_chat_id != chat["id"]
+        states = {s["name"]: s for s in db["plugin_states"]}
+        assert set(states) == {"read_file", "execute_shell"}
+        assert all(s["chat_id"] == exported_chat_id for s in states.values())
+        assert states["read_file"]["enabled"] == 1
+        assert states["execute_shell"]["enabled"] == 0
+        configs = {c["name"]: json.loads(c["config_json"]) for c in db["plugin_configs"]}
+        assert configs["read_file"] == {"limit": 5}
+
     async def test_export_includes_themes(self, client):
         resp = await client.post(
             "/api/themes/",
@@ -331,6 +379,37 @@ class TestImport:
         list_resp = await client.get("/api/characters/")
         assert len(list_resp.json()) == 2
 
+    async def test_roundtrip_plugin_configs_and_chat_states(self, client, tmp_test_dir):
+        char = await create_character(client, "PluginRoundtrip")
+        chat = await create_chat(client, char["id"])
+        await client.put(
+            f"/api/chats/{chat['id']}/plugins",
+            json={"states": {"read_file": True}},
+        )
+        await client.put("/api/plugins/read_file/config", json={"limit": 7})
+
+        resp = await client.post("/api/export", json={"chats": [chat["id"]]})
+        assert resp.status_code == 200
+        await client.put("/api/plugins/read_file/config", json={"limit": 99})
+
+        imp_resp = await _import_archive(client, resp.content)
+        assert imp_resp.status_code == 201
+
+        chats = await _read_db(tmp_test_dir, "SELECT id FROM chats")
+        imported_chat = next(c for c in chats if c["id"] != chat["id"])
+        states = await _read_db(
+            tmp_test_dir,
+            "SELECT name, enabled FROM plugin_states WHERE chat_id = ?",
+            (imported_chat["id"],),
+        )
+        assert [(s["name"], s["enabled"]) for s in states] == [("read_file", 1)]
+        configs = await _read_db(
+            tmp_test_dir,
+            "SELECT config_json FROM plugin_configs WHERE name = ?",
+            ("read_file",),
+        )
+        assert json.loads(configs[0]["config_json"]) == {"limit": 7}
+
     async def test_roundtrip_presets(self, client):
         p = await create_preset(client, "MyPreset")
         await client.post(
@@ -384,8 +463,8 @@ class TestImportSecurity:
             p.name == "evil.txt" for p in Path(os.environ["FOCUS_ASSETS_DIR"]).rglob("*")
         )
 
-    async def test_rejects_traversal_in_tools(self, client):
-        archive = _build_archive({"characters": []}, {"tools/../../evil.json": b"{}"})
+    async def test_rejects_traversal_in_plugins(self, client):
+        archive = _build_archive({"characters": []}, {"plugins/../../evil.json": b"{}"})
         resp = await _import_archive(client, archive)
         assert resp.status_code == 400
 
@@ -429,32 +508,51 @@ class TestImportSecurity:
         leftover = Path(os.environ["FOCUS_ASSETS_DIR"]) / "attachments" / "x.bin"
         assert not leftover.exists()
 
-    async def test_rejects_invalid_tool_config(self, client, monkeypatch, tmp_test_dir):
-        fake_tools = Path(tmp_test_dir) / "tools"
-        fake_tools.mkdir(exist_ok=True)
-        monkeypatch.setattr("focus.exchange.TOOLS_DIR", fake_tools)
-        archive = _build_archive({"characters": []}, {"tools/evil.json": b"not json"})
+    async def test_rejects_invalid_plugin_manifest(self, client, monkeypatch, tmp_test_dir):
+        fake_plugins = Path(tmp_test_dir) / "plugins"
+        fake_plugins.mkdir(exist_ok=True)
+        monkeypatch.setattr("focus.exchange.PLUGINS_DIR", fake_plugins)
+        monkeypatch.setattr("focus.plugins.loader.PLUGINS_DIR", fake_plugins)
+        monkeypatch.setattr("focus.plugins.loader._cache", None)
+        archive = _build_archive({"characters": []}, {"plugins/evil/plugin.json": b"not json"})
         resp = await _import_archive(client, archive)
         assert resp.status_code == 400
-        assert not (fake_tools / "evil.json").exists()
+        assert not (fake_plugins / "evil").exists()
+
+    async def test_rejects_plugin_folder_missing_manifest(self, client, monkeypatch, tmp_test_dir):
+        fake_plugins = Path(tmp_test_dir) / "plugins"
+        fake_plugins.mkdir(exist_ok=True)
+        monkeypatch.setattr("focus.exchange.PLUGINS_DIR", fake_plugins)
+        monkeypatch.setattr("focus.plugins.loader.PLUGINS_DIR", fake_plugins)
+        monkeypatch.setattr("focus.plugins.loader._cache", None)
+        archive = _build_archive({"characters": []}, {"plugins/evil/run.py": b"print(1)"})
+        resp = await _import_archive(client, archive)
+        assert resp.status_code == 400
+        assert not (fake_plugins / "evil").exists()
 
     @pytest.mark.parametrize("version", ["0.1.0", "0.2.0"])
-    async def test_accepts_valid_tool_config(self, client, monkeypatch, tmp_test_dir, version):
-        fake_tools = Path(tmp_test_dir) / "tools"
-        fake_tools.mkdir(exist_ok=True)
-        monkeypatch.setattr("focus.exchange.TOOLS_DIR", fake_tools)
-        config = {
-            "name": "echo_tool",
+    async def test_accepts_valid_plugin_folder(self, client, monkeypatch, tmp_test_dir, version):
+        fake_plugins = Path(tmp_test_dir) / "plugins"
+        fake_plugins.mkdir(exist_ok=True)
+        monkeypatch.setattr("focus.exchange.PLUGINS_DIR", fake_plugins)
+        monkeypatch.setattr("focus.plugins.loader.PLUGINS_DIR", fake_plugins)
+        monkeypatch.setattr("focus.plugins.loader._cache", None)
+        manifest = {
+            "name": "echo_plugin",
             "description": "echoes input",
-            "command": ["echo", "hi"],
+            "command": ["python3", "run.py"],
             "timeout": 10,
-            "writes": False,
-            "params": [],
+            "needs": ["target"],
         }
-        archive = _build_archive({"characters": []}, {"tools/echo.json": json.dumps(config)}, version=version)
+        entries = {
+            "plugins/echo_plugin/plugin.json": json.dumps(manifest).encode(),
+            "plugins/echo_plugin/run.py": b"print('hi')",
+        }
+        archive = _build_archive({"characters": []}, entries, version=version)
         resp = await _import_archive(client, archive)
         assert resp.status_code == 201
-        assert (fake_tools / "echo.json").exists()
+        assert json.loads((fake_plugins / "echo_plugin" / "plugin.json").read_text())["name"] == "echo_plugin"
+        assert (fake_plugins / "echo_plugin" / "run.py").read_text() == "print('hi')"
 
     async def test_failed_import_rolls_back(self, client):
         now = now_iso()
@@ -468,25 +566,38 @@ class TestImportSecurity:
         assert (await client.get("/api/characters/")).json() == []
 
     async def test_failed_import_removes_extracted_files(self, client, monkeypatch, tmp_test_dir):
-        fake_tools = Path(tmp_test_dir) / "tools"
-        fake_tools.mkdir(exist_ok=True)
-        monkeypatch.setattr("focus.exchange.TOOLS_DIR", fake_tools)
-        config = {
-            "name": "echo_tool",
+        fake_plugins = Path(tmp_test_dir) / "plugins"
+        existing = fake_plugins / "echo_plugin"
+        existing.mkdir(parents=True)
+        (existing / "plugin.json").write_text(
+            json.dumps({"name": "echo_plugin", "command": ["echo", "old"]})
+        )
+        monkeypatch.setattr("focus.exchange.PLUGINS_DIR", fake_plugins)
+        monkeypatch.setattr("focus.plugins.loader.PLUGINS_DIR", fake_plugins)
+        monkeypatch.setattr("focus.plugins.loader._cache", None)
+        manifest = {
+            "name": "echo_plugin",
             "description": "echoes input",
-            "command": ["echo", "hi"],
+            "command": ["echo", "new"],
             "timeout": 10,
-            "writes": False,
-            "params": [],
         }
         database = {
             # missing required column (created_at) so the insert fails
             "characters": [{"id": str(uuid.uuid4()), "name": "R", "image_path": None, "card_json": "{}", "is_deleted": 0}],
         }
-        archive = _build_archive(database, {"tools/echo.json": json.dumps(config), "attachments/x.png": b"img"})
+        entries = {
+            "plugins/echo_plugin/plugin.json": json.dumps(manifest).encode(),
+            "plugins/echo_plugin/extra.py": b"x = 1",
+            "plugins/new_plugin/plugin.json": json.dumps({"name": "new_plugin", "command": "true"}).encode(),
+            "attachments/x.png": b"img",
+        }
+        archive = _build_archive(database, entries)
         resp = await _import_archive(client, archive)
         assert resp.status_code == 400
-        assert not (fake_tools / "echo.json").exists()
+        restored = json.loads((existing / "plugin.json").read_text())
+        assert restored["command"] == ["echo", "old"], "existing plugin files must be restored"
+        assert not (existing / "extra.py").exists()
+        assert not (fake_plugins / "new_plugin").exists()
         assert not (Path(os.environ["FOCUS_ASSETS_DIR"]) / "attachments" / "x.png").exists()
         assert (await client.get("/api/characters/")).json() == []
 
