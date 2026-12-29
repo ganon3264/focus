@@ -269,6 +269,28 @@ class TestRunner:
         assert result.status == "error"
         assert "boom" in result.error
 
+    async def test_error_key_without_status_preserves_payload(self):
+        result = await run_plugin(
+            PluginSpec(
+                name="h",
+                handler=lambda e: {
+                    "error": "boom",
+                    "output": "partial",
+                    "action": {"type": "create_swipe", "content": "rewritten"},
+                    "files": [{"name": "a.txt", "data": "YQ==", "mime": "text/plain"}],
+                    "logs": [{"level": "warning", "message": "careful"}],
+                },
+            ),
+            {},
+        )
+        assert result.status == "error"
+        assert result.error == "boom"
+        assert result.output == "partial"
+        assert result.action is not None
+        assert result.action.content == "rewritten"
+        assert [f.name for f in result.files] == ["a.txt"]
+        assert [log.message for log in result.logs] == ["careful"]
+
     async def test_status_error_marks_error(self, tmp_path):
         spec = _spec_with_script(
             tmp_path,
@@ -574,7 +596,7 @@ class TestApplyResult:
         async with aiosqlite.connect(db_path) as db:
             db.row_factory = aiosqlite.Row
             summary = await apply_result(
-                db, spec, result, {"id": chat["id"]}, target, invocation="manual"
+                db, spec, result, {"id": chat["id"]}, target
             )
             await db.commit()
             assert summary["status"] == "done"

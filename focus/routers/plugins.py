@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 from typing import Any
 
 from aiosqlite import Connection
@@ -11,7 +10,9 @@ import focus.db.plugins as plugin_db
 from focus.core.database import get_db
 from focus.plugins import ConfigField, PluginSpec, ToolArg
 from focus.plugins.actions import apply_result
+from focus.plugins.files import decode_plugin_file
 from focus.plugins.loader import find_plugin, get_all_plugins, reload_plugins
+from focus.plugins.logs import log_plugin_logs
 from focus.plugins.runner import (
     build_envelope,
     collect_secrets,
@@ -149,18 +150,16 @@ async def test_plugin(name: str, body: TestRequest, db: Connection = Depends(get
 
     files = []
     for f in result.files:
-        try:
-            length = len(base64.b64decode(f.data, validate=True))
-        except Exception:
-            length = 0
-        files.append({"name": f.name, "mime": f.mime, "data": f.data, "length": length})
+        decoded = decode_plugin_file(f)
+        if decoded is not None:
+            files.append(decoded.payload)
 
     return {
         "status": result.status,
         "error": result.error,
         "output": result.output,
         "action": result.action.type if result.action else None,
-        "logs": [log.model_dump() for log in result.logs],
+        "logs": log_plugin_logs(name, result.logs),
         "files": files,
     }
 
@@ -180,6 +179,6 @@ async def run_plugin_endpoint(name: str, body: RunRequest, db: Connection = Depe
         config_overrides=body.config,
     )
     result = await run_plugin(spec, envelope)
-    summary = await apply_result(db, spec, result, chat, target, invocation="manual")
+    summary = await apply_result(db, spec, result, chat, target)
     await db.commit()
     return summary

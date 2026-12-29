@@ -9,6 +9,7 @@ from starlette.background import BackgroundTask
 
 import focus.crud as crud
 import focus.db as db
+import focus.db.plugins as plugin_db
 from focus.core.database import get_db
 from focus.core.media import asset_url
 from focus.core.models import ChatCreate, MessageEdit
@@ -91,14 +92,9 @@ async def get_chat(chat_id: str, _db=Depends(get_db)):
 
     messages = await crud.fetch_active_variants(_db, chat_id, extra_cols="m.created_at")
 
-    async with _db.execute(
-        "SELECT name, enabled FROM plugin_states WHERE chat_id = ?", (chat_id,)
-    ) as cur:
-        plugin_states = {row["name"]: bool(row["enabled"]) for row in await cur.fetchall()}
-
     result = dict(chat)
     result["messages"] = messages
-    result["plugin_states"] = plugin_states
+    result["plugin_states"] = await plugin_db.get_chat_states(_db, chat_id)
     return result
 
 

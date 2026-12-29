@@ -54,7 +54,6 @@ async def set_chat_states(db: aiosqlite.Connection, chat_id: str, states: dict[s
 
 
 async def get_enabled_plugins(db: aiosqlite.Connection, chat_id: str) -> list:
-    from focus.plugins.loader import get_all_plugins
+    from focus.plugins.loader import select_enabled_plugins
 
-    states = await get_chat_states(db, chat_id)
-    return [spec for spec in get_all_plugins() if states.get(spec.name, False)]
+    return select_enabled_plugins(await get_chat_states(db, chat_id))

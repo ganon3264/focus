@@ -14,10 +14,8 @@ import tiktoken
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse, StreamingResponse
 
-import focus.crud as crud
 from focus.core.database import DB_PATH, get_db, open_db
 from focus.core.logger import get_logger
-from focus.core.macros import apply_macros, build_base_macros, with_macro_time
 from focus.core.media import set_image_format
 from focus.core.models import ItemizerRequest, StreamRequest
 from focus.core.retry import RetryConfig, plan_retry
@@ -30,12 +28,18 @@ from focus.db.chats import (
     save_usage,
     upsert_variant,
 )
+from focus.db.plugins import get_enabled_plugins
 from focus.db.providers import resolve_active_api_key
 from focus.plugins import PluginSpec
-from focus.plugins.actions import apply_patches, attach_files, create_swipe
+from focus.plugins.actions import (
+    apply_patch_action,
+    apply_swipe_action,
+    attach_files,
+)
 from focus.plugins.executor import PluginToolState, apply_tool_round, extract_image_url
-from focus.plugins.loader import get_all_plugins
+from focus.plugins.runner import project_transcript
 from focus.plugins.stream import StreamPluginSession, start_stream_session
+from focus.plugins.targets import make_target, resolve_target_content
 from focus.plugins.tools import (
     DEFAULT_MAX_TOOL_ITERATIONS,
     active_plugins,
@@ -446,7 +450,7 @@ async def _build_llm_target(
     chat_id: str,
     asst_msg_id: str,
     variant_id: str,
-    acc: "_GenAccumulator",
+    acc: "_GenAccumulator | None",
     model_name: str,
 ) -> dict:
     position = 0
@@ -459,42 +463,28 @@ async def _build_llm_target(
         position = row["position"]
         created_at = row["created_at"]
 
-    raw_content = acc.full_text()
-    content = raw_content
-    try:
-        async with db.execute(
-            "SELECT character_id, persona_id, created_at FROM chats WHERE id = ?", (chat_id,)
-        ) as cur:
-            chat_row = await cur.fetchone()
-        if chat_row:
-            char = await crud.get_character(db, chat_row["character_id"])
-            persona = await crud.get_persona(db, chat_row["persona_id"])
-            macros = build_base_macros(
-                (char or {}).get("card") or {},
-                persona,
-                model_name,
-                at=chat_row["created_at"],
-            )
-            macros["_chat_id"] = chat_id
-            content = apply_macros(raw_content, with_macro_time(macros, created_at))
-    except Exception:
-        logger.exception("Failed to resolve macros for llm target chat_id=%s", chat_id)
-        content = raw_content
+    async with db.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)) as cur:
+        chat_row = await cur.fetchone()
+    chat = dict(chat_row) if chat_row else None
 
-    return {
-        "message_id": asst_msg_id,
-        "variant_id": variant_id,
-        "role": "assistant",
-        "position": position,
-        "content": content,
-        "raw_content": raw_content,
-        "segments": acc.build_segments(snapshot=True),
-        "reasoning": acc.get_meta("reasoning"),
-        "attachments": [],
-        "tool_calls": [],
-        "model_name": model_name,
-        "created_at": created_at,
-    }
+    raw_content = acc.full_text() if acc is not None else ""
+    content = await resolve_target_content(
+        db, chat, raw_content, model_name=model_name, created_at=created_at,
+    )
+    return make_target(
+        message_id=asst_msg_id,
+        variant_id=variant_id,
+        role="assistant",
+        position=position,
+        content=content,
+        raw_content=raw_content,
+        segments=acc.build_segments(snapshot=True) if acc is not None else [],
+        reasoning=acc.get_meta("reasoning") if acc is not None else None,
+        attachments=[],
+        tool_calls=[],
+        model_name=model_name,
+        created_at=created_at,
+    )
 
 
 async def _run_generation(
@@ -656,9 +646,7 @@ async def _run_generation(
 
         logger.debug("Tool round (%d calls) for chat_id=%s", len(tool_calls_list), chat_id)
 
-        transcript = [
-            {"role": m.get("role"), "content": m.get("content")} for m in loop_messages
-        ]
+        transcript = project_transcript(loop_messages)
         target = None
         if acc is not None and db is not None:
             target = await _build_llm_target(
@@ -1064,31 +1052,27 @@ async def _apply_deferred_plugins(ctx: _GenCtx, acc: _GenAccumulator) -> list[di
 
     if state.deferred_patches:
         try:
-            final_segments = acc.build_segments()
-            patched, err = apply_patches(final_segments, state.deferred_patches)
+            new_variant, err = await apply_patch_action(
+                ctx.db,
+                chat_id,
+                asst_msg_id,
+                state.deferred_patches,
+                acc.build_segments(),
+                activate=state.deferred_patch_activate,
+            )
             if err:
                 logger.warning("Deferred patch failed for message_id=%s: %s", asst_msg_id, err)
                 events.append(error_event(err))
-            else:
-                new_variant = await create_swipe(
-                    ctx.db, chat_id, asst_msg_id,
-                    segments=patched, activate=state.deferred_patch_activate,
-                )
-                if state.deferred_patch_activate:
-                    active_variant_id = new_variant["variant_id"]
+            elif state.deferred_patch_activate:
+                active_variant_id = new_variant["variant_id"]
         except Exception as e:
             logger.exception("Deferred patch failed for message_id=%s", asst_msg_id)
             events.append(error_event(_error_reason(e)))
 
     for action, output in state.deferred_swipes:
         try:
-            content = action.content if action.content is not None else (output or "")
-            new_variant = await create_swipe(
-                ctx.db, chat_id, asst_msg_id,
-                content=content,
-                reasoning=action.reasoning,
-                segments=action.segments,
-                activate=action.activate,
+            new_variant = await apply_swipe_action(
+                ctx.db, chat_id, asst_msg_id, action, output=output,
             )
             if action.activate:
                 active_variant_id = new_variant["variant_id"]
@@ -1098,9 +1082,11 @@ async def _apply_deferred_plugins(ctx: _GenCtx, acc: _GenAccumulator) -> list[di
 
     if state.deferred_files:
         try:
-            await attach_files(
+            _, _, invalid_files = await attach_files(
                 ctx.db, chat_id, asst_msg_id, active_variant_id, state.deferred_files,
             )
+            for name in invalid_files:
+                events.append(error_event(f"invalid base64 in file {name}"))
         except Exception as e:
             logger.exception("Deferred file attach failed for message_id=%s", asst_msg_id)
             events.append(error_event(_error_reason(e)))
@@ -1117,9 +1103,7 @@ async def _generation_end_plugins(ctx: _GenCtx) -> AsyncIterator[dict]:
     """
     if not ctx.prompt.asst_msg_id or ctx.db is None:
         return
-    transcript = [
-        {"role": m.get("role"), "content": m.get("content")} for m in ctx.messages
-    ]
+    transcript = project_transcript(ctx.messages)
     try:
         summaries = await run_trigger_sync(
             ctx.db, ctx.body.chat_id, "generation_end", ctx.prompt.asst_msg_id,
@@ -1146,28 +1130,63 @@ async def _generation_end_plugins(ctx: _GenCtx) -> AsyncIterator[dict]:
         }
 
 
-async def _start_stream_plugins(
-    ctx: _GenCtx, acc: _GenAccumulator, variant_id: str,
-) -> StreamPluginSession | None:
-    if ctx.db is None or not ctx.prompt.asst_msg_id:
-        return None
-    target = await _build_llm_target(
-        ctx.db, ctx.body.chat_id, ctx.prompt.asst_msg_id, variant_id, acc,
-        ctx.prov_dict.get("model", ""),
-    )
-    transcript = [
-        {"role": m.get("role"), "content": m.get("content")} for m in ctx.messages
-    ]
-    return await start_stream_session(
-        ctx.db, chat_id=ctx.body.chat_id, target=target, transcript=transcript,
-    )
+class _StreamPlugins:
+    def __init__(self, ctx: _GenCtx, variant_id: str) -> None:
+        self._ctx = ctx
+        self._variant_id = variant_id
+        self._session: StreamPluginSession | None = None
+
+    async def start(self) -> list[dict]:
+        ctx = self._ctx
+        if ctx.db is None or not ctx.prompt.asst_msg_id:
+            return []
+        target = await _build_llm_target(
+            ctx.db,
+            ctx.body.chat_id,
+            ctx.prompt.asst_msg_id,
+            self._variant_id,
+            None,
+            ctx.prov_dict.get("model", ""),
+        )
+        self._session = await start_stream_session(
+            ctx.db,
+            chat_id=ctx.body.chat_id,
+            target=target,
+            transcript=project_transcript(ctx.messages),
+        )
+        return self.drain()
+
+    def feed(self, text: str) -> None:
+        if self._session is not None:
+            self._session.feed_token(text)
+
+    def drain(self) -> list[dict]:
+        if self._session is None:
+            return []
+        return self._session.drain_now()
+
+    async def finish(self, finish_reason: str | None) -> list[dict]:
+        if self._session is None:
+            return []
+        await self._session.finish(
+            message_id=self._ctx.prompt.asst_msg_id,
+            variant_id=self._variant_id,
+            finish_reason=finish_reason,
+        )
+        return self.drain()
+
+    async def close(self) -> None:
+        if self._session is None:
+            return
+        with anyio.CancelScope(shield=True):
+            await self._session.close()
 
 
 async def _stream_generate(ctx: _GenCtx) -> AsyncIterator[str]:
     """Async generator that yields SSE-encoded lines for a streaming response."""
     variant_id = await ctx.resolve_variant_id()
     acc = _GenAccumulator(variant_id=variant_id)
-    stream_session: StreamPluginSession | None = None
+    stream_plugins = _StreamPlugins(ctx, variant_id)
 
     active = _register_generation(
         ctx.prompt.asst_msg_id, ctx.body.chat_id,
@@ -1178,24 +1197,16 @@ async def _stream_generate(ctx: _GenCtx) -> AsyncIterator[str]:
     try:
         await ctx.snapshot_prior_variant()
         yield f"data: {json.dumps({'type': 'start', 'message_id': ctx.prompt.asst_msg_id, 'user_message_id': None if ctx.body.regenerate else ctx.prompt.user_msg_id})}\n\n"
-        stream_session = await _start_stream_plugins(ctx, acc, variant_id)
-        if stream_session is not None:
-            for plugin_event in stream_session.drain_now():
-                yield f"data: {json.dumps(plugin_event)}\n\n"
+        for plugin_event in await stream_plugins.start():
+            yield f"data: {json.dumps(plugin_event)}\n\n"
         async for event in _run_generation_with_prefill(ctx, variant_id, acc):
-            if stream_session is not None and event["type"] == "token":
-                stream_session.feed_token(event["text"])
+            if event["type"] == "token":
+                stream_plugins.feed(event["text"])
             payload = await _handle_event(acc, event, ctx)
             if event["type"] == "done":
-                if stream_session is not None:
-                    reason = event.get("finish_reason") or (payload or {}).get("finish_reason")
-                    await stream_session.finish(
-                        message_id=ctx.prompt.asst_msg_id,
-                        variant_id=acc.variant_id,
-                        finish_reason=reason,
-                    )
-                    for plugin_event in stream_session.drain_now():
-                        yield f"data: {json.dumps(plugin_event)}\n\n"
+                reason = event.get("finish_reason") or (payload or {}).get("finish_reason")
+                for plugin_event in await stream_plugins.finish(reason):
+                    yield f"data: {json.dumps(plugin_event)}\n\n"
                 for deferred_event in await _apply_deferred_plugins(ctx, acc):
                     yield f"data: {json.dumps(deferred_event)}\n\n"
                 # Wait for generation_end rewrites so the reply finalizes as the
@@ -1206,17 +1217,14 @@ async def _stream_generate(ctx: _GenCtx) -> AsyncIterator[str]:
                     yield f"data: {json.dumps(payload)}\n\n"
                 return
             if event["type"] == "superseded":
-                if stream_session is not None:
-                    await stream_session.close()
+                await stream_plugins.close()
                 return
             if payload is not None:
                 yield f"data: {json.dumps(payload)}\n\n"
-            if stream_session is not None:
-                for plugin_event in stream_session.drain_now():
-                    yield f"data: {json.dumps(plugin_event)}\n\n"
+            for plugin_event in stream_plugins.drain():
+                yield f"data: {json.dumps(plugin_event)}\n\n"
             if event["type"] == "error":
-                if stream_session is not None:
-                    await stream_session.close()
+                await stream_plugins.close()
                 return
     except _SaveFailedError as e:
         yield f"data: {json.dumps({'type': 'error', 'error': f'Generation succeeded but save failed: {_error_reason(e)}'})}\n\n"
@@ -1226,9 +1234,7 @@ async def _stream_generate(ctx: _GenCtx) -> AsyncIterator[str]:
         await _finalize_detached(ctx, acc)
         raise
     finally:
-        if stream_session is not None:
-            with anyio.CancelScope(shield=True):
-                await stream_session.close()
+        await stream_plugins.close()
         _unregister_generation(ctx.prompt.asst_msg_id, active)
 
 
@@ -1275,34 +1281,16 @@ async def _non_stream_generate(ctx: _GenCtx) -> AsyncIterator[str]:
             if event["type"] == "done":
                 for deferred_event in await _apply_deferred_plugins(ctx, acc):
                     yield f"data: {json.dumps(deferred_event)}\n\n"
-                if ctx.db is not None and ctx.prompt.asst_msg_id:
-                    empty_acc = _GenAccumulator(variant_id=variant_id)
-                    target = await _build_llm_target(
-                        ctx.db, ctx.body.chat_id, ctx.prompt.asst_msg_id,
-                        variant_id, empty_acc, ctx.prov_dict.get("model", ""),
-                    )
-                    transcript = [
-                        {"role": m.get("role"), "content": m.get("content")}
-                        for m in ctx.messages
-                    ]
-                    session = await start_stream_session(
-                        ctx.db, chat_id=ctx.body.chat_id,
-                        target=target, transcript=transcript,
-                    )
-                    if session is not None:
-                        try:
-                            session.feed_token(acc.full_text())
-                            reason = event.get("finish_reason") or (payload or {}).get("finish_reason")
-                            await session.finish(
-                                message_id=ctx.prompt.asst_msg_id,
-                                variant_id=acc.variant_id,
-                                finish_reason=reason,
-                            )
-                            for plugin_event in session.drain_now():
-                                yield f"data: {json.dumps(plugin_event)}\n\n"
-                        finally:
-                            with anyio.CancelScope(shield=True):
-                                await session.close()
+                stream_plugins = _StreamPlugins(ctx, variant_id)
+                try:
+                    for plugin_event in await stream_plugins.start():
+                        yield f"data: {json.dumps(plugin_event)}\n\n"
+                    stream_plugins.feed(acc.full_text())
+                    reason = event.get("finish_reason") or (payload or {}).get("finish_reason")
+                    for plugin_event in await stream_plugins.finish(reason):
+                        yield f"data: {json.dumps(plugin_event)}\n\n"
+                finally:
+                    await stream_plugins.close()
                 # generation_end stays fire-and-forget in buffered mode.
                 if ctx.prompt.asst_msg_id and ctx.db is not None:
                     await schedule_trigger(ctx.db, ctx.body.chat_id, "generation_end", ctx.prompt.asst_msg_id)
@@ -1417,19 +1405,15 @@ async def stream(body: StreamRequest, db: aiosqlite.Connection = Depends(get_db)
     max_tool_iterations = DEFAULT_MAX_TOOL_ITERATIONS
     if tools_enabled:
         async with db.execute(
-            "SELECT name FROM plugin_states WHERE chat_id = ? AND enabled = 1", (body.chat_id,)
-        ) as cur:
-            enabled_plugins = {row["name"] for row in await cur.fetchall()}
-        async with db.execute(
             "SELECT max_tool_iterations FROM chats WHERE id = ?", (body.chat_id,)
         ) as cur:
             chat_row = await cur.fetchone()
         if chat_row and chat_row["max_tool_iterations"] is not None:
             max_tool_iterations = clamp_tool_iterations(chat_row["max_tool_iterations"])
         cur_plugins = active_plugins(
-            get_all_plugins(), tool_read_only,
+            await get_enabled_plugins(db, body.chat_id),
+            tool_read_only,
             disable_multimodal=disable_multimodal,
-            enabled_names=enabled_plugins,
         )
         tools_payload = to_provider_tools(cur_plugins)
         tools_by_name = {p.name: p for p in cur_plugins}

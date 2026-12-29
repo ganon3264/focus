@@ -14,6 +14,8 @@ from focus.core.tracked_fields import attach_to_message
 from focus.db.chats import persist_tool_calls
 from focus.plugins import PatchOp, PluginAction, PluginFile, PluginResult, PluginSpec, ToolCall
 from focus.plugins.actions import apply_patches, validate_patch
+from focus.plugins.files import decode_plugin_file
+from focus.plugins.logs import log_plugin_logs
 from focus.plugins.runner import build_envelope, run_plugin
 from focus.plugins.tools import coerce_array_args, truncate, validate_tool_args
 
@@ -52,19 +54,6 @@ def extract_image_url(result) -> str | None:
             if url:
                 return url
     return None
-
-
-def _log_result(plugin_name: str, result: PluginResult) -> list[dict]:
-    logs: list[dict] = []
-    for log in result.logs:
-        if log.level == "warning":
-            logger.warning("plugin[%s] %s", plugin_name, log.message)
-        elif log.level == "error":
-            logger.error("plugin[%s] %s", plugin_name, log.message)
-        else:
-            logger.info("plugin[%s] %s: %s", plugin_name, log.level, log.message)
-        logs.append({"level": log.level, "message": log.message})
-    return logs
 
 
 def _plugin_event(plugin_name: str, result: PluginResult, logs: list[dict]) -> dict:
@@ -106,10 +95,10 @@ async def _send_to_model_images(
                 plugin_name, f.name, f.mime,
             )
             continue
-        try:
-            raw = base64.b64decode(f.data, validate=True)
-        except Exception:
+        decoded = decode_plugin_file(f)
+        if decoded is None:
             return count, converted_urls, first_raw_url, f"invalid base64 in file {f.name}"
+        raw = decoded.data
         try:
             converted = await asyncio.to_thread(compress_image, raw, fmt)
         except Exception as e:
@@ -143,7 +132,6 @@ async def execute_tool_round(
     target: dict | None,
     transcript: list[dict] | None,
     tool_state: PluginToolState,
-    disable_multimodal: bool = False,
 ) -> tuple[list[ToolResult], list[dict], bool]:
     results: list[ToolResult] = []
     plugin_events: list[dict] = []
@@ -184,7 +172,7 @@ async def execute_tool_round(
             results.append(ToolResult(call.id, truncate(f"error: {e}"), is_error=True))
             continue
 
-        logs = _log_result(plugin.name, result)
+        logs = log_plugin_logs(plugin.name, result.logs)
         if logs or result.status == "error":
             plugin_events.append(_plugin_event(plugin.name, result, logs))
 
@@ -305,7 +293,6 @@ async def apply_tool_round(
         target=target,
         transcript=transcript,
         tool_state=tool_state,
-        disable_multimodal=disable_multimodal,
     )
 
     for r in results:

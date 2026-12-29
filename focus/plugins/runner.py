@@ -10,10 +10,9 @@ import aiosqlite
 from fastapi import HTTPException
 
 import focus.crud as crud
-from focus.core.macros import apply_macros, build_base_macros, with_macro_time
-from focus.core.message_render import render_message_segments
 from focus.db import plugins as plugin_db
 from focus.plugins import PluginResult, PluginSpec
+from focus.plugins.targets import target_from_db
 
 logger = logging.getLogger("focus.plugins.runner")
 
@@ -47,7 +46,7 @@ def _run_subprocess(spec: PluginSpec, envelope: dict) -> tuple[str, str, int]:
 
 def _result_from_dict(data: dict) -> PluginResult:
     if data.get("error") and "status" not in data:
-        data = {"status": "error", "error": data["error"], "logs": data.get("logs", [])}
+        data = {**data, "status": "error"}
     try:
         return PluginResult.model_validate(data)
     except Exception as e:
@@ -91,13 +90,17 @@ async def run_plugin(spec: PluginSpec, envelope: dict) -> PluginResult:
     return _result_from_stdout(stdout)
 
 
+def project_transcript(messages: list[dict]) -> list[dict]:
+    return [{"role": m.get("role"), "content": m.get("content")} for m in messages]
+
+
 async def _build_transcript(db: aiosqlite.Connection, chat_id: str) -> list[dict]:
     from focus.routers.stream_utils import get_prompt_context
 
     ctx = await get_prompt_context(
         db, chat_id, regenerate=False, user_message="", attachment_ids=[], persist=False,
     )
-    return [{"role": m["role"], "content": m["content"]} for m in ctx.messages]
+    return project_transcript(ctx.messages)
 
 
 def resolve_config(spec: PluginSpec, stored: dict, overrides: dict | None) -> dict[str, Any]:
@@ -106,44 +109,6 @@ def resolve_config(spec: PluginSpec, stored: dict, overrides: dict | None) -> di
     if overrides:
         config.update({k: v for k, v in overrides.items() if k in config})
     return config
-
-
-async def _target_from_db(
-    db: aiosqlite.Connection,
-    chat: dict,
-    chat_id: str,
-    message_id: str | None,
-) -> dict:
-    if not message_id:
-        raise HTTPException(404, "Message not found")
-    messages = await crud.get_chat_messages(db, chat_id)
-    target = next((m for m in messages if m["id"] == message_id), None)
-    if not target:
-        raise HTTPException(404, "Message not found")
-
-    char = await crud.get_character(db, chat.get("character_id"))
-    persona = await crud.get_persona(db, chat.get("persona_id"))
-
-    char_card = (char or {}).get("card")
-    raw_content = target.get("content", "")
-    macros = build_base_macros(char_card or {}, persona, at=chat.get("created_at"))
-    macros["_chat_id"] = chat_id
-    content = apply_macros(raw_content, with_macro_time(macros, target.get("created_at")))
-
-    return {
-        "message_id": target["id"],
-        "variant_id": target.get("variant_id"),
-        "role": target["role"],
-        "position": target["position"],
-        "content": content,
-        "raw_content": raw_content,
-        "segments": target.get("segments") or render_message_segments(raw_content, target.get("variant_meta")),
-        "reasoning": target.get("reasoning"),
-        "attachments": target.get("attachments", []),
-        "tool_calls": target.get("tool_calls", []),
-        "model_name": target.get("model_name"),
-        "created_at": target.get("created_at"),
-    }
 
 
 async def build_envelope(
@@ -178,7 +143,7 @@ async def build_envelope(
     }
 
     if target is None:
-        target_out = await _target_from_db(db, chat, chat_id, message_id)
+        target_out = await target_from_db(db, chat, chat_id, message_id)
     else:
         target_out = dict(target)
 

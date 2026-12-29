@@ -74,3 +74,25 @@ def find_plugin(name: str) -> PluginSpec | None:
         if spec.name == name:
             return spec
     return None
+
+
+def select_enabled_plugins(
+    states: dict[str, bool],
+    *,
+    trigger: str | None = None,
+    role: str | None = None,
+    subprocess_only: bool = False,
+) -> list[PluginSpec]:
+    selected: list[PluginSpec] = []
+    for spec in get_all_plugins():
+        if not states.get(spec.name, False):
+            continue
+        if trigger is not None and trigger not in spec.triggers:
+            continue
+        if role is not None and role not in spec.roles:
+            continue
+        if subprocess_only and (spec.handler is not None or not spec.command):
+            logger.warning("Skipping non-subprocess plugin %s", spec.name)
+            continue
+        selected.append(spec)
+    return selected

@@ -9,7 +9,7 @@ from focus.core.database import open_db
 from focus.core.paths import DB_PATH
 from focus.db.plugins import get_chat_states
 from focus.plugins.actions import apply_result
-from focus.plugins.loader import get_all_plugins
+from focus.plugins.loader import select_enabled_plugins
 from focus.plugins.runner import build_envelope, run_plugin
 
 logger = logging.getLogger("focus.plugins.triggers")
@@ -28,13 +28,48 @@ async def _db_path(db: aiosqlite.Connection) -> str:
     return str(DB_PATH)
 
 
-async def _trigger_specs_for(conn: aiosqlite.Connection, chat_id: str, event: str):
-    states = await get_chat_states(conn, chat_id)
-    return [
-        spec
-        for spec in get_all_plugins()
-        if states.get(spec.name, False) and event in spec.triggers
-    ]
+async def _run_specs(
+    db: aiosqlite.Connection,
+    chat_id: str,
+    event: str,
+    message_id: str,
+    transcript: list[dict] | None = None,
+) -> list[dict]:
+    specs = select_enabled_plugins(
+        await get_chat_states(db, chat_id), trigger=event,
+    )
+    summaries: list[dict] = []
+    for spec in specs:
+        try:
+            envelope, target, chat = await build_envelope(
+                db,
+                spec,
+                invocation=event,
+                chat_id=chat_id,
+                message_id=message_id,
+                transcript=transcript,
+            )
+            if target.get("role") not in spec.roles:
+                continue
+            result = await run_plugin(spec, envelope)
+            summary = await apply_result(db, spec, result, chat, target)
+            await db.commit()
+            summary["plugin"] = spec.name
+            logger.info(
+                "trigger[%s] %s -> %s (status=%s)",
+                event, spec.name, message_id, summary["status"],
+            )
+            summaries.append(summary)
+        except Exception as e:
+            logger.exception("trigger[%s] %s on %s failed", event, spec.name, message_id)
+            summaries.append({
+                "plugin": spec.name,
+                "status": "error",
+                "error": str(e),
+                "output": None,
+                "logs": [],
+            })
+    return summaries
 
 
 async def _run_trigger(
@@ -47,30 +82,7 @@ async def _run_trigger(
     try:
         async with open_db(path) as conn:
             conn.row_factory = aiosqlite.Row
-            specs = await _trigger_specs_for(conn, chat_id, event)
-            for spec in specs:
-                try:
-                    envelope, target, chat = await build_envelope(
-                        conn,
-                        spec,
-                        invocation=event,
-                        chat_id=chat_id,
-                        message_id=message_id,
-                        transcript=transcript,
-                    )
-                    if target.get("role") not in spec.roles:
-                        continue
-                    result = await run_plugin(spec, envelope)
-                    summary = await apply_result(
-                        conn, spec, result, chat, target, invocation=event,
-                    )
-                    await conn.commit()
-                    logger.info(
-                        "trigger[%s] %s -> %s (status=%s)",
-                        event, spec.name, message_id, summary["status"],
-                    )
-                except Exception:
-                    logger.exception("trigger[%s] %s on %s failed", event, spec.name, message_id)
+            await _run_specs(conn, chat_id, event, message_id, transcript)
     except Exception:
         logger.exception("trigger[%s] failed for chat=%s msg=%s", event, chat_id, message_id)
 
@@ -97,32 +109,4 @@ async def run_trigger_sync(
     message_id: str,
     transcript: list[dict] | None = None,
 ) -> list[dict]:
-    specs = await _trigger_specs_for(db, chat_id, event)
-    summaries: list[dict] = []
-    for spec in specs:
-        try:
-            envelope, target, chat = await build_envelope(
-                db,
-                spec,
-                invocation=event,
-                chat_id=chat_id,
-                message_id=message_id,
-                transcript=transcript,
-            )
-            if target.get("role") not in spec.roles:
-                continue
-            result = await run_plugin(spec, envelope)
-            summary = await apply_result(db, spec, result, chat, target, invocation=event)
-            await db.commit()
-            summary["plugin"] = spec.name
-            summaries.append(summary)
-        except Exception as e:
-            logger.exception("trigger[%s] %s on %s failed", event, spec.name, message_id)
-            summaries.append({
-                "plugin": spec.name,
-                "status": "error",
-                "error": str(e),
-                "output": None,
-                "logs": [],
-            })
-    return summaries
+    return await _run_specs(db, chat_id, event, message_id, transcript)

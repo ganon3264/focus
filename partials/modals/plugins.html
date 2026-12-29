@@ -63,7 +63,7 @@
                   ></span>
                   <div class="text-xs font-bold truncate" x-text="plugin.name"></div>
                 </div>
-                {{ toggle(':class="{ \'active\': isOn(plugin.name) }" :aria-checked="isOn(plugin.name) ? \'true\' : \'false\'" @click="togglePlugin(plugin.name)"', extra_classes='shrink-0') }}
+                {{ toggle(':class="{ \'active\': isOn(plugin.name), \'disabled\': isBlocked(plugin) }" :aria-checked="isOn(plugin.name) ? \'true\' : \'false\'" @click="togglePlugin(plugin.name)"', extra_classes='shrink-0') }}
               </div>
               <div class="text-xs text-muted mt-1" x-text="plugin.description"></div>
               <div class="flex flex-wrap gap-1 mt-1">

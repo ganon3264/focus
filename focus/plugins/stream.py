@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
 import logging
 from dataclasses import dataclass, field
@@ -11,7 +10,9 @@ import aiosqlite
 
 from focus.db.plugins import get_chat_states
 from focus.plugins import PluginSpec, StreamEvent
-from focus.plugins.loader import get_all_plugins
+from focus.plugins.files import decode_plugin_file
+from focus.plugins.loader import select_enabled_plugins
+from focus.plugins.logs import log_plugin_logs
 from focus.plugins.runner import build_envelope
 
 logger = logging.getLogger("focus.plugins.stream")
@@ -37,13 +38,12 @@ def _error_event(plugin_name: str, error: str) -> dict:
 def _stream_event(plugin_name: str, ev: StreamEvent) -> dict | None:
     files_out: list[dict] = []
     for f in ev.files:
-        try:
-            length = len(base64.b64decode(f.data, validate=True))
-        except Exception:
+        decoded = decode_plugin_file(f)
+        if decoded is None:
             logger.error("stream plugin[%s] invalid base64 in file %s", plugin_name, f.name)
             continue
-        files_out.append({"name": f.name, "mime": f.mime, "data": f.data, "length": length})
-    logs = [log.model_dump() for log in ev.logs]
+        files_out.append(decoded.payload)
+    logs = log_plugin_logs(plugin_name, ev.logs)
     if not (logs or files_out or ev.output or ev.error):
         return None
     return {
@@ -76,20 +76,6 @@ def _parse_line(plugin_name: str, raw: bytes) -> dict | None:
         logger.warning("stream plugin[%s] invalid output: %s", plugin_name, e)
         return None
     return _stream_event(plugin_name, event)
-
-
-def _stream_specs(states: dict[str, bool], target_role: str) -> list[PluginSpec]:
-    specs: list[PluginSpec] = []
-    for spec in get_all_plugins():
-        if not states.get(spec.name, False) or "stream" not in spec.triggers:
-            continue
-        if target_role not in spec.roles:
-            continue
-        if spec.handler is not None or not spec.command:
-            logger.warning("Skipping non-subprocess stream plugin %s", spec.name)
-            continue
-        specs.append(spec)
-    return specs
 
 
 @dataclass
@@ -286,7 +272,9 @@ async def start_stream_session(
 ) -> StreamPluginSession | None:
     states = await get_chat_states(db, chat_id)
     role = target.get("role") or "assistant"
-    specs = _stream_specs(states, role)
+    specs = select_enabled_plugins(
+        states, trigger="stream", role=role, subprocess_only=True,
+    )
     if not specs:
         return None
 

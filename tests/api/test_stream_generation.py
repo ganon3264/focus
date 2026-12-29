@@ -12,6 +12,7 @@ import asyncio
 import base64
 import copy
 import json
+import logging
 import os
 import sys
 import time
@@ -2159,6 +2160,31 @@ with open({str(capture)!r}, "w") as f:
 
         asst = await _assistant_variant(_db_path(tmp_test_dir), chat["id"])
         assert asst["content"] == "Hello MARK world"
+
+    async def test_stream_plugin_logs_reach_server_log(
+        self, client, tmp_test_dir, patch_provider, plugin_factory, caplog
+    ):
+        chat, prov_id = await _setup(client)
+        script = """
+import json, sys
+sys.stdin.readline()
+print(json.dumps({"logs": [{"level": "warning", "message": "careful"}]}), flush=True)
+for line in sys.stdin:
+    if json.loads(line).get("type") == "done":
+        break
+"""
+        plugin_factory("noisy", {"triggers": ["stream"], "roles": ["assistant"]}, script)
+        await _enable(client, chat["id"], "noisy")
+
+        fake = FakeProvider([[{"type": "token", "text": "Hi"}, {"type": "done"}]])
+        patch_provider(fake)
+        with caplog.at_level(logging.WARNING, logger="focus.plugins"):
+            resp = await _stream(client, chat["id"], prov_id, user_message="hi")
+            events = await _consume_sse_events(resp)
+
+        plugin_events = [e for e in events if e.get("type") == "plugin"]
+        assert any(e["logs"] for e in plugin_events)
+        assert any(r.levelno == logging.WARNING for r in caplog.records)
 
     async def test_stream_plugin_error_does_not_break_generation(
         self, client, tmp_test_dir, patch_provider, plugin_factory

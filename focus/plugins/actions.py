@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-import base64
 import copy
 import logging
 
 import aiosqlite
 
 from focus.db.chats import bind_attachments_to_message, create_attachment, edit_message_create_variant
-from focus.plugins import PatchOp, PluginFile, PluginResult, PluginSpec
+from focus.plugins import PatchOp, PluginAction, PluginFile, PluginResult, PluginSpec
+from focus.plugins.files import decode_plugin_file
+from focus.plugins.logs import log_plugin_logs
 
 logger = logging.getLogger("focus.plugins")
 
@@ -76,29 +77,72 @@ async def create_swipe(
     )
 
 
+async def apply_swipe_action(
+    db: aiosqlite.Connection,
+    chat_id: str,
+    message_id: str,
+    action: PluginAction,
+    *,
+    output: str | None = None,
+) -> dict:
+    content = action.content if action.content is not None else (output or "")
+    return await create_swipe(
+        db,
+        chat_id,
+        message_id,
+        content=content,
+        reasoning=action.reasoning,
+        segments=action.segments,
+        activate=action.activate,
+    )
+
+
+async def apply_patch_action(
+    db: aiosqlite.Connection,
+    chat_id: str,
+    message_id: str,
+    patches: list[PatchOp | dict],
+    segments: list[dict],
+    *,
+    activate: bool = True,
+) -> tuple[dict | None, str | None]:
+    patched, error = apply_patches(segments, patches)
+    if error:
+        return None, error
+    return await create_swipe(
+        db,
+        chat_id,
+        message_id,
+        content="",
+        segments=patched,
+        activate=activate,
+    ), None
+
+
 async def attach_files(
     db: aiosqlite.Connection,
     chat_id: str,
     message_id: str,
     variant_id: str | None,
     files: list[PluginFile],
-) -> tuple[int, list[dict]]:
+) -> tuple[int, list[dict], list[str]]:
     attached_ids: list[str] = []
-    out: list[dict] = []
+    payloads: list[dict] = []
+    invalid: list[str] = []
     for f in files:
-        try:
-            data = base64.b64decode(f.data, validate=True)
-        except Exception:
+        decoded = decode_plugin_file(f)
+        if decoded is None:
             logger.error("Invalid base64 in file %s", f.name)
+            invalid.append(f.name)
             continue
-        out.append({"name": f.name, "mime": f.mime, "data": f.data, "length": len(data)})
+        payloads.append(decoded.payload)
         if not f.attach:
             continue
-        att = await create_attachment(db, chat_id, f.name, data, f.mime)
+        att = await create_attachment(db, chat_id, f.name, decoded.data, f.mime)
         attached_ids.append(att["id"])
     if attached_ids:
         await bind_attachments_to_message(db, chat_id, message_id, variant_id, attached_ids)
-    return len(attached_ids), out
+    return len(attached_ids), payloads, invalid
 
 
 def _target_message_id(target: dict) -> str:
@@ -115,32 +159,19 @@ async def apply_result(
     chat: dict,
     target: dict,
     *,
-    invocation: str = "manual",
     variant_id: str | None = None,
 ) -> dict:
-    logs: list[dict] = []
-    for log in result.logs:
-        logger.info("plugin[%s] %s: %s", spec.name, log.level, log.message)
-        logs.append({"level": log.level, "message": log.message})
+    logs = log_plugin_logs(spec.name, result.logs)
 
     message_id = _target_message_id(target)
     variant_id = variant_id or target.get("variant_id")
 
-    files_out: list[dict] = []
-    to_attach: list[PluginFile] = []
-    for f in result.files:
-        try:
-            data = base64.b64decode(f.data, validate=True)
-        except Exception:
-            logs.append({"level": "error", "message": f"invalid base64 in file {f.name}"})
-            continue
-        files_out.append({"name": f.name, "mime": f.mime, "data": f.data, "length": len(data)})
-        if f.attach:
-            to_attach.append(f)
-
-    attachments_added = 0
-    if to_attach:
-        attachments_added, _ = await attach_files(db, chat["id"], message_id, variant_id, to_attach)
+    attachments_added, files_out, invalid_files = await attach_files(
+        db, chat["id"], message_id, variant_id, result.files,
+    )
+    for name in invalid_files:
+        logs.append({"level": "error", "message": f"invalid base64 in file {name}"})
+    if attachments_added:
         logs.append({"level": "success", "message": f"attached {attachments_added} file(s)"})
 
     action = result.action
@@ -149,30 +180,22 @@ async def apply_result(
     new_variant: dict | None = None
     if action is not None:
         if action.type == "create_swipe":
-            content = action.content if action.content is not None else (result.output or "")
-            new_variant = await create_swipe(
-                db,
-                chat["id"],
-                message_id,
-                content=content,
-                reasoning=action.reasoning,
-                segments=action.segments,
-                activate=action.activate,
+            new_variant = await apply_swipe_action(
+                db, chat["id"], message_id, action, output=result.output,
             )
             swipe_created = True
         elif action.type == "patch":
-            patched, action_error = apply_patches(target.get("segments") or [], action.patches)
+            new_variant, action_error = await apply_patch_action(
+                db,
+                chat["id"],
+                message_id,
+                action.patches,
+                target.get("segments") or [],
+                activate=action.activate,
+            )
             if action_error:
                 logs.append({"level": "error", "message": action_error})
             else:
-                new_variant = await create_swipe(
-                    db,
-                    chat["id"],
-                    message_id,
-                    content="",
-                    segments=patched,
-                    activate=action.activate,
-                )
                 swipe_created = True
 
     if result.output and not swipe_created and not files_out:

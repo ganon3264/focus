@@ -1,31 +1,4 @@
 (function () {
-  function toastLogs(logs) {
-    (logs || []).forEach(function (log) {
-      var msg = log.level === 'error' ? 'showErrorToast'
-        : log.level === 'success' ? 'showSuccessToast'
-        : log.level === 'warning' ? 'showToast'
-        : 'showInfoToast';
-      if (window[msg]) window[msg](log.message || '');
-    });
-  }
-
-  function _playAudio(base64, mime) {
-    var bin = atob(base64);
-    var bytes = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    var url = URL.createObjectURL(new Blob([bytes], { type: mime }));
-    var a = new Audio(url);
-    a.onended = function () { URL.revokeObjectURL(url); };
-    a.play().catch(function () {});
-  }
-
-  function playReturnedAudio(data) {
-    var f = (data.files || []).find(function (x) {
-      return x.mime && x.mime.indexOf('audio/') === 0;
-    });
-    if (f) _playAudio(f.data, f.mime);
-  }
-
   window.actionRunPlugin = function (el) {
     var name = el.dataset.pluginName;
     if (!name) return;
@@ -37,7 +10,7 @@
     el.classList.add('disabled', 'opacity-50');
     window.showInfoToast('Running ' + name + '…');
 
-    hxJson(api.pluginRun(name), 'POST', { chat_id: chatId, message_id: messageId })
+    return hxJson(api.pluginRun(name), 'POST', { chat_id: chatId, message_id: messageId })
       .then(function (r) {
         if (!r.ok) {
           return r.json().then(function (d) {
@@ -50,12 +23,12 @@
         return r.json();
       })
       .then(function (data) {
-        toastLogs(data.logs);
+        window.PluginEvents.toastLogs(data.logs);
         if (data.status === 'error') {
           window.showErrorToast(data.error || 'Plugin failed');
           return;
         }
-        playReturnedAudio(data);
+        window.PluginEvents.playReturnedAudio(data);
         if (data.output && !(data.logs && data.logs.length)) {
           window.showInfoToast(String(data.output).slice(0, 200));
         }
@@ -272,13 +245,6 @@
           });
         },
 
-        base64ToBlob: function (b64, mime) {
-          var bin = atob(b64);
-          var bytes = new Uint8Array(bin.length);
-          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          return new Blob([bytes], { type: mime });
-        },
-
         renderDesc: function (s) {
           if (!s) return '';
           var esc = String(s)
@@ -318,7 +284,7 @@
               self.testingConfig = null;
               self.testResult[name] = data;
 
-              toastLogs(data.logs);
+              window.PluginEvents.toastLogs(data.logs);
 
               if (data.status === 'error') {
                 window.showErrorToast(data.error || 'Test failed');
@@ -327,7 +293,7 @@
               if (data.files && data.files.length) {
                 var f = data.files[0];
                 if (f.mime && f.mime.indexOf('audio/') === 0) {
-                  self.testAudio[name] = URL.createObjectURL(self.base64ToBlob(f.data, f.mime));
+                  self.testAudio[name] = URL.createObjectURL(window.PluginEvents.base64ToBlob(f.data, f.mime));
                 } else {
                   window.showInfoToast('Test produced ' + f.name + ' (' + f.length + ' bytes)');
                 }
