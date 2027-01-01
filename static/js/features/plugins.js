@@ -100,14 +100,22 @@
           return list && list.length ? list.join(', ') : 'none';
         },
 
-        writesBlocked: function () {
+        toolBlocked: function (plugin) {
           var parent = parentData();
-          return !!(this.plugin && this.plugin.tool && this.plugin.tool.writes && parent && parent.readOnly);
+          var p = plugin || this.plugin;
+          return !!(parent && p && parent.toolBlocked(p));
         },
 
-        multimodalBlocked: function () {
+        writesBlocked: function (plugin) {
           var parent = parentData();
-          return !!(this.plugin && this.plugin.tool && this.plugin.tool.multimodal && parent && !parent.enableMultimodal);
+          var p = plugin || this.plugin;
+          return !!(parent && p && parent.writesBlocked(p));
+        },
+
+        multimodalBlocked: function (plugin) {
+          var parent = parentData();
+          var p = plugin || this.plugin;
+          return !!(parent && p && parent.multimodalBlocked(p));
         },
 
         testSummary: function () {
@@ -127,7 +135,6 @@
         },
 
         close: function () {
-          this.cleanup();
           window.closeModal('modal-plugin-config', { discard: true });
         },
 
@@ -212,7 +219,6 @@
         reloading: false,
         loaded: false,
         hasChat: false,
-        openToolSettings: false,
 
         enabled: false,
         readOnly: true,
@@ -242,15 +248,6 @@
 
         get dependentSettingsDisabledClass() {
           return this.hasChat && this.enabled ? '' : 'opacity-40 grayscale pointer-events-none';
-        },
-
-        get toolSummary() {
-          if (!this.hasChat) return 'no chat';
-          if (!this.enabled) return 'off';
-          var parts = [this.readOnly ? 'read-only' : 'read-write'];
-          parts.push(this.maxIterations === 0 ? 'unlimited' : this.maxIterations + ' iterations');
-          if (!this.providerSupportsTools) parts.push('unsupported');
-          return parts.join(' · ');
         },
 
         get filteredPlugins() {

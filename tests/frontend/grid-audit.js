@@ -474,7 +474,7 @@ async function measureOffbeat(page) {
     const ov = [...document.querySelectorAll('.modal-overlay')].reverse().find((e) => !e.classList.contains('hidden') && e.getBoundingClientRect().width);
     if (!ov) return [];
     const out = [];
-    const sel = '.modal-head, .modal-body, .modal-foot, .modal-band-head, .modal-band-toolbar, .modal-band-lane, .modal-band-foot, .card, .row, .well, .field, .check, .switch, .tag, .rail';
+    const sel = '.modal-head, .modal-body, .modal-foot, .modal-band-head, .modal-band-toolbar, .modal-band-lane, .modal-band-foot, .card, .row, .well, .field, .check, .switch, .tag, .rail, .stepper';
     for (const el of ov.querySelectorAll(sel)) {
       // A textarea is sized from its content's scrollHeight, which is a font
       // measurement, not a box on the grid.

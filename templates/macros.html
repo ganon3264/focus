@@ -139,6 +139,23 @@
 </div>
 {% endmacro %}
 
+{% macro menu_dropdown(options, model, open, label, aria_label='') %}
+<div class="relative flex shrink-0">
+  <button type="button" class="btn sm flex items-center justify-between gap-1" @click="{{ open }} = !{{ open }}"{% if aria_label %} aria-label="{{ aria_label }}"{% endif %}>
+    <span x-text="{{ label }}"></span>
+    <span class="row-meta inline-flex transition-transform duration-200" :class="{{ open }} ? 'rotate-180' : ''">{{ icon_chevron_down(12) }}</span>
+  </button>
+  <div x-show="{{ open }}" x-cloak @click.away="{{ open }} = false" x-transition.opacity.duration.200ms
+       class="panel menu sort-menu absolute top-full right-0 mt-1 z-50">
+    <template x-for="opt in {{ options }}" :key="opt.value">
+      <div class="row" :class="{ active: {{ model }} === opt.value }" @click="{{ model }} = opt.value; {{ open }} = false">
+        <span class="row-title" x-text="opt.label"></span>
+      </div>
+    </template>
+  </div>
+</div>
+{% endmacro %}
+
 {% macro filter_dropdown(filter_fn, get_groups_fn) %}
 <div class="relative flex shrink-0"
      x-data="{
@@ -252,6 +269,15 @@
 </div>
 {% endmacro %}
 
+{% macro stepper(label, min, max, step, input_attrs='', attrs='', disabled=False) %}
+{% set inputmode = 'decimal' if '.' in (step | string) else 'numeric' %}
+<span class="stepper" data-ui="stepper"{% if attrs %} {{ attrs | safe }}{% endif %}>
+  <button type="button" class="key sm" onclick="stepStepper(this, -1)" aria-label="Decrease {{ label }}"{% if disabled %} disabled{% endif %}>{{ icon_minus(12) }}</button>
+  <input type="text" inputmode="{{ inputmode }}" class="field sm num" aria-label="{{ label }}"{% if min is not none and min != '' %} min="{{ min }}"{% endif %}{% if max is not none and max != '' %} max="{{ max }}"{% endif %} step="{{ step }}"{% if disabled %} disabled{% endif %}{% if input_attrs %} {{ input_attrs | safe }}{% endif %} />
+  <button type="button" class="key sm" onclick="stepStepper(this, 1)" aria-label="Increase {{ label }}"{% if disabled %} disabled{% endif %}>{{ icon_plus(12) }}</button>
+</span>
+{% endmacro %}
+
 {% macro avatar(classes, image_path='', alt='', initial='', tag='div', attrs='', img_class='', img_attrs='', initial_tag='span', initial_class='') %}
 <{{ tag }} class="{{ classes }}"{% if attrs %} {{ attrs | safe }}{% endif %}>{% if image_path %}<img src="{{ asset_url(image_path) }}" alt="{{ alt }}"{% if img_class %} class="{{ img_class }}"{% endif %}{% if img_attrs %} {{ img_attrs | safe }}{% endif %} />{% elif initial_tag %}<{{ initial_tag }}{% if initial_class %} class="{{ initial_class }}"{% endif %}>{{ initial }}</{{ initial_tag }}>{% else %}{{ initial }}{% endif %}{% if caller is defined %}{{ caller() }}{% endif %}</{{ tag }}>
 {% endmacro %}
@@ -328,6 +354,8 @@
 <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden">
 
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
 
 <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/></symbol>
 
@@ -412,6 +440,10 @@
 
 {% macro icon_plus(size=16, extra_attrs='') %}
 <svg {{ _icon_svg_base(size, 'shape-rendering="crispEdges" ' ~ extra_attrs) | safe }}><use href="#i-plus"/></svg>
+{% endmacro %}
+
+{% macro icon_minus(size=16, extra_attrs='') %}
+<svg {{ _icon_svg_base(size, 'shape-rendering="crispEdges" ' ~ extra_attrs) | safe }}><use href="#i-minus"/></svg>
 {% endmacro %}
 
 {% macro icon_import(size=16, extra_attrs='') %}
@@ -619,10 +651,34 @@
 </div>
 {% endmacro %}
 
-{% macro hint_tooltip(text) %}
-<span class="hint-wrapper" data-hint="{{ text }}" onmouseenter="showHint(this)" onmouseleave="hideHint()">
+{% macro hint_tooltip(text='', attrs='') %}
+<span class="hint-wrapper"{% if text %} data-hint="{{ text }}"{% endif %}{% if attrs %} {{ attrs | safe }}{% endif %} onmouseenter="showHint(this)" onmouseleave="hideHint()">
   <span class="hint-icon" data-ui="hint-icon" aria-hidden="true">?</span>
 </span>
+{% endmacro %}
+
+{% macro plugin_tags() %}
+<div class="plugin-tags">
+  <template x-if="plugin && plugin.tool">
+    <span class="tag" :class="toolBlocked(plugin) ? 'warning' : ''">tool</span>
+  </template>
+  <template x-if="plugin && !plugin.tool">
+    <span class="tag">extension</span>
+  </template>
+  <template x-if="plugin && plugin.tool">
+    <span
+      class="tag"
+      :class="plugin.tool.writes ? (writesBlocked(plugin) ? 'warning' : 'danger') : ''"
+      x-text="plugin.tool.writes ? 'writes' : 'read-only'"
+    ></span>
+  </template>
+  <template x-if="plugin && plugin.tool && plugin.tool.multimodal">
+    <span class="tag" :class="multimodalBlocked(plugin) ? 'warning' : ''">multimodal</span>
+  </template>
+  <template x-for="trig in (plugin && plugin.triggers || [])" :key="trig">
+    <span class="tag" x-text="trig"></span>
+  </template>
+</div>
 {% endmacro %}
 
 {# ── Message chrome ────────────────────────────────────────────────────────

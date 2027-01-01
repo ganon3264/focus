@@ -703,7 +703,6 @@
 .sampler-group,
 .tool-pane,
 .tool-category,
-.tool-call-section,
 .plugin-section,
 .regex-group,
 .prefs-group,
@@ -716,7 +715,6 @@
 .sampler-group > .rail,
 .tool-pane > .rail,
 .tool-category > .rail,
-.tool-call-section > .rail,
 .plugin-section > .rail,
 .regex-group > .rail,
 .prefs-group > .rail {
@@ -758,11 +756,6 @@
   flex: none;
 }
 
-.backup-maint-controls .backup-custom-days {
-  width: calc(var(--u) * 20);
-  flex: none;
-}
-
 .tool-categories {
   display: flex;
   flex-direction: column;
@@ -779,8 +772,45 @@
 }
 
 /* ── Plugins tab ──────────────────────────────────────────────────────────
-   The list is compact cards in a two-column grid. Configuration lives in the
-   stacked plugin modal, so a card carries identity, state and capability only. */
+   The collection is compact cards in a two-column grid; configuration lives in
+   the stacked plugin modal, so a card carries identity, state and capability
+   only. Master tool settings ride the closing band, clear of the plugin list
+   and always visible. */
+.plugin-tool-foot {
+  flex-wrap: wrap;
+}
+
+.plugin-tool-foot > .rail {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--rail-h);
+  margin: 0;
+  row-gap: var(--gutter);
+}
+
+.plugin-tool-foot .plugin-tool-controls {
+  gap: var(--inset);
+  flex-wrap: wrap;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+}
+
+.plugin-tool-control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gutter);
+  white-space: nowrap;
+}
+
+.plugin-tool-warning {
+  flex: 1 1 100%;
+}
+
 .plugin-note {
   padding: var(--gutter);
 }
@@ -847,6 +877,14 @@
   width: calc(var(--u) * 5);
   height: calc(var(--u) * 5);
   color: var(--text-muted);
+}
+
+.plugin-detail-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: var(--gutter);
+  min-width: 0;
 }
 
 .plugin-detail-desc {

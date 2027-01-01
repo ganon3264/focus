@@ -48,7 +48,7 @@ Vocabulary (closed set):
 
 ```
 controls   .btn .key .nav .link .chip .tab .pager
-inputs     .field .check .switch
+inputs     .field .check .switch .stepper
 structure  .rail .row .well .frame .panel .card .divider .disclosure .grip
 feedback   .toast .tooltip .spinner .empty .note .tag .avatar
 ```
@@ -71,7 +71,7 @@ are lowercase mono.
   .modal-band-head        rail: collection readout and verbs
   .modal-band-toolbar     optional search/filter/sort (top pad 0, bottom 20)
   .modal-band-lane        the one scrolling plane, full-bleed groove, own 20 pad
-  .modal-band-foot        optional closing verb plate, right-aligned
+  .modal-band-foot        optional closing band: right-aligned verbs, or the owning tab's global settings
 ```
 
 `--modal-pad: calc(var(--u) * 5)` = 20. Bands pull out to the panel's inner edges

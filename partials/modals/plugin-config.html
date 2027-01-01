@@ -1,39 +1,21 @@
 {% from "modal-shell.html" import modal_shell %}
-{% from "macros.html" import icon_chevron_down, icon_plug, icon_wrench, toggle %}
+{% from "macros.html" import hint_tooltip, plugin_tags, icon_chevron_down, icon_plug, icon_wrench, toggle %}
 {% call modal_shell('modal-plugin-config', 'Plugin', max_width='600px', width='92vw', foot=true, z_index='100', overlay_attrs='x-data="pluginConfigModal()" aria-label="Plugin settings"', title_attrs='x-text="displayName"') %}
 <form id="plugin-config-form" class="stacked-form" autocomplete="off" @submit.prevent="save()">
   <div class="plugin-detail" x-show="plugin" x-cloak>
     <div class="plugin-detail-head">
       <span class="plugin-detail-icon ext-icon" x-show="plugin && plugin.tool">{{ icon_wrench(16) }}</span>
       <span class="plugin-detail-icon ext-icon" x-show="plugin && !plugin.tool">{{ icon_plug(16) }}</span>
-      <div class="plugin-detail-desc" x-text="plugin ? (plugin.description || 'No description provided.') : ''"></div>
-    </div>
-    <div class="plugin-tags">
-      <template x-if="plugin && plugin.tool">
-        <span class="tag">tool</span>
-      </template>
-      <template x-if="plugin && !plugin.tool">
-        <span class="tag">extension</span>
-      </template>
-      <template x-if="plugin && plugin.tool">
-        <span
-          class="tag"
-          :class="plugin.tool.writes ? (writesBlocked() ? 'warning' : 'danger') : ''"
-          x-text="plugin.tool.writes ? 'writes' : 'read-only'"
-        ></span>
-      </template>
-      <template x-if="plugin && plugin.tool && plugin.tool.multimodal">
-        <span class="tag" :class="multimodalBlocked() ? 'warning' : ''">multimodal</span>
-      </template>
-      <template x-for="trig in (plugin && plugin.triggers || [])" :key="trig">
-        <span class="tag" x-text="trig"></span>
-      </template>
+      <div class="plugin-detail-body">
+        <div class="plugin-detail-desc" x-text="plugin ? (plugin.description || 'No description provided.') : ''"></div>
+        {{ plugin_tags() }}
+      </div>
     </div>
   </div>
 
   <div class="plugin-section" x-show="plugin" x-cloak>
     <div class="rail"><span>Settings</span></div>
-    <template x-if="plugin && plugin.config && plugin.config.length">
+    <template x-if="plugin && hasConfig">
       <div class="tool-settings">
         <template x-for="f in plugin.config" :key="f.name">
           <div class="plugin-field">
@@ -41,9 +23,7 @@
               <div class="row setting">
                 <span class="row-title inline-flex items-center gap-1">
                   <span x-html="renderDesc(f.description || f.name)"></span>
-                  <span class="hint-wrapper" x-show="f.hint" :data-hint="f.hint" onmouseenter="showHint(this)" onmouseleave="hideHint()">
-                    <span class="hint-icon" data-ui="hint-icon" aria-hidden="true">?</span>
-                  </span>
+                  {{ hint_tooltip(attrs='x-show="f.hint" :data-hint="f.hint"') }}
                 </span>
                 <span class="row-actions">
                   {{ toggle(':class="{ \'active\': !!config[f.name] }" :aria-checked="!!config[f.name] ? \'true\' : \'false\'" @click="config[f.name] = !config[f.name]"', extra_classes='shrink-0') }}
@@ -54,9 +34,7 @@
               <div class="form-group">
                 <span class="field-label inline-flex items-center gap-1">
                   <span x-html="renderDesc(f.description || f.name)"></span>
-                  <span class="hint-wrapper" x-show="f.hint" :data-hint="f.hint" onmouseenter="showHint(this)" onmouseleave="hideHint()">
-                    <span class="hint-icon" data-ui="hint-icon" aria-hidden="true">?</span>
-                  </span>
+                  {{ hint_tooltip(attrs='x-show="f.hint" :data-hint="f.hint"') }}
                 </span>
                 <template x-if="f.type === 'string' && f.enum && f.enum.length">
                   <div class="field-row">
@@ -83,7 +61,7 @@
         </template>
       </div>
     </template>
-    <template x-if="plugin && !(plugin.config && plugin.config.length)">
+    <template x-if="plugin && !hasConfig">
       <div class="plugin-empty">No settings — this plugin runs with its manifest defaults.</div>
     </template>
     <div class="well plugin-test" x-show="testResult" x-cloak>

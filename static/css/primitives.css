@@ -458,6 +458,62 @@
   flex: none;
 }
 
+/* ── .stepper — numeric field between step keys ───────────────────────────── */
+.stepper {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: var(--control-h-sm);
+  border-radius: var(--radius-control);
+  background-color: var(--mat-well);
+  box-shadow:
+    var(--mat-inset),
+    inset 0 0 0 var(--hair-w) var(--hair);
+}
+
+.stepper > .key {
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  color: var(--text-muted);
+}
+
+.stepper > .key:hover {
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+}
+
+.stepper > .key:focus-visible {
+  box-shadow: none;
+}
+
+.stepper > .field.sm.num {
+  width: calc(var(--u) * 12);
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.stepper > .field.sm.num:is(:focus, :focus-visible) {
+  box-shadow: none;
+}
+
+.stepper:focus-within {
+  box-shadow:
+    0 0 0 var(--hair-w) var(--accent),
+    var(--mat-inset);
+}
+
+.stepper.danger {
+  box-shadow:
+    inset 0 0 0 var(--hair-w) var(--danger-edge),
+    var(--mat-inset);
+}
+
 textarea.field {
   min-height: calc(var(--u) * 24);
   padding: var(--gutter);
@@ -908,7 +964,6 @@ textarea.field.sized {
 .field-row.labeled.tight > .row-title {
   flex: 0 0 calc(var(--u) * 22);
 }
-
 /* A field that fills the rest of its row instead of taking its own width. */
 .row.fit > .field {
   flex: 1 1 auto;

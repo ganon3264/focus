@@ -1,4 +1,4 @@
-{% from "macros.html" import custom_select, icon_trash, icon_search, icon_plus, icon_sliders, hint_tooltip, modal_footer, row_label, toggle %} {% from "modal-shell.html" import modal_shell %} {% call
+{% from "macros.html" import custom_select, icon_trash, icon_search, icon_plus, icon_sliders, hint_tooltip, modal_footer, row_label, toggle, stepper %} {% from "modal-shell.html" import modal_shell %} {% call
 modal_shell('modal-provider-create', 'New Provider', max_width='600px', width='94vw', foot=true, z_index='100',
 dirty_fields='#provider-form input,#provider-form select,#provider-form textarea',
 dirty_label='#prov-form-name') %}
@@ -174,15 +174,24 @@ dirty_label='#prov-form-name') %}
   <div class="retry-rows">
     <div class="row setting">
       <span class="row-title">Max retries</span>
-      <input type="number" name="retry_max_retries" id="prov-form-retry-max" step="1" value="5" class="field sm num" onchange="refreshRetryHint()" />
+      <span class="row-actions">
+        {{ stepper('Max retries', '0', '10', '1',
+          input_attrs='name="retry_max_retries" id="prov-form-retry-max" value="5" onchange="refreshRetryHint()"') }}
+      </span>
     </div>
     <div class="row setting">
       <span class="row-title">Base delay (s)</span>
-      <input type="number" name="retry_base_delay" id="prov-form-retry-base" step="0.5" value="2" class="field sm num" onchange="refreshRetryHint()" />
+      <span class="row-actions">
+        {{ stepper('Base delay (s)', '0', '60', '0.5',
+          input_attrs='name="retry_base_delay" id="prov-form-retry-base" value="2" onchange="refreshRetryHint()"') }}
+      </span>
     </div>
     <div class="row setting">
       <span class="row-title">Max delay (s)</span>
-      <input type="number" name="retry_max_delay" id="prov-form-retry-max-delay" step="0.5" value="20" class="field sm num" onchange="refreshRetryHint()" />
+      <span class="row-actions">
+        {{ stepper('Max delay (s)', '0', '300', '0.5',
+          input_attrs='name="retry_max_delay" id="prov-form-retry-max-delay" value="20" onchange="refreshRetryHint()"') }}
+      </span>
     </div>
     <div class="row setting">
       <span class="row-title">Rate limit (429)</span>

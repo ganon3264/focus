@@ -1,4 +1,4 @@
-{% from "macros.html" import hint_tooltip, icon_chevron_down, icon_gear, icon_plug, icon_wrench, reload_key, sort_dropdown, search_toolbar, slider_row, toggle, toggle_row, empty_state %}
+{% from "macros.html" import hint_tooltip, stepper, icon_gear, icon_plug, icon_wrench, reload_key, sort_dropdown, menu_dropdown, search_toolbar, toggle, empty_state, plugin_tags %}
 <div x-data="pluginsModal()" id="plugins-modal-data" class="modal-bands" data-sort-mode="{{ plugins_sort }}" @multimodal-changed.window="enableMultimodal = $event.detail.value" @provider-changed.window="providerType = $event.detail.type || 'openai_compat'">
 
   <div class="modal-band-head">
@@ -15,20 +15,7 @@
 
   <div class="modal-band-toolbar">
     {% call search_toolbar('Search plugins...', input_attrs='x-model="searchQuery"', wrapper_classes='') %}
-      <div class="relative flex shrink-0">
-        <button type="button" class="btn sm flex items-center justify-between gap-1" @click="filterOpen = !filterOpen" aria-label="Filter plugins">
-          <span x-text="filterLabel"></span>
-          <span class="row-meta inline-flex transition-transform duration-200" :class="filterOpen ? 'rotate-180' : ''">{{ icon_chevron_down(12) }}</span>
-        </button>
-        <div x-show="filterOpen" x-cloak @click.away="filterOpen = false" x-transition.opacity.duration.200ms
-             class="panel menu sort-menu absolute top-full right-0 mt-1 z-50">
-          <template x-for="opt in filterOptions" :key="opt.value">
-            <div class="row" :class="{ active: filterMode === opt.value }" @click="filterMode = opt.value; filterOpen = false">
-              <span class="row-title" x-text="opt.label"></span>
-            </div>
-          </template>
-        </div>
-      </div>
+      {{ menu_dropdown('filterOptions', 'filterMode', 'filterOpen', 'filterLabel', 'Filter plugins') }}
       {{ sort_dropdown(plugins_sort, 'sortPlugins', 'focus_plugins_sort') }}
     {% endcall %}
   </div>
@@ -38,36 +25,6 @@
 
     <div class="well plugin-note" x-show="loaded && !hasChat" x-cloak>
       <span class="note">Plugin toggles and tool settings are stored per chat. Open a chat to change them; plugin settings below are global.</span>
-    </div>
-
-    <div class="tool-call-section" x-show="loaded" x-cloak>
-      <div class="rail cursor-pointer select-none" @click="openToolSettings = !openToolSettings" :aria-expanded="openToolSettings ? 'true' : 'false'">
-        <span>Tool calls</span>
-        <span class="rail-actions flush">
-          <span class="row-meta" x-text="toolSummary"></span>
-          <span class="caret-mark" :class="openToolSettings ? 'caret-open' : ''"></span>
-        </span>
-      </div>
-      <div x-show="openToolSettings" x-cloak class="tool-settings">
-        {{ toggle_row('Enable tool calls',
-          ':class="{ \'active\': enabled }" :aria-checked="enabled ? \'true\' : \'false\'" @click="toggleEnabled()"',
-          hint='Let the model call enabled LLM tools during generation.',
-          row_attrs=':class="toolSettingsDisabledClass" :aria-disabled="hasChat ? \'false\' : \'true\'"') }}
-        {{ toggle_row('Read-only mode',
-          ':class="{ \'active\': readOnly }" :aria-checked="readOnly ? \'true\' : \'false\'" @click="toggleReadOnly()"',
-          hint='Hide tools marked as writes. Other plugins keep working.',
-          row_attrs=':class="dependentSettingsDisabledClass" :aria-disabled="(hasChat && enabled) ? \'false\' : \'true\'"') }}
-        <div :class="dependentSettingsDisabledClass" :aria-disabled="(hasChat && enabled) ? 'false' : 'true'">
-          {{ slider_row('Max Tool Iterations', 'maxIterations', '0', '100', '1', 0,
-            change='saveMaxIterations()', blur='', wrapper_classes='',
-            hint='Tool rounds allowed per turn. Raise for long tasks. <span class="note warning">0 = unlimited</span>') }}
-        </div>
-        <div class="well plugin-note" x-show="enabled && !providerSupportsTools" x-cloak>
-          <span class="note danger">
-            Tool calls are not supported by the current provider type (<span x-text="providerType"></span>). They will be automatically disabled during generation.
-          </span>
-        </div>
-      </div>
     </div>
 
     <div class="tool-categories" x-show="loaded" x-cloak>
@@ -82,7 +39,7 @@
           </div>
           <div class="card-grid" x-show="openCategories[category]">
             <template x-for="plugin in groupPlugins" :key="plugin.name">
-              <div class="card plugin-card" :class="!isOn(plugin.name) ? 'disabled' : ''" data-ui="plugin-card" :data-plugin-name="plugin.name">
+              <div class="card" :class="!isOn(plugin.name) ? 'disabled' : ''" data-ui="plugin-card" :data-plugin-name="plugin.name">
                 <div class="plugin-card-head">
                   <span class="plugin-icon ext-icon" x-show="plugin.tool">{{ icon_wrench(14) }}</span>
                   <span class="plugin-icon ext-icon" x-show="!plugin.tool">{{ icon_plug(14) }}</span>
@@ -101,27 +58,7 @@
                   </span>
                 </div>
                 <div class="plugin-desc" x-text="plugin.description || 'No description.'"></div>
-                <div class="plugin-tags">
-                  <template x-if="plugin.tool">
-                    <span class="tag" :class="toolBlocked(plugin) ? 'warning' : ''">tool</span>
-                  </template>
-                  <template x-if="!plugin.tool">
-                    <span class="tag">extension</span>
-                  </template>
-                  <template x-if="plugin.tool">
-                    <span
-                      class="tag"
-                      :class="plugin.tool.writes ? (writesBlocked(plugin) ? 'warning' : 'danger') : ''"
-                      x-text="plugin.tool.writes ? 'writes' : 'read-only'"
-                    ></span>
-                  </template>
-                  <template x-if="plugin.tool && plugin.tool.multimodal">
-                    <span class="tag" :class="multimodalBlocked(plugin) ? 'warning' : ''">multimodal</span>
-                  </template>
-                  <template x-for="trig in (plugin.triggers || [])" :key="trig">
-                    <span class="tag" x-text="trig"></span>
-                  </template>
-                </div>
+                {{ plugin_tags() }}
               </div>
             </template>
           </div>
@@ -130,6 +67,33 @@
 
       <div class="text-muted text-sm" x-show="loaded && overallCount > 0 && filteredPlugins.length === 0" x-cloak>No plugins match your search.</div>
       <div class="text-muted text-sm" x-show="loaded && overallCount === 0">No plugins found. Drop a folder with <code class="ext-param-code">plugin.json</code> into <code class="ext-param-code">plugins/</code>.</div>
+    </div>
+  </div>
+
+  <div class="modal-band-foot plugin-tool-foot" x-show="loaded" x-cloak>
+    <div class="rail plugin-tool-rail">
+      <span>Tool calls</span>
+      {{ hint_tooltip('Let the model call enabled LLM tools during generation. Read-only hides tools marked as writes.') }}
+      <div class="rail-actions flush plugin-tool-controls">
+        <span class="plugin-tool-control" :class="toolSettingsDisabledClass" :aria-disabled="hasChat ? 'false' : 'true'">
+          <span>Enable</span>
+          {{ toggle(':class="{ \'active\': enabled }" :aria-checked="enabled ? \'true\' : \'false\'" @click="toggleEnabled()"', extra_classes='shrink-0') }}
+        </span>
+        <span class="plugin-tool-control" x-show="enabled" x-cloak>
+          <span>Read-only</span>
+          {{ toggle(':class="{ \'active\': readOnly }" :aria-checked="readOnly ? \'true\' : \'false\'" @click="toggleReadOnly()"', extra_classes='shrink-0') }}
+        </span>
+        <span class="plugin-tool-control" x-show="enabled" x-cloak>
+          <span class="inline-flex items-center gap-1">Max {{ hint_tooltip('Tool rounds allowed per turn. Raise for long tasks. <span class="note warning">0 = unlimited</span>') }}</span>
+          {{ stepper('Max Iterations', '0', '100', '1',
+            input_attrs='x-model.number="maxIterations" @change="saveMaxIterations()"') }}
+        </span>
+      </div>
+    </div>
+    <div class="well plugin-note plugin-tool-warning" x-show="enabled && !providerSupportsTools" x-cloak>
+      <span class="note danger">
+        Tool calls are not supported by the current provider type (<span x-text="providerType"></span>). They will be automatically disabled during generation.
+      </span>
     </div>
   </div>
 </div>

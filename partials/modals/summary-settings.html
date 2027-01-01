@@ -1,5 +1,5 @@
 {% from "modal-shell.html" import modal_shell %}
-{% from "macros.html" import modal_footer, row_label, toggle, custom_select, expand_key %}
+{% from "macros.html" import modal_footer, row_label, toggle, custom_select, expand_key, stepper %}
 {% set provider_options = [{"value": "", "label": "Same as chat"}] %}
 {% for p in (providers | default([])) %}
 {% set _ = provider_options.append({"value": p.id, "label": p.name}) %}
@@ -41,28 +41,18 @@
     <div class="row setting labeled flat">
       {{ row_label('Keep messages', hint='Recent messages carried verbatim into the forked chat.') }}
       <span class="row-actions">
-        <input
-          id="summary-settings-keep"
-          type="text"
-          inputmode="numeric"
-          value="{{ summary_settings.keep }}"
-          class="field sm num"
-          {% if not summary_active %}disabled{% endif %}
-        />
+        {{ stepper('Keep messages', '0', '', '1',
+          input_attrs='id="summary-settings-keep" value="' ~ summary_settings.keep ~ '"',
+          disabled=not summary_active) }}
       </span>
     </div>
 
     <div class="row setting labeled flat">
       {{ row_label('Max tokens', hint='Summary token budget; 0 = provider default.') }}
       <span class="row-actions">
-        <input
-          id="summary-settings-max-tokens"
-          type="text"
-          inputmode="numeric"
-          value="{{ summary_settings.max_tokens }}"
-          class="field sm num"
-          {% if not summary_active %}disabled{% endif %}
-        />
+        {{ stepper('Max tokens', '0', '131072', '256',
+          input_attrs='id="summary-settings-max-tokens" value="' ~ summary_settings.max_tokens ~ '"',
+          disabled=not summary_active) }}
       </span>
     </div>
 

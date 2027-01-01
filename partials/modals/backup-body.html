@@ -1,4 +1,4 @@
-{% from "macros.html" import icon_plus, icon_import, hint_tooltip, custom_select %}
+{% from "macros.html" import icon_plus, icon_import, hint_tooltip, custom_select, stepper %}
 {% set purge_options = [
   {"value": "30", "label": "Older than 30 days"},
   {"value": "90", "label": "Older than 90 days"},
@@ -61,17 +61,10 @@
              extra_classes=""
            ) }}
       </div>
-      <input
-        type="number"
-        id="purge-days-custom"
-        min="1"
-        step="1"
-        max="36500"
-        value="90"
-        placeholder="Days"
-        class="hidden field backup-custom-days"
-        data-action="BackupManager.setPurgeCustom"
-      />
+      <span class="backup-custom-days hidden">
+        {{ stepper('Custom days', '1', '36500', '1',
+          input_attrs='id="purge-days-custom" value="90" data-action="BackupManager.setPurgeCustom"') }}
+      </span>
       <button
         type="button"
         id="btn-purge-old-chats"

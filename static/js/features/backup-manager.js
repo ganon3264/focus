@@ -224,11 +224,18 @@
   // ── Stale chats → Trash ──
   M._purge = { days: 90, count: 0, reqId: 0 };
 
+  function purgeCustomControl() {
+    const input = document.getElementById('purge-days-custom');
+    const stepper = input && input.closest ? input.closest('[data-ui="stepper"]') : null;
+    return stepper || input;
+  }
+
   M.setPurgeRange = function (el) {
     const value = el ? el.value : '90';
     const customInput = document.getElementById('purge-days-custom');
     const isCustom = value === 'custom';
-    if (customInput) customInput.classList.toggle('hidden', !isCustom);
+    const customControl = purgeCustomControl();
+    if (customControl) customControl.classList.toggle('hidden', !isCustom);
     M._purge.days = parseInt(isCustom ? customInput && customInput.value : value, 10) || 0;
     M.refreshPurgePreview();
   };
@@ -245,8 +252,8 @@
     const reqId = ++M._purge.reqId;
     const span = days === 1 ? '1 day' : days + ' days';
 
-    const customInput = document.getElementById('purge-days-custom');
-    if (customInput) customInput.classList.toggle('danger', days < 1);
+    const customControl = purgeCustomControl();
+    if (customControl) customControl.classList.toggle('danger', days < 1);
 
     if (days < 1) {
       M._purge.count = 0;
