@@ -17,12 +17,14 @@ dirty_label='#edit-' ~ prefix ~ '-name') %}
 
       <div class="row setting labeled tight edit-identity">
         <span class="row-title">Portrait</span>
-        {% call avatar('avatar xl edit-avatar', tag='label', attrs='title="Change avatar"', initial_tag='') %}
-          <img id="edit-{{ prefix }}-image-preview" alt="" />
-          <span id="edit-{{ prefix }}-image-placeholder" class="edit-avatar-empty"></span>
-          <span class="edit-avatar-overlay">Upload</span>
-          <input type="file" accept="image/*" class="hidden" data-action="{{ avatar_fn }}" />
-        {% endcall %}
+        <div class="well edit-portrait">
+          {% call avatar('avatar xl edit-avatar', tag='label', attrs='title="Change avatar"', initial_tag='') %}
+            <img id="edit-{{ prefix }}-image-preview" alt="" />
+            <span id="edit-{{ prefix }}-image-placeholder" class="edit-avatar-empty"></span>
+            <span class="edit-avatar-overlay">Upload</span>
+            <input type="file" accept="image/*" class="hidden" data-action="{{ avatar_fn }}" />
+          {% endcall %}
+        </div>
       </div>
 
       <div class="edit-fields">

@@ -694,6 +694,7 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
   flex-wrap: wrap;
   gap: var(--gutter);
   margin: 0;
+  padding: var(--gutter);
 }
 
 .message-attachment {

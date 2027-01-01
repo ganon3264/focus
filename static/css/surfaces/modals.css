@@ -569,12 +569,10 @@
   min-height: 0;
 }
 
-/* The identity column ends where its content ends — an empty column beside a
-   tall description is fine, and the extras follow the fields instead of
-   hanging off a pinned floor. */
+/* The identity column fills the pane height so the extras sit on its floor
+   while the fields stay at the top. */
 .edit-entity-side {
-  align-self: start;
-  max-height: 100%;
+  min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
@@ -592,6 +590,11 @@
   align-items: center;
 }
 
+.edit-portrait {
+  flex: none;
+  padding: var(--gutter);
+}
+
 /* The caption centers against the gallery, like Portrait against its avatar. */
 .row.setting.edit-media {
   align-items: center;
@@ -603,11 +606,11 @@
   gap: var(--inset);
 }
 
-/* Doors out of the form follow its fields, sharing one groove: they are not
-   fields of it, and they do not float away from them either. */
+/* Doors out of the form sit on the identity pane's floor, sharing one groove. */
 .edit-extras {
   display: flex;
   flex-direction: column;
+  margin-top: auto;
 }
 
 /* A text screen: its rail carries the readout and the verbs, the field fills
