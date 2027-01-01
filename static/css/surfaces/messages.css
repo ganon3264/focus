@@ -693,6 +693,8 @@ html[data-clock='hidden'] [data-ui='ts-time'] {
   display: flex;
   flex-wrap: wrap;
   gap: var(--gutter);
+  align-self: flex-start;
+  max-width: 100%;
   margin: 0;
   padding: var(--gutter);
 }

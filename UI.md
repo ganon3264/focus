@@ -7,10 +7,10 @@ and `AGENTS.md` disagree, this file wins.
 
 ```bash
 UV_PROJECT_ENVIRONMENT=/workspace/.venv-agent uv sync --locked --group dev
-UV_PROJECT_ENVIRONMENT=/workspace/.venv-agent uv run python main.py --host 127.0.0.1 --port 8000
+UV_PROJECT_ENVIRONMENT=/workspace/.venv-agent uv run python main.py --host 127.0.0.1 --port 8010
 
 ./bin/tailwindcss-linux-x64 -i static/tailwind-input.css -o static/tailwind.css --minify
-node tests/frontend/grid-audit.js http://127.0.0.1:8000
+node tests/frontend/grid-audit.js http://127.0.0.1:8010
 UV_PROJECT_ENVIRONMENT=/workspace/.venv-agent uv run pytest tests/units tests/api tests/frontend -q
 UV_PROJECT_ENVIRONMENT=/workspace/.venv-agent uv run pytest tests/frontend -q -p no:cacheprovider
 ```
