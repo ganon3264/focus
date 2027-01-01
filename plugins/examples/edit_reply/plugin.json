@@ -1,21 +1,42 @@
 {
   "name": "edit_reply",
   "description": "Let the model edit the reply it is currently writing",
-  "command": ["python3", "edit_reply.py"],
+  "command": [
+    "python3",
+    "edit_reply.py"
+  ],
   "category": "Writing",
   "icon": "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 20h9'/><path d='M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z'/></svg>",
   "triggers": [],
-  "roles": ["assistant"],
+  "roles": [
+    "assistant"
+  ],
   "secrets": [],
   "config": [
-    {"name": "auto_activate", "type": "boolean", "description": "Make the edited version the active swipe", "default": true}
+    {
+      "name": "auto_activate",
+      "type": "boolean",
+      "description": "Auto-activate",
+      "default": true,
+      "hint": "Make the edited version the active swipe"
+    }
   ],
   "tool": {
     "description": "Replace an exact substring in the reply you have already written. Fails if old is missing or appears more than once. You can call this multiple times.",
-    "writes": true,
+    "writes": false,
     "args": [
-      {"name": "old", "type": "string", "description": "Exact text currently in the reply to replace", "required": true},
-      {"name": "new", "type": "string", "description": "Replacement text", "required": true}
+      {
+        "name": "old",
+        "type": "string",
+        "description": "Exact text currently in the reply to replace",
+        "required": true
+      },
+      {
+        "name": "new",
+        "type": "string",
+        "description": "Replacement text",
+        "required": true
+      }
     ]
   }
 }

@@ -31,6 +31,7 @@ def _serialize_config_field(field: ConfigField) -> dict:
         "name": field.name,
         "type": field.type,
         "description": field.description,
+        "hint": field.hint,
         "default": field.default,
         "required": field.required,
         "enum": field.enum,

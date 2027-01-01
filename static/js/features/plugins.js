@@ -44,21 +44,175 @@
       });
   };
 
+  function renderDesc(s) {
+    if (!s) return '';
+    var esc = String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+    return esc.replace(/`([^`]+)`/g, function (_, code) {
+      return '<code class="ext-param-code">' + code + '</code>';
+    });
+  }
+
+  function parentData() {
+    var root = document.getElementById('plugins-modal-data');
+    if (!root || !window.Alpine) return null;
+    try { return Alpine.$data(root); } catch (e) { return null; }
+  }
+
   document.addEventListener('alpine:init', function () {
+    Alpine.data('pluginConfigModal', function () {
+      return {
+        plugin: null,
+        displayName: 'Plugin',
+        config: {},
+        testResult: null,
+        testAudio: null,
+        testing: false,
+
+        get hasConfig() {
+          return !!(this.plugin && this.plugin.config && this.plugin.config.length);
+        },
+
+        load: function (plugin, config) {
+          this.cleanup();
+          this.plugin = plugin;
+          this.displayName = plugin.name;
+          this.config = config || {};
+          this.testResult = null;
+          this.testing = false;
+        },
+
+        openEnum: function (field) {
+          var self = this;
+          window.openOptionPicker(
+            field.enum.map(function (value) { return { value: value, label: value }; }),
+            field.name,
+            function (value) { self.config[field.name] = value; }
+          );
+        },
+
+        renderDesc: renderDesc,
+
+        joinList: function (list) {
+          return list && list.length ? list.join(', ') : 'none';
+        },
+
+        writesBlocked: function () {
+          var parent = parentData();
+          return !!(this.plugin && this.plugin.tool && this.plugin.tool.writes && parent && parent.readOnly);
+        },
+
+        multimodalBlocked: function () {
+          var parent = parentData();
+          return !!(this.plugin && this.plugin.tool && this.plugin.tool.multimodal && parent && !parent.enableMultimodal);
+        },
+
+        testSummary: function () {
+          var r = this.testResult;
+          if (!r) return '';
+          if (r.status === 'error') return r.error || 'Test failed';
+          if (r.logs && r.logs.length) return r.logs[r.logs.length - 1].message;
+          if (r.files && r.files.length) return 'Generated ' + r.files[0].name + ' (' + r.files[0].length + ' bytes)';
+          return 'Test passed';
+        },
+
+        cleanup: function () {
+          if (this.testAudio) {
+            URL.revokeObjectURL(this.testAudio);
+            this.testAudio = null;
+          }
+        },
+
+        close: function () {
+          this.cleanup();
+          window.closeModal('modal-plugin-config', { discard: true });
+        },
+
+        save: function () {
+          var self = this;
+          if (!this.plugin) return;
+          if (!this.hasConfig) {
+            this.close();
+            return;
+          }
+          var name = this.plugin.name;
+          var cfg = Object.assign({}, this.config);
+          hxJson(api.pluginConfig(name), 'PUT', cfg).then(function (r) {
+            if (!r.ok) throw new Error('Save failed');
+            var parent = parentData();
+            if (parent && parent.configs) parent.configs[name] = cfg;
+            self.close();
+            window.showSuccessToast('Saved ' + name + ' config');
+          }).catch(function (e) {
+            window.showErrorToast(e.message || 'Save failed');
+          });
+        },
+
+        test: function () {
+          var self = this;
+          if (!this.plugin || this.testing) return;
+          var name = this.plugin.name;
+          this.testing = true;
+          this.testResult = null;
+          this.cleanup();
+
+          window.hxJson(api.pluginTest(name), 'POST', { config: Object.assign({}, this.config) })
+            .then(function (r) {
+              if (!r.ok) throw new Error('Test failed');
+              return r.json();
+            })
+            .then(function (data) {
+              self.testing = false;
+              self.testResult = data;
+              window.PluginEvents.toastLogs(data.logs);
+              if (data.status === 'error') {
+                window.showErrorToast(data.error || 'Test failed');
+                return;
+              }
+              if (data.files && data.files.length) {
+                var f = data.files[0];
+                if (f.mime && f.mime.indexOf('audio/') === 0) {
+                  self.testAudio = URL.createObjectURL(window.PluginEvents.base64ToBlob(f.data, f.mime));
+                } else {
+                  window.showInfoToast('Test produced ' + f.name + ' (' + f.length + ' bytes)');
+                }
+              } else if (data.output) {
+                window.showInfoToast('OK: ' + String(data.output).slice(0, 200));
+              } else {
+                window.showSuccessToast('Test passed');
+              }
+            })
+            .catch(function (e) {
+              self.testing = false;
+              window.showErrorToast(e.message || 'Test failed');
+            });
+        },
+      };
+    });
+
     Alpine.data('pluginsModal', function () {
       return {
         plugins: [],
         configs: {},
         states: {},
         openCategories: {},
-        openConfigs: {},
         searchQuery: '',
+        filterMode: 'all',
+        filterOpen: false,
+        filterOptions: [
+          { value: 'all', label: 'All' },
+          { value: 'tools', label: 'Tools' },
+          { value: 'toolbar', label: 'Toolbar' },
+          { value: 'triggers', label: 'Triggers' },
+        ],
         sortMode: 'az',
         reloading: false,
-        testingConfig: null,
-        testResult: {},
-        testAudio: {},
         loaded: false,
+        hasChat: false,
+        openToolSettings: false,
 
         enabled: false,
         readOnly: true,
@@ -77,23 +231,42 @@
           return this.providerType !== 'no_provider';
         },
 
-        get settingsDisabledClass() {
-          return this.enabled ? '' : 'opacity-40 grayscale pointer-events-none';
+        get filterLabel() {
+          var found = this.filterOptions.find(function (o) { return o.value === this.filterMode; }, this);
+          return found ? found.label : 'All';
         },
 
-        get toolsDisabledClass() {
-          return this.enabled && this.providerSupportsTools
-            ? ''
-            : 'opacity-40 grayscale pointer-events-none';
+        get toolSettingsDisabledClass() {
+          return this.hasChat ? '' : 'opacity-40 grayscale pointer-events-none';
+        },
+
+        get dependentSettingsDisabledClass() {
+          return this.hasChat && this.enabled ? '' : 'opacity-40 grayscale pointer-events-none';
+        },
+
+        get toolSummary() {
+          if (!this.hasChat) return 'no chat';
+          if (!this.enabled) return 'off';
+          var parts = [this.readOnly ? 'read-only' : 'read-write'];
+          parts.push(this.maxIterations === 0 ? 'unlimited' : this.maxIterations + ' iterations');
+          if (!this.providerSupportsTools) parts.push('unsupported');
+          return parts.join(' · ');
         },
 
         get filteredPlugins() {
           var q = (this.searchQuery || '').toLowerCase();
           var mode = this.sortMode;
+          var filter = this.filterMode;
           var filtered = this.plugins.filter(function (p) {
+            if (filter === 'tools' && !p.tool) return false;
+            var triggers = p.triggers || [];
+            if (filter === 'toolbar' && triggers.indexOf('manual') === -1) return false;
+            if (filter === 'triggers' && !triggers.some(function (t) { return t !== 'manual'; })) return false;
             if (!q) return true;
-            return (p.name || '').toLowerCase().indexOf(q) !== -1
-              || (p.description || '').toLowerCase().indexOf(q) !== -1;
+            var hay = [p.name, p.description, p.category, triggers.join(' '), (p.roles || []).join(' ')]
+              .join(' ')
+              .toLowerCase();
+            return hay.indexOf(q) !== -1;
           });
           filtered.sort(function (a, b) {
             if (mode === 'az') return a.name.localeCompare(b.name);
@@ -116,6 +289,10 @@
         },
 
         isOn: function (name) { return this.states[name] === true; },
+
+        toolBlocked: function (plugin) {
+          return !!(plugin.tool && !this.enabled && this.isOn(plugin.name));
+        },
 
         writesBlocked: function (plugin) {
           return !!(plugin.tool && plugin.tool.writes && this.readOnly && this.isOn(plugin.name));
@@ -160,7 +337,6 @@
             var defaults = {};
             (p.config || []).forEach(function (f) { defaults[f.name] = f.default; });
             self.configs[p.name] = Object.assign({}, defaults, self.configs[p.name] || {});
-            if (self.openConfigs[p.name] === undefined) self.openConfigs[p.name] = false;
             var cat = p.category || 'general';
             if (self.openCategories[cat] === undefined) self.openCategories[cat] = true;
           });
@@ -182,6 +358,10 @@
           var self = this;
           var chatId = StateManager.get('chat_id');
           if (!chatId) {
+            self.hasChat = false;
+            self.enabled = false;
+            self.readOnly = true;
+            self.maxIterations = 25;
             self.states = {};
             self._expose();
             return Promise.resolve();
@@ -189,6 +369,7 @@
           return hxFetch(api.chat(chatId))
             .then(function (r) { return r.json(); })
             .then(function (chat) {
+              self.hasChat = true;
               self.enabled = chat.tool_calls_enabled === 1 || chat.tool_calls_enabled === true;
               self.readOnly = chat.tool_read_only !== 0 && chat.tool_read_only !== false;
               if (chat.max_tool_iterations != null) self.maxIterations = chat.max_tool_iterations;
@@ -200,6 +381,7 @@
         },
 
         togglePlugin: function (name) {
+          if (!this.hasChat) return;
           var self = this;
           var next = this.states[name] !== true;
           this.states[name] = next;
@@ -222,91 +404,8 @@
           this.openCategories[category] = !this.openCategories[category];
         },
 
-        toggleConfig: function (name) {
-          this.openConfigs[name] = !this.openConfigs[name];
-        },
-
-        openEnum: function (pluginName, field) {
-          var self = this;
-          window.openOptionPicker(
-            field.enum.map(function (value) { return { value: value, label: value }; }),
-            field.name,
-            function (value) { self.configs[pluginName][field.name] = value; }
-          );
-        },
-
-        saveConfig: function (name) {
-          var self = this;
-          hxJson(api.pluginConfig(name), 'PUT', this.configs[name] || {}).then(function (r) {
-            if (!r.ok) throw new Error('Save failed');
-            window.showSuccessToast('Saved ' + name + ' config');
-          }).catch(function (e) {
-            window.showErrorToast(e.message);
-          });
-        },
-
-        renderDesc: function (s) {
-          if (!s) return '';
-          var esc = String(s)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
-          return esc.replace(/`([^`]+)`/g, function (_, code) {
-            return '<code class="ext-param-code">' + code + '</code>';
-          });
-        },
-
-        testSummary: function (name) {
-          var r = this.testResult[name];
-          if (!r) return '';
-          if (r.status === 'error') return r.error || 'Test failed';
-          if (r.logs && r.logs.length) return r.logs[r.logs.length - 1].message;
-          if (r.files && r.files.length) return 'Generated ' + r.files[0].name + ' (' + r.files[0].length + ' bytes)';
-          return 'Test passed';
-        },
-
-        testConfig: function (name) {
-          var self = this;
-          this.testingConfig = name;
-
-          if (this.testAudio[name]) {
-            URL.revokeObjectURL(this.testAudio[name]);
-            this.testAudio[name] = null;
-          }
-
-          window.hxJson(api.pluginTest(name), 'POST', { config: this.configs[name] || {} })
-            .then(function (r) {
-              if (!r.ok) throw new Error('Test failed');
-              return r.json();
-            })
-            .then(function (data) {
-              self.testingConfig = null;
-              self.testResult[name] = data;
-
-              window.PluginEvents.toastLogs(data.logs);
-
-              if (data.status === 'error') {
-                window.showErrorToast(data.error || 'Test failed');
-                return;
-              }
-              if (data.files && data.files.length) {
-                var f = data.files[0];
-                if (f.mime && f.mime.indexOf('audio/') === 0) {
-                  self.testAudio[name] = URL.createObjectURL(window.PluginEvents.base64ToBlob(f.data, f.mime));
-                } else {
-                  window.showInfoToast('Test produced ' + f.name + ' (' + f.length + ' bytes)');
-                }
-              } else if (data.output) {
-                window.showInfoToast('OK: ' + String(data.output).slice(0, 200));
-              } else {
-                window.showSuccessToast('Test passed');
-              }
-            })
-            .catch(function (e) {
-              self.testingConfig = null;
-              window.showErrorToast(e.message || 'Test failed');
-            });
+        openPlugin: function (name) {
+          if (window.openPluginConfig) window.openPluginConfig(name);
         },
 
         reload: function () {
@@ -325,11 +424,13 @@
         },
 
         toggleEnabled: function () {
+          if (!this.hasChat) return;
           this.enabled = !this.enabled;
           this._save();
         },
 
         toggleReadOnly: function () {
+          if (!this.hasChat || !this.enabled) return;
           this.readOnly = !this.readOnly;
           this._save();
         },
@@ -341,6 +442,7 @@
         },
 
         saveMaxIterations: function () {
+          if (!this.hasChat || !this.enabled) return;
           this.normalizeIterations();
           this._save();
         },
@@ -364,8 +466,32 @@
     });
   });
 
+  window.openPluginConfig = function (name) {
+    var parent = parentData();
+    if (!parent) return;
+    var plugin = parent.plugins.find(function (p) { return p.name === name; });
+    if (!plugin) return;
+    var el = document.getElementById('modal-plugin-config');
+    if (!el || !window.Alpine) return;
+    try {
+      var data = Alpine.$data(el);
+      data.load(plugin, Object.assign({}, parent.configs[name] || {}));
+    } catch (e) {
+      return;
+    }
+    window.openModal('modal-plugin-config');
+  };
+
   window.sortPlugins = function (mode) {
     var root = document.getElementById('plugins-modal-data');
     if (root) Alpine.$data(root).sortMode = mode;
   };
+
+  if (window.ModalController) {
+    ModalController.onClose('modal-plugin-config', function () {
+      var el = document.getElementById('modal-plugin-config');
+      if (!el || !window.Alpine) return;
+      try { Alpine.$data(el).cleanup(); } catch (e) {}
+    });
+  }
 })();

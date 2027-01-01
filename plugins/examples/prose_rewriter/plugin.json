@@ -22,70 +22,77 @@
     {
       "name": "base_url",
       "type": "string",
-      "description": "llama.cpp server base URL",
+      "description": "Server URL",
       "default": "http://localhost:8080",
-      "required": false
+      "required": false,
+      "hint": "llama.cpp server base URL"
     },
     {
       "name": "mode",
       "type": "string",
-      "description": "edit block (see model card): match/inflate/compress",
+      "description": "Mode",
       "default": "match",
       "required": false,
       "enum": [
         "match",
         "inflate",
         "compress"
-      ]
+      ],
+      "hint": "Edit block mode (see model card): match, inflate, compress"
     },
     {
       "name": "max_tokens",
       "type": "integer",
-      "description": "n_predict",
+      "description": "Max tokens",
       "default": 512,
-      "required": false
+      "required": false,
+      "hint": "n_predict"
     },
     {
       "name": "temperature",
       "type": "number",
-      "description": "",
+      "description": "Temperature",
       "default": 0.9,
       "required": false
     },
     {
       "name": "top_p",
       "type": "number",
-      "description": "",
+      "description": "Top P",
       "default": 0.9,
       "required": false
     },
     {
       "name": "min_words",
       "type": "integer",
-      "description": "Below this the model pads/invents — pass through",
+      "description": "Min words",
       "default": 15,
-      "required": false
+      "required": false,
+      "hint": "Below this the model pads or invents, so the reply passes through unchanged"
     },
     {
       "name": "min_bytes",
       "type": "integer",
-      "description": "Byte floor — pass through below this",
+      "description": "Min bytes",
       "default": 80,
-      "required": false
+      "required": false,
+      "hint": "Byte floor; replies below this pass through unchanged"
     },
     {
       "name": "max_chunk_chars",
       "type": "integer",
-      "description": "Long replies are split into paragraphs, then sub-chunked at sentence boundaries above this many chars",
+      "description": "Max chunk chars",
       "default": 1500,
-      "required": false
+      "required": false,
+      "hint": "Long replies are split into paragraphs, then sub-chunked at sentence boundaries above this many characters"
     },
     {
       "name": "split",
       "type": "boolean",
-      "description": "Split long replies into paragraphs and rewrite sequentially (off = rewrite in one pass)",
+      "description": "Split long replies",
       "default": true,
-      "required": false
+      "required": false,
+      "hint": "Split long replies into paragraphs and rewrite sequentially; off rewrites in one pass"
     }
   ]
 }

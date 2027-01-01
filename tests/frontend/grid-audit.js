@@ -704,6 +704,14 @@ async function measureOffbeat(page) {
     }, charId);
     await page.waitForTimeout(700);
   });
+  await sweepExtraModal('plugin-config', 'modal-plugin-config', async () => {
+    await page.evaluate(() => window.openModal('modal-system'));
+    await page.waitForTimeout(900);
+    await page.locator('#modal-system .tab', { hasText: 'Plugins' }).click();
+    await page.waitForTimeout(700);
+    await page.locator('#plugins-modal-data [data-ui="plugin-configure"]').first().click();
+    await page.waitForTimeout(400);
+  });
 
   // System + sampler tabs: every visible chassis, not just the default tab.
   await closeEveryModal();

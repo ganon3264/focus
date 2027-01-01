@@ -850,6 +850,7 @@ textarea.field.sized {
 .row.readout:hover {
   background-color: transparent;
   box-shadow: none;
+  color: var(--text-faint);
   cursor: default;
 }
 

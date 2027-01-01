@@ -21,25 +21,27 @@
     {
       "name": "base_url",
       "type": "string",
-      "description": "audio.cpp server base URL",
+      "description": "Server URL",
       "default": "http://localhost:8081",
-      "required": false
+      "required": false,
+      "hint": "audio.cpp server base URL"
     },
     {
       "name": "model",
       "type": "string",
-      "description": "Model id registered on the audio.cpp server",
+      "description": "Model",
       "default": "dots_tts_soar_q8_0",
       "required": false,
       "enum": [
         "dots_tts_soar_q8_0",
         "dots_tts_mf_q8_0"
-      ]
+      ],
+      "hint": "Model id registered on the audio.cpp server"
     },
     {
       "name": "voice",
       "type": "string",
-      "description": "Voice id (leave blank to use the server default)",
+      "description": "Voice",
       "default": "demo_1_man",
       "required": false,
       "enum": [
@@ -47,35 +49,40 @@
         "demo_2_man",
         "demo_3_woman",
         "demo_4_woman"
-      ]
+      ],
+      "hint": "Voice id; leave blank to use the server default"
     },
     {
       "name": "text_pattern",
       "type": "string",
-      "description": "Regex to choose which text to speak; empty = whole message. Capture groups speak only the captured text. The double quotes ARE part of the pattern — copy `\"([^\"]+)\"` as-is to read the text between double quotes.",
+      "description": "Text pattern",
       "default": "",
-      "required": false
+      "required": false,
+      "hint": "Regex to choose which text to speak; empty = whole message. Capture groups speak only the captured text. The double quotes ARE part of the pattern — use \"([^\"]+)\" to read the text between double quotes."
     },
     {
       "name": "max_tokens",
       "type": "integer",
-      "description": "Cap on generated audio length (0 = model default)",
+      "description": "Max tokens",
       "default": 0,
-      "required": false
+      "required": false,
+      "hint": "Cap on generated audio length; 0 uses the model default"
     },
     {
       "name": "seed",
       "type": "string",
-      "description": "Optional generation seed (full uint64 as a string)",
+      "description": "Seed",
       "default": "",
-      "required": false
+      "required": false,
+      "hint": "Optional generation seed as a full uint64 string"
     },
     {
       "name": "unload_others",
       "type": "boolean",
-      "description": "Unload other loaded models when switching (frees VRAM; off keeps multiple models resident)",
+      "description": "Unload other models",
       "default": true,
-      "required": false
+      "required": false,
+      "hint": "Frees VRAM when switching models; off keeps multiple models resident"
     }
   ]
 }

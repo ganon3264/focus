@@ -284,6 +284,7 @@ class TestPluginsApi:
                             "name": "mode",
                             "type": "string",
                             "description": "Mode",
+                            "hint": "Pick a mode",
                             "default": "fast",
                             "enum": ["fast", "slow"],
                         }
@@ -317,6 +318,7 @@ class TestPluginsApi:
                 "name": "mode",
                 "type": "string",
                 "description": "Mode",
+                "hint": "Pick a mode",
                 "default": "fast",
                 "required": False,
                 "enum": ["fast", "slow"],

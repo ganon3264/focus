@@ -80,6 +80,7 @@ config and per-chat enable states are still included in backups.
 | `name` | `string` | — | Config key |
 | `type` | `string` | — | One of: `string`, `integer`, `boolean`, `number`, `array` |
 | `description` | `string` | `""` | Label in the form |
+| `hint` | `string` | `""` | Tooltip beside the label |
 | `default` | any | `null` | Default value |
 | `required` | `bool` | `false` | Config field requirement |
 | `enum` | `array` | `null` | Restricted choices (dropdown) |

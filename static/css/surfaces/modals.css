@@ -703,6 +703,8 @@
 .sampler-group,
 .tool-pane,
 .tool-category,
+.tool-call-section,
+.plugin-section,
 .regex-group,
 .prefs-group,
 .retry-rows {
@@ -714,6 +716,8 @@
 .sampler-group > .rail,
 .tool-pane > .rail,
 .tool-category > .rail,
+.tool-call-section > .rail,
+.plugin-section > .rail,
 .regex-group > .rail,
 .prefs-group > .rail {
   margin-block: 0;
@@ -772,6 +776,145 @@
   display: flex;
   flex-direction: column;
   gap: var(--inset);
+}
+
+/* ── Plugins tab ──────────────────────────────────────────────────────────
+   The list is compact cards in a two-column grid. Configuration lives in the
+   stacked plugin modal, so a card carries identity, state and capability only. */
+.plugin-note {
+  padding: var(--gutter);
+}
+
+.plugin-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gutter);
+  min-height: calc(var(--u) * 6);
+}
+
+.plugin-icon {
+  width: calc(var(--u) * 4);
+  height: calc(var(--u) * 4);
+  color: var(--text-muted);
+}
+
+.plugin-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: calc(var(--u) * 5);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--text) 86%, transparent);
+}
+
+.plugin-desc {
+  display: -webkit-box;
+  min-height: calc(var(--u) * 8);
+  overflow: hidden;
+  font-size: 12px;
+  line-height: calc(var(--u) * 4);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.plugin-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--u);
+}
+
+/* Plugin settings modal: description, capability tags, config form, model
+   arguments and runtime metadata stack as named sections on one column. */
+.plugin-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gutter);
+}
+
+.plugin-detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gutter);
+}
+
+.plugin-detail-icon {
+  width: calc(var(--u) * 5);
+  height: calc(var(--u) * 5);
+  color: var(--text-muted);
+}
+
+.plugin-detail-desc {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  line-height: calc(var(--u) * 5);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.plugin-tool-desc {
+  font-size: 12px;
+  line-height: calc(var(--u) * 4);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.plugin-empty {
+  padding: var(--u) var(--gutter);
+  font-size: 12px;
+  line-height: calc(var(--u) * 4);
+  color: var(--text-faint);
+}
+
+.plugin-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.plugin-test {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u);
+  padding: var(--gutter);
+}
+
+.plugin-args {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gutter);
+}
+
+.plugin-arg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--u);
+}
+
+.plugin-arg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--u);
+}
+
+.plugin-arg-name {
+  font-family: var(--font-mono-ui);
+  font-size: 11px;
+  color: var(--text);
+}
+
+.plugin-arg-desc {
+  font-size: 12px;
+  line-height: calc(var(--u) * 4);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
 /* A create verb closing a form column takes its own width. */

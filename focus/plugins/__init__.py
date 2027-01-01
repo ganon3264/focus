@@ -28,6 +28,7 @@ class ConfigField(BaseModel):
     name: str
     type: str
     description: str = ""
+    hint: str = ""
     default: Any = None
     required: bool = False
     enum: list[str] | None = None
